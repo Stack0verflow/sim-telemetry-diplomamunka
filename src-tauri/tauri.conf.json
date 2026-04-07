@@ -12,9 +12,8 @@
   "app": {
     "windows": [
       {
-        "title": "sim-telemetry",
-        "width": 800,
-        "height": 600
+        "title": "Sim Telemetry",
+        "maximized": true
       }
     ],
     "security": {
