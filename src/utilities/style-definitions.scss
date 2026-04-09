@@ -3,25 +3,41 @@
 /* Universal colors */
 $white: #f9f9f9;
 $green: rgb(20, 119, 20);
+$dark-green: rgb(15, 67, 15);
 $red: #fb2c36;
-$dark-red: #e7000b;
+$dark-red: #650d11;
 $dark-gray-1: #09090b;
 $dark-gray-2: #18181b;
 $dark-gray-3: #202022;
 $dark-gray-4: #27272a;
+$dark-gray-5: #313131;
 $medium-gray: #444444;
+$light-gray: #888888;
 
 /* Application colors */
 $main-color: $red;
 $main-color-hover: $dark-red;
+$secondary-color: $light-gray;
+$secondary-color-hover: $medium-gray;
+
 $text-main-color: $white;
-$text-secondary-color: $medium-gray;
+$text-secondary-color: $light-gray;
 $text-accent-color: $main-color;
 
 /* Element sizes */
+$main-component-padding: 30px;
+$card-padding: 30px;
+$small-card-padding: 20px;
+$small-card-min-width: 250px;
+$selector-padding: 8px;
+$data-row-gap: 10px;
+$progress-bar-height: 10px;
+
 $menu-width: 300px;
 $menu-closed-width: 90px;
 $menu-section-height: 110px;
+
+$game-icon-height: 30px;
 
 /* Font sizes */
 $font-sizes: (
@@ -29,7 +45,7 @@ $font-sizes: (
   h2: (22px, calc(1.3rem + 1.5vw), 26px),
   h3: (20px, calc(1.2rem + 1vw), 23px),
   main: (18px, calc(1rem + 0.8vw), 20px),
-  small: (16px, calc(0.9rem + 0.5vw), 18px),
+  small: (15px, calc(0.9rem + 0.5vw), 17px),
   label: (14px, calc(0.8rem + 0.3vw), 15px)
 );
 
@@ -42,3 +58,6 @@ $font-sizes: (
     );
   }
 }
+
+/* Other styles */
+$standard-border-radius: 12px;

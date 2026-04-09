@@ -1,0 +1,48 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.stat-card {
+    background-color: style-definitions.$dark-gray-3;
+    padding: style-definitions.$small-card-padding;
+    border-radius: style-definitions.$standard-border-radius;
+    border: 1px style-definitions.$medium-gray solid;
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+
+    .stat-card-title {
+        display: flex;
+        column-gap: 10px;
+        justify-content: flex-start;
+        align-items: center;
+
+        mat-icon {
+            scale: 1.2;
+            color: style-definitions.$main-color;
+        }
+    }
+
+    .stat-card-data {
+        display: flex;
+        flex-direction: column;
+        row-gap: calc(style-definitions.$small-card-padding / 2);
+        align-items: center;
+
+        .improvement {
+            border-radius: style-definitions.$standard-border-radius;
+            padding: calc(style-definitions.$small-card-padding / 4) calc(style-definitions.$small-card-padding / 2);
+        }
+
+        .positive {
+            background-color: style-definitions.$dark-green;
+            border: 1px style-definitions.$green solid;
+        }
+        .neutral {
+            background-color: style-definitions.$dark-gray-5;
+            border: 1px style-definitions.$dark-gray-4 solid;
+        }
+        .negative {
+            background-color: style-definitions.$dark-red;
+            border: 1px style-definitions.$red solid;
+        }
+    }
+}

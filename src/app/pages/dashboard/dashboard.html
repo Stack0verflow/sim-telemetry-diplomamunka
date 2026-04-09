@@ -1,1 +1,150 @@
-<p>dashboard works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Dashboard</h1>
+        <p class="font-main text-secondary">Welcome back, {{ userName }}</p>
+        <p class="font-label text-secondary">Last sync: {{ lastSyncDate | getDateSince }}</p>
+    </div>
+    <button id="start-session-button" mat-button routerLink="/live-session">
+        <mat-icon>play_arrow</mat-icon>Start Live Session
+    </button>
+</section>
+
+<section class="grid-6-cols">
+    <app-card class="grid-col-6">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
+            <h2 class="font-main text-no-margin">Installed Games</h2>
+        </ng-container>
+
+        <div id="installed-games" class="grid-6-cols">
+            @for (game of installedGames; track $index) {
+                <app-game-card class="grid-col-1" [game]="game"></app-game-card>
+            }
+        </div>
+    </app-card>
+
+    <app-card class="grid-col-4">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
+            <h2 class="font-main text-no-margin">Last Session Summary</h2>
+            <p class="font-small text-no-margin text-secondary">{{ sessions[0].startedAt | date: 'd MMMM y HH:mm' }}</p>
+        </ng-container>
+
+        <div id="summary-data" class="grid-4-cols">
+            <app-data-field titleIcon="sports_esports" titleText="Game" [dataText]="getGameAbbreviation()"></app-data-field>
+
+            <app-data-field titleIcon="location_on" titleText="Track" [dataText]="getTrackNameByLayout()"></app-data-field>
+
+            <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarNameById()"></app-data-field>
+
+            <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getSessionTotalLapCount().toString()"></app-data-field>
+
+            <app-data-field titleIcon="flag" titleText="Session Type" [dataText]="getSessionType()"></app-data-field>
+
+            <app-data-field titleIcon="schedule" titleText="Session Length" [dataText]="getSessionLength()"></app-data-field>
+
+            <app-data-field titleIcon="wb_sunny" titleText="Conditions" [dataText]="getSessionConditions()"></app-data-field>
+
+            <app-data-field titleIcon="thermostat" titleText="Temperature" [dataText]="getSessionTemperature()"></app-data-field>
+        </div>
+    </app-card>
+
+    <app-card class="grid-col-2">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">trending_up</mat-icon>
+            <h2 class="font-main text-no-margin">Quick Stats</h2>
+            <p class="font-small text-no-margin text-secondary">Last 7 days</p>
+        </ng-container>
+
+        <div id="quick-stats-data" class="grid-3-cols">
+            <app-data-field titleIcon="flag" titleText="Sessions" [dataText]="sessions.length.toString()"></app-data-field>
+
+            <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getTotalLapCount().toString()"></app-data-field>
+
+            <app-data-field titleIcon="check" titleText="Valid Laps" [dataText]="getValidLapCount().toString()"></app-data-field>
+
+            <app-data-field titleIcon="schedule" titleText="Game Time" [dataText]="getTotalGameTime()"></app-data-field>
+
+            <app-data-field class="grid-col-2" titleIcon="favorite" titleText="Favorite Game" [dataText]="getFavoriteGame()"></app-data-field>
+        </div>
+    </app-card>
+
+    <app-card class="grid-col-3">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">query_stats</mat-icon>
+            <h2 class="font-main text-no-margin">Game Stats</h2>
+        </ng-container>
+
+        <app-selector
+            [options]="getGameNames()"
+            [selectedOption]="selectedGameForStats"
+            (selectedChange)="updateSelectedGameForGameStats($event)"
+        ></app-selector>
+
+        <div class="grid-6-cols">
+            <app-card id="best-laps" class="grid-col-4" customClassList="bg-3">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined" style="scale: 1;">schedule</mat-icon>
+                    <h2 class="font-small text-no-margin text-normal text-secondary">Best Lap This Week</h2>
+                </ng-container>
+
+                @if (getBestLapThisWeek(); as bestLap) {
+                    <div class="grid-4-cols lap-data-row">
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">Lap Time</h3>
+                            <span class="font-h2 text-no-margin text-normal text-accent">{{ bestLap.lapTime | lapTimeFormat }}</span>
+                        </div>
+
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">S1</h3>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector1Time | lapTimeFormat }}</span>
+                        </div>
+
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">S2</h3>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector2Time | lapTimeFormat }}</span>
+                        </div>
+
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">S3</h3>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector3Time | lapTimeFormat }}</span>
+                        </div>
+                    </div>
+                    <hr />
+                    <div class="grid-2-cols lap-data-row">
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">Track</h3>
+                            <span class="font-small text-no-margin text-normal">{{ getTrackNameBySession(bestLap.sessionId) }}</span>
+                        </div>
+
+                        <div class="lap-data">
+                            <h3 class="font-small text-no-margin text-normal text-secondary">Car</h3>
+                            <span class="font-small text-no-margin text-normal">{{ getCarNameBySession(bestLap.sessionId) }}</span>
+                        </div>
+                    </div>
+                } @else {
+                    <p class="font-small">No laps completed this week.</p>
+                }
+            </app-card>
+            <div id="stat-cards" class="grid-col-2">
+                <app-stat-card titleIcon="workspace_premium" titleText="Skill Score" [statValue]="getCurrentSkillScore()" [previousStatValue]="getPreviousSkillScore()"></app-stat-card>
+                <app-stat-card titleIcon="stacked_line_chart" titleText="Consistency" [statValue]="getCurrentConsistency()" statUnit="%" [previousStatValue]="getPreviousConsistency()"></app-stat-card>
+            </div>
+        </div>
+    </app-card>
+
+    <app-card class="grid-col-3">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">sports</mat-icon>
+            <h2 class="font-main text-no-margin">Training Progress</h2>
+        </ng-container>
+
+        <app-selector
+            [options]="getGameNames()"
+            [selectedOption]="selectedGameForTraining"
+            (selectedChange)="updateSelectedGameForTraining($event)"
+        ></app-selector>
+
+        <app-training-card [trainingProgress]="getCurrentTrainingProgress()"></app-training-card>
+    </app-card>
+</section>

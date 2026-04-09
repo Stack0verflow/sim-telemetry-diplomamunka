@@ -1,0 +1,28 @@
+@if (workout) {
+    <div class="workout-card {{ customClassList }}">
+        @if(titleText) {
+            <div class="workout-card-header">
+                <mat-icon fontSet="material-icons-outlined">assignment</mat-icon>
+                <h2 class="font-small text-normal text-secondary">{{ titleText }}</h2>
+            </div>
+        }
+
+        <div class="workout-card-content">
+            <h3 class="font-main text-normal">{{ workout.name }}</h3>
+            <p class="font-small">{{ workout.description }}</p>
+        </div>
+
+        <div class="workout-card-footer">
+            <div>
+                <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>
+                <p class="font-label">{{ workout.duration }} min</p>
+            </div>
+            @if (trackName) {
+                <div>
+                    <mat-icon fontSet="material-icons-outlined">location_on</mat-icon>
+                    <p class="font-label">{{ trackName }}</p>
+                </div>
+            }
+        </div>
+    </div>
+}

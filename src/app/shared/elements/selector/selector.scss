@@ -1,0 +1,54 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.selector {
+    user-select: none;
+    position: relative;
+    width: 100%;
+
+    .selector-header {
+        background-color: style-definitions.$dark-gray-3;
+        padding: style-definitions.$selector-padding;
+        margin-top: style-definitions.$selector-padding;
+        border-radius: style-definitions.$standard-border-radius;
+        border: 1px style-definitions.$medium-gray solid;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+
+        &:hover {
+            background: style-definitions.$medium-gray;
+        }
+    }
+
+    .dropdown {
+        position: absolute;
+        top: calc(100% + style-definitions.$selector-padding);
+        left: 0;
+        width: 100%;
+        box-sizing: border-box;
+        z-index: 99;
+        background: style-definitions.$dark-gray-3;
+        padding: style-definitions.$selector-padding;
+        border-radius: style-definitions.$standard-border-radius;
+        border: 1px style-definitions.$medium-gray solid;
+        overflow: hidden;
+
+        .option {
+            padding: style-definitions.$selector-padding;
+            border-radius: style-definitions.$standard-border-radius;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+
+            &:hover {
+                background: style-definitions.$medium-gray !important;
+            }
+
+            &.selected {
+                background: style-definitions.$dark-gray-5;
+            }
+        }
+    }
+}

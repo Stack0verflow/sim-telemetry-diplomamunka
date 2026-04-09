@@ -1,0 +1,43 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.training-card {
+    display: flex;
+    flex-direction: column;
+    margin-top: style-definitions.$small-card-padding;
+
+    .training-card-title {
+        display: flex;
+        align-items: center;
+        column-gap: 10px;
+
+        mat-icon {
+            color: style-definitions.$main-color;
+        }
+    }
+
+    .training-progress {
+        display: flex;
+        flex-direction: column;
+
+        div {
+            display: flex;
+            justify-content: space-between;
+        }
+    }
+
+    .workout-list {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+
+        .workout {
+            display: flex;
+            align-items: center;
+            column-gap: 10px;
+
+            mat-icon.finished {
+                color: style-definitions.$green;
+            }
+        }
+    }
+}

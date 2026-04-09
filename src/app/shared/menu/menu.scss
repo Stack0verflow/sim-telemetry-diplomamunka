@@ -64,7 +64,7 @@
             align-items: center;
             font-size: large;
             color: style-definitions.$text-main-color;
-            border-radius: 12px;
+            border-radius: style-definitions.$standard-border-radius;
 
             &:hover {
                 background-color: style-definitions.$dark-gray-4;

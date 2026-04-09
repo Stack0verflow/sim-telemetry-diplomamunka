@@ -1,0 +1,46 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #start-session-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-main-color;
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+#installed-games {
+    grid-auto-flow: column;
+    overflow-x: auto;
+}
+
+#summary-data, #quick-stats-data {
+    margin-top: style-definitions.$card-padding;
+}
+
+#best-laps {
+    .lap-data-row {
+        margin-top: calc(2 * style-definitions.$data-row-gap);
+    }
+
+    .lap-data {
+        display: flex;
+        flex-direction: column;
+        row-gap: style-definitions.$data-row-gap;
+    }
+
+    hr {
+        margin: calc(2 * style-definitions.$data-row-gap) 0;
+        border-color: style-definitions.$light-gray;
+    }
+}
+
+#stat-cards {
+    display: flex;
+    flex-direction: column;
+    margin-top: style-definitions.$small-card-padding;
+    row-gap: calc(style-definitions.$card-padding / 2);
+}

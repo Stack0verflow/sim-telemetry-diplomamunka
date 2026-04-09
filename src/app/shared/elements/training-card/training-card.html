@@ -1,0 +1,39 @@
+<div class="training-card">
+    @if (!trainingProgress.trainingPlan || !trainingProgress.trainingWeek) {
+        <p class="font-small">No training in progress.</p>
+    } @else {
+        <div class="training-card-title">
+            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
+            <h3 class="font-small text-no-margin text-normal">Week {{ trainingProgress.trainingWeek.weekNumber }}: {{ trainingProgress.trainingWeek.name }}</h3>
+        </div>
+
+        @if (trainingProgress.trainingWeek.description) {
+            <p class="font-label text-secondary">{{ trainingProgress.trainingWeek.description }}</p>
+        }
+
+        <div class="training-progress">
+            <div>
+                <p class="font-label">Workout Progress</p>
+                <p class="font-label">{{ getCompletedWorkoutsCount() }} of {{ trainingProgress.workouts.length }} completed</p>
+            </div>
+            <mat-progress-bar mode="determinate" [value]="getProgressBarValue()"></mat-progress-bar>
+        </div>
+
+        <app-workout-card [workout]="getNextWorkout()" [trackName]="getTrackNameForWorkout()" titleText="Next Workout" customClassList="bg-3"></app-workout-card>
+
+        <h4 class="font-small text-normal">All Workouts This Week</h4>
+        <div class="workout-list">
+            @for (workout of trainingProgress.workouts; track $index) {
+                <div class="workout">
+                    @if (workout.status === 'finished') {
+                        <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
+                        <p class="font-small text-secondary">{{ workout.name }}</p>
+                    } @else {
+                        <mat-icon fontSet="material-icons-outlined">circle</mat-icon>
+                        <p class="font-small">{{ workout.name }}</p>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>

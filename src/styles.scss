@@ -30,6 +30,8 @@ html, body {
     height: 100%;
     width: 100%;
     margin: 0;
+    padding: 0;
+    overflow: hidden;
     box-sizing: border-box !important;
     scroll-behavior: smooth;
     font-family: Roboto, "Helvetica Neue", sans-serif;
@@ -50,21 +52,35 @@ img, nav {
     user-select: none;
 }
 
+/* Progress bar styling */
+:root {
+    @include mat.progress-bar-overrides((
+        active-indicator-color: style-definitions.$main-color,
+        track-color: style-definitions.$medium-gray,
+        track-height: style-definitions.$progress-bar-height,
+        active-indicator-height: style-definitions.$progress-bar-height
+    ));
+}
+
+mat-progress-bar {
+    border-radius: style-definitions.$standard-border-radius;
+}
+
 /* Background styles */
 .bg-1 {
-    background-color: style-definitions.$dark-gray-1;
+    background-color: style-definitions.$dark-gray-1 !important;
 }
 
 .bg-2 {
-    background-color: style-definitions.$dark-gray-2;
+    background-color: style-definitions.$dark-gray-2 !important;
 }
 
 .bg-3 {
-    background-color: style-definitions.$dark-gray-3;
+    background-color: style-definitions.$dark-gray-3 !important;
 }
 
 .bg-4 {
-    background-color: style-definitions.$dark-gray-4;
+    background-color: style-definitions.$dark-gray-4 !important;
 }
 
 /* Text styles */
@@ -81,7 +97,7 @@ img, nav {
 }
 
 .text-no-margin {
-    margin: 0;
+    margin: 0 !important;
 }
 
 .text-normal {
@@ -124,10 +140,62 @@ img, nav {
 }
 .font-main {
     font-size: var(--font-main);
+    margin: 5px 0;
 }
 .font-small {
     font-size: var(--font-small);
+    margin: 5px 0;
 }
 .font-label {
     font-size: var(--font-label);
+    margin: 5px 0;
+}
+
+/* Grid styles (Desktop) */
+@for $i from 1 through 6 {
+  .grid-#{$i}-cols {
+    display: grid;
+    grid-template-columns: repeat($i, 1fr);
+    gap: 15px;
+  }
+}
+
+/* Grid column styles (Desktop) */
+@for $i from 1 through 6 {
+    .grid-col-#{$i} {
+        grid-column: span $i;
+    }
+}
+
+/* Grid styles (laptop L) */
+@media (max-width: 1440px) {
+    .grid-6-cols, .grid-5-cols {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .grid-4-cols, .grid-3-cols {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .grid-2-cols {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Grid column styles (Laptop L) */
+@media (max-width: 1440px) {
+    .grid-col-6, .grid-col-5 {
+        grid-column: span 4;
+    }
+
+    .grid-col-4, .grid-col-3 {
+        grid-column: span 3;
+    }
+}
+
+/* Grid styles (laptop) */
+@media (max-width: 1024px) {
+  .grid-6-cols, .grid-5-cols {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
