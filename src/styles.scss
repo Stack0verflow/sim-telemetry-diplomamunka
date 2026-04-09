@@ -1,1 +1,133 @@
-/* Global styles */
+@use 'utilities/style-definitions.scss';
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$cyan-palette,
+      tertiary: mat.$orange-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+body {
+  // Default the application to a light color theme. This can be changed to
+  // `dark` to enable the dark color theme, or to `light dark` to defer to the
+  // user's system settings.
+  color-scheme: dark;
+
+  // Set a default background, font and text colors for the application using
+  // Angular Material's system-level CSS variables. Learn more about these
+  // variables at https://material.angular.dev/guide/system-variables
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+html, body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box !important;
+    scroll-behavior: smooth;
+    font-family: Roboto, "Helvetica Neue", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-style: normal;
+    font-variation-settings: 'slnt' 0;
+    letter-spacing: 1px;
+}
+
+app-root {
+    height: 100%;
+    display: flex;
+    box-sizing: border-box;
+}
+
+img, nav {
+    user-select: none;
+}
+
+/* Background styles */
+.bg-1 {
+    background-color: style-definitions.$dark-gray-1;
+}
+
+.bg-2 {
+    background-color: style-definitions.$dark-gray-2;
+}
+
+.bg-3 {
+    background-color: style-definitions.$dark-gray-3;
+}
+
+.bg-4 {
+    background-color: style-definitions.$dark-gray-4;
+}
+
+/* Text styles */
+.text-left {
+    text-align: left;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.text-no-margin {
+    margin: 0;
+}
+
+.text-normal {
+    font-weight: 400;
+}
+
+.text-thin {
+    font-weight: 300;
+}
+
+.text-bold {
+    font-weight: 600;
+}
+
+.text-italic {
+    font-style: italic;
+}
+
+.text-main {
+    color: style-definitions.$text-main-color;
+}
+
+.text-secondary {
+    color: style-definitions.$text-secondary-color;
+}
+
+.text-accent {
+    color: style-definitions.$text-accent-color;
+}
+
+/* Font sizes */
+.font-h1 {
+    font-size: var(--font-h1);
+}
+.font-h2 {
+    font-size: var(--font-h2);
+}
+.font-h3 {
+    font-size: var(--font-h3);
+}
+.font-main {
+    font-size: var(--font-main);
+}
+.font-small {
+    font-size: var(--font-small);
+}
+.font-label {
+    font-size: var(--font-label);
+}

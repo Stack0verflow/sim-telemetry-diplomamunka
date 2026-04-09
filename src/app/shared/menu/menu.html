@@ -1,0 +1,25 @@
+<div id="menu" #menu>
+    <section id="heading">
+        <div>
+            <h1 class="text-normal font-h3 text-accent">SimTelemetry</h1>
+        <h2 class="text-normal font-small">Racing Analytics</h2>
+        </div>
+        <button mat-icon-button (click)="toggleMenu()">
+            <mat-icon id="icon-left">keyboard_arrow_left</mat-icon>
+            <mat-icon id="icon-right">keyboard_arrow_right</mat-icon>
+        </button>
+    </section>
+    <nav>
+        <a routerLink="dashboard" routerLinkActive="selected"><mat-icon>dashboard</mat-icon><span>Dashboard</span></a>
+        <a routerLink="live-session" routerLinkActive="selected"><mat-icon>sensors</mat-icon><span>Live Session</span></a>
+        <a routerLink="sessions" routerLinkActive="selected"><mat-icon>history</mat-icon><span>Session History</span></a>
+        <a routerLink="lap-comparison" routerLinkActive="selected"><mat-icon>ssid_chart</mat-icon><span>Lap Comparison</span></a>
+        <a routerLink="training" routerLinkActive="selected"><mat-icon>smart_toy</mat-icon><span>AI Coach</span></a>
+        <a routerLink="setups" routerLinkActive="selected"><mat-icon>build</mat-icon><span>Setup Manager</span></a>
+        <a routerLink="settings" routerLinkActive="selected"><mat-icon>settings</mat-icon><span>Settings</span></a>
+    </nav>
+    <section id="user" class="bg-2">
+        <img id="profile-picture" src="assets/profile-default.png" alt="Profile picture" />
+        <p class="font-small">{{ username }}</p>
+    </section>
+</div>

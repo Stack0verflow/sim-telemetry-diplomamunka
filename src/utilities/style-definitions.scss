@@ -1,0 +1,44 @@
+@use "sass:list";
+
+/* Universal colors */
+$white: #f9f9f9;
+$green: rgb(20, 119, 20);
+$red: #fb2c36;
+$dark-red: #e7000b;
+$dark-gray-1: #09090b;
+$dark-gray-2: #18181b;
+$dark-gray-3: #202022;
+$dark-gray-4: #27272a;
+$medium-gray: #444444;
+
+/* Application colors */
+$main-color: $red;
+$main-color-hover: $dark-red;
+$text-main-color: $white;
+$text-secondary-color: $medium-gray;
+$text-accent-color: $main-color;
+
+/* Element sizes */
+$menu-width: 300px;
+$menu-closed-width: 90px;
+$menu-section-height: 110px;
+
+/* Font sizes */
+$font-sizes: (
+  h1: (26px, calc(1.5rem + 2vw), 36px),
+  h2: (22px, calc(1.3rem + 1.5vw), 26px),
+  h3: (20px, calc(1.2rem + 1vw), 23px),
+  main: (18px, calc(1rem + 0.8vw), 20px),
+  small: (16px, calc(0.9rem + 0.5vw), 18px),
+  label: (14px, calc(0.8rem + 0.3vw), 15px)
+);
+
+:root {
+  @each $name, $values in $font-sizes {
+    --font-#{$name}: clamp(
+      #{list.nth($values, 1)},
+      #{list.nth($values, 2)},
+      #{list.nth($values, 3)}
+    );
+  }
+}

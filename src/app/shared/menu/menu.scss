@@ -1,0 +1,112 @@
+@use '../../../utilities/style-definitions.scss';
+
+#menu {
+    width: style-definitions.$menu-width;
+    height: 100%;
+    position: relative;
+    transition: all 0.3s ease-in-out;
+
+    &.closed {
+        width: style-definitions.$menu-closed-width;
+
+        #heading :is(h1, h2), nav span, #user p {
+            display: none;
+        }
+
+        #heading {
+            justify-content: center;
+        }
+
+        #profile-picture {
+            width: 50px !important;
+        }
+
+        #icon-left {
+            display: none;
+        }
+
+        #icon-right {
+            display: block !important;
+        }
+
+        nav a {
+            justify-content: center;
+            padding: 10px;
+        }
+    }
+
+    #heading {
+        width: 100%;
+        height: style-definitions.$menu-section-height;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        border-bottom: 1px style-definitions.$medium-gray solid;
+
+        #icon-right {
+            display: none;
+        }
+    }
+
+    nav {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        padding: 20px;
+
+        a {
+            text-decoration: none;
+            display: flex;
+            position: relative;
+            column-gap: 20px;
+            padding: 20px;
+            justify-content: flex-start;
+            align-items: center;
+            font-size: large;
+            color: style-definitions.$text-main-color;
+            border-radius: 12px;
+
+            &:hover {
+                background-color: style-definitions.$dark-gray-4;
+                cursor: pointer;
+            }
+
+            mat-icon {
+                scale: 1.4;
+            }
+
+            &.selected {
+                background-color: style-definitions.$main-color;
+
+                &:hover {
+                background-color: style-definitions.$main-color-hover;
+            }
+            }
+        }
+    }
+
+    #user {
+        width: 100%;
+        height: style-definitions.$menu-section-height;
+        position: absolute;
+        z-index: 99;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        column-gap: 10px;
+        justify-content: center;
+        align-items: center;
+        border-top: 1px style-definitions.$medium-gray solid;
+
+        #profile-picture {
+            width: 15%;
+        }
+
+        p {
+            width: fit-content;
+            max-width: 70%;
+            overflow-wrap: break-word;
+            text-align: center;
+        }
+    }
+}
