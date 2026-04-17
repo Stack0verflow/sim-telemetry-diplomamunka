@@ -48,7 +48,7 @@ export class Dashboard implements OnInit {
     userName: string = 'Franz Hermann';
     lastSyncDate: string = new Date(Date.now() - 2 * 60 * 1000).toString();
 
-    installedGames: Game[] = environment.installedGames;
+    installedGames: Game[] = environment.games;
     allGames: Game[] = this.installedGames;
     sessions: Session[] = environment.sessions.sort((a, b) =>
         a.endedAt <= b.endedAt ? 1 : -1,

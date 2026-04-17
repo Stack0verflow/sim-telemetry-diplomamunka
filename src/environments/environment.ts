@@ -1,7 +1,7 @@
 import { Lap } from '../app/shared/interfaces/Lap';
 
 export const environment = {
-    installedGames: [
+    games: [
         {
             id: '333a5bc5-6cd8-409d-bff3-2e6dc696bddf',
             name: 'Assetto Corsa Competizione',
@@ -168,16 +168,19 @@ export const environment = {
         {
             id: '43b16aa9-28f3-4280-badf-9c2f20426b28',
             name: 'Circuit de Spa-Francorchamps',
+            abbreviation: 'Spa',
             isClockWise: false,
         },
         {
             id: '5d3a2e24-2bc8-43e9-a004-a2c61dfb92bb',
             name: 'Autodromo Nazionale Monza',
+            abbreviation: 'Monza',
             isClockWise: false,
         },
         {
             id: 'eb971be1-40eb-4d61-a85e-d95244f08f8b',
             name: 'Circuit de la Sarthe',
+            abbreviation: 'Le Mans',
             isClockWise: false,
         },
     ],

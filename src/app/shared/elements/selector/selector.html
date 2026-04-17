@@ -3,7 +3,7 @@
         <h2 class="font-small text-secondary">{{ labelText }}</h2>
     }
     <div class="selector-header" (click)="toggleDropdown()">
-        <span class="font-label text-bold">{{ selectedOption || placeholder }}</span>
+        <span class="font-label text-bold">{{ (selectedOption || placeholder) | capitalize }}</span>
         @if (isOpen) {
             <mat-icon>keyboard_arrow_up</mat-icon>
         } @else {
@@ -13,9 +13,9 @@
 
     @if (isOpen) {
         <div class="dropdown">
-            @for (option of options; track $index) {
+            @for (option of getOptions(); track $index) {
                 <div class="option" [class.selected]="option === selectedOption" (click)="selectOption(option)">
-                    <span class="font-label">{{ option }}</span>
+                    <span class="font-label">{{ option | capitalize }}</span>
                     @if (option === selectedOption) {
                         <mat-icon>check</mat-icon>
                     }

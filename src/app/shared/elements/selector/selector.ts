@@ -1,9 +1,10 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { CapitalizePipe } from '../../pipes/capitalize-pipe';
 
 @Component({
     selector: 'app-selector',
-    imports: [MatIconModule],
+    imports: [MatIconModule, CapitalizePipe],
     templateUrl: './selector.html',
     styleUrl: './selector.scss',
 })
@@ -19,6 +20,12 @@ export class Selector {
 
     toggleDropdown() {
         this.isOpen = !this.isOpen;
+    }
+
+    getOptions(): string[] {
+        return this.placeholder
+            ? [this.placeholder, ...this.options]
+            : this.options;
     }
 
     selectOption(option: string) {

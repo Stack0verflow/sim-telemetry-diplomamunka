@@ -1,1 +1,27 @@
-<p>sessions works!</p>
+<section id="heading">
+    <h1 class="font-h1">Session History</h1>
+    <p class="font-small text-secondary">Browse and analyze past sessions</p>
+</section>
+
+<app-filter-card
+    [gameNames]="getGameNames()"
+    [trackNames]="getTrackNames()"
+    [carNames]="getCarNames()"
+    [conditionNames]="getConditionNames()"
+    (selectedGame)="updateSelectedGame($event)"
+    (selectedTrack)="updateSelectedTrack($event)"
+    (selectedCar)="updateSelectedCar($event)"
+    (selectedConditions)="updateSelectedConditions($event)"
+></app-filter-card>
+
+<section id="session-list">
+    <p class="font-small text-secondary">Showing {{ getSessions().length }} of {{ sessions.length }} sessions</p>
+    @for (session of getSessions(); track $index) {
+        <app-session-card
+            [session]="session"
+            [gameName]="getGameAbbreviationById(session.gameId)"
+            [trackName]="getTrackAbbreviationByLayoutId(session.layoutId)"
+            [carName]="getCarNameById(session.carId)"
+        ></app-session-card>
+    }
+</section>

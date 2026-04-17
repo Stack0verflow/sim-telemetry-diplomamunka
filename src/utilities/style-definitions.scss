@@ -5,6 +5,7 @@ $white: #f9f9f9;
 $green: rgb(20, 119, 20);
 $dark-green: rgb(15, 67, 15);
 $red: #fb2c36;
+$darker-red: #bc0912;
 $dark-red: #650d11;
 $dark-gray-1: #09090b;
 $dark-gray-2: #18181b;
@@ -16,7 +17,7 @@ $light-gray: #888888;
 
 /* Application colors */
 $main-color: $red;
-$main-color-hover: $dark-red;
+$main-color-hover: $darker-red;
 $secondary-color: $light-gray;
 $secondary-color-hover: $medium-gray;
 
@@ -32,10 +33,12 @@ $small-card-min-width: 250px;
 $selector-padding: 8px;
 $data-row-gap: 10px;
 $progress-bar-height: 10px;
+$session-card-width: 1600px;
 
 $menu-width: 300px;
 $menu-closed-width: 90px;
 $menu-section-height: 110px;
+$session-date-width: 90px;
 
 $game-icon-height: 30px;
 

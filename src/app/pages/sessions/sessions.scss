@@ -1,0 +1,8 @@
+@use '../../../utilities/style-definitions.scss';
+
+
+#session-list {
+    display: flex;
+    flex-direction: column;
+    row-gap: style-definitions.$small-card-padding;
+}
