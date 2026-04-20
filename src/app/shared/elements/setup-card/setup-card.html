@@ -1,0 +1,68 @@
+<div class="setup-card {{ customClassList }}">
+    <div class="setup-card-header">
+        <section class="title-section">
+            <div>
+                @if (showBackButton) {
+                    <button mat-icon-button (click)="closeCard()" title="Close setup">
+                        <mat-icon id="icon-left">keyboard_arrow_left</mat-icon>
+                    </button>
+                }
+                <h2 class="font-main text-no-margin">{{ setup.name }}</h2>
+            </div>
+            @if (showIcons) {
+                <div class="icons">
+                    <button mat-icon-button (click)="toggleSyncStatus()" [class.synced]="setup.isSynced" title="{{ setup.isSynced ? 'Remove from cloud' : 'Sync to cloud' }}">
+                        <mat-icon fontSet="material-icons-outlined">cloud</mat-icon>
+                    </button>
+
+                    <button mat-icon-button (click)="toggleFavoriteStatus()" [class.favorite]="isSetupFavorite()" title="{{ isSetupFavorite() ? 'Remove from favorites' : 'Add to favorites' }}">
+                        @if (isSetupFavorite()) {
+                            <mat-icon>favorite</mat-icon>
+                        } @else {
+                            <mat-icon>favorite_border</mat-icon>
+                        }
+                    </button>
+
+                    <button mat-icon-button (click)="toggleCompareStatus()" [class.comparing]="isSetupSelectedToCompare()" title="{{ isSetupSelectedToCompare() ? 'Remove from comparison' : 'Add to comparison' }}">
+                        <mat-icon>balance</mat-icon>
+                    </button>
+                    <button mat-icon-button (click)="deleteSetup()" title="Delete setup">
+                        <mat-icon fontSet="material-icons-outlined">delete</mat-icon>
+                    </button>
+                </div>
+            } @else {
+                <button mat-button class="change-setup-button" (click)="toggleCompareStatus()">Change setup</button>
+            }
+        </section>
+        <section class="tags-section">
+            <div><span class="font-small text-no-margin">{{ gameName }}</span></div>
+            <div><span class="font-small text-no-margin">{{ trackName }}</span></div>
+            <div><span class="font-small text-no-margin">{{ carName }}</span></div>
+            <div><span class="font-small text-no-margin">{{ setup.conditions | capitalize }}</span></div>
+        </section>
+        @if (bestLapTime) {
+            <p class="font-main text-no-margin">Best Lap: {{ bestLapTime }}</p>
+        }
+    </div>
+
+    <div class="setup-card-content">
+        @for (group of getGroupedValues(); track group.category; let i = $index) {
+            <mat-expansion-panel [expanded]="i === 0">
+                <mat-expansion-panel-header>
+                    <mat-panel-title>
+                        <h3 class="font-main text-no-margin">{{ group.category }}</h3>
+                    </mat-panel-title>
+                </mat-expansion-panel-header>
+
+                <div class="expansion-panel-content">
+                    @for (item of group.items; track item.key) {
+                        <div class="setup-values">
+                            <span class="font-small text-no-margin">{{ item.key }}</span>
+                            <span class="font-small text-no-margin" [class.value-different]="isValueDifferent(item.key)">{{ item.value }}{{ item.unit }}</span>
+                        </div>
+                    }
+                </div>
+            </mat-expansion-panel>
+        }
+    </div>
+</div>

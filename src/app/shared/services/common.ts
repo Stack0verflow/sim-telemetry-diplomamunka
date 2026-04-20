@@ -1,9 +1,27 @@
 import { Injectable } from '@angular/core';
+import { Setup } from '../interfaces/Setup';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Injectable({
     providedIn: 'root',
 })
 export class Common {
+    constructor(private snackBar: MatSnackBar) {}
+
+    openSnackBar(
+        message: string,
+        panelType: string = 'info',
+        actionText: string = 'Close',
+        duration: number = 3000,
+    ) {
+        this.snackBar.open(message, actionText, {
+            duration: duration,
+            verticalPosition: 'top',
+            horizontalPosition: 'right',
+            panelClass: `snackbar-${panelType}`,
+        });
+    }
+
     formatMsToHoursMinutesAndSeconds(
         timeInMillis: number,
         useColonDelimeter: boolean = true,
@@ -26,5 +44,23 @@ export class Common {
         }
 
         return `${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    getFavoriteSetups(): string[] {
+        return JSON.parse(localStorage.getItem('favoriteSetups') ?? '[]') || [];
+    }
+
+    setFavoriteSetups(setupIds: string[]): void {
+        localStorage.setItem('favoriteSetups', JSON.stringify(setupIds));
+    }
+
+    getSetupsToCompare(): Setup[] {
+        return (
+            JSON.parse(localStorage.getItem('setupsToCompare') ?? '[]') || []
+        );
+    }
+
+    setSetupsToCompare(setups: Setup[]): void {
+        localStorage.setItem('setupsToCompare', JSON.stringify(setups));
     }
 }

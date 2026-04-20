@@ -227,8 +227,172 @@ export const environment = {
             gameId: '333a5bc5-6cd8-409d-bff3-2e6dc696bddf',
             trackId: '43b16aa9-28f3-4280-badf-9c2f20426b28',
             carId: 'dea33ee5-b26a-4a4c-92aa-3ce348c1f5ad',
+            conditions: 'dry',
             createdAt: '2026-04-10T14:30:00Z',
             lastUpdatedAt: '2026-04-10T14:30:00Z',
+            isSynced: true,
+            values: [
+                // Aero
+                {
+                    category: 'Aero',
+                    key: 'Front Wing',
+                    value: 3,
+                },
+                {
+                    category: 'Aero',
+                    key: 'Rear Wing',
+                    value: 5,
+                },
+                {
+                    category: 'Aero',
+                    key: 'Splitter',
+                    value: 2,
+                },
+                {
+                    category: 'Aero',
+                    key: 'Ride Height (Front)',
+                    value: 54,
+                    unit: 'mm',
+                },
+                {
+                    category: 'Aero',
+                    key: 'Ride Height (Rear)',
+                    value: 58,
+                    unit: 'mm',
+                },
+
+                // Drivetrain
+                {
+                    category: 'Drivetrain',
+                    key: 'Preload',
+                    value: 80,
+                    unit: 'Nm',
+                },
+                {
+                    category: 'Drivetrain',
+                    key: 'Differential',
+                    value: 65,
+                    unit: '%',
+                },
+                {
+                    category: 'Drivetrain',
+                    key: 'Brake Duct (Front)',
+                    value: 3,
+                },
+                {
+                    category: 'Drivetrain',
+                    key: 'Brake Duct (Rear)',
+                    value: 2,
+                },
+
+                // Suspension
+                {
+                    category: 'Suspension',
+                    key: 'Springs (Front)',
+                    value: 125000,
+                    unit: 'N/m',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Springs (Rear)',
+                    value: 145000,
+                    unit: 'N/m',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Bump (Front)',
+                    value: 7,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Rebound (Front)',
+                    value: 8,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Bump (Rear)',
+                    value: 6,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Rebound (Rear)',
+                    value: 7,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'ARB (Front)',
+                    value: 4,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'ARB (Rear)',
+                    value: 3,
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Camber (Front)',
+                    value: -3.5,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Camber (Rear)',
+                    value: -2.8,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Toe (Front)',
+                    value: 0.05,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Toe (Rear)',
+                    value: 0.15,
+                    unit: '°',
+                },
+
+                // Tyres
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (FL)',
+                    value: 27.5,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (FR)',
+                    value: 27.5,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (RL)',
+                    value: 26.8,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (RR)',
+                    value: 26.8,
+                    unit: 'PSI',
+                },
+
+                // Brakes
+                {
+                    category: 'Brakes',
+                    key: 'Bias',
+                    value: 58.5,
+                    unit: '%',
+                },
+                {
+                    category: 'Brakes',
+                    key: 'Pressure',
+                    value: 85,
+                    unit: '%',
+                },
+            ],
         },
         {
             id: '1b4092cb-fe14-49e5-855f-89c02e447469',
@@ -237,8 +401,118 @@ export const environment = {
             gameId: '333a5bc5-6cd8-409d-bff3-2e6dc696bddf',
             trackId: '5d3a2e24-2bc8-43e9-a004-a2c61dfb92bb',
             carId: 'dea33ee5-b26a-4a4c-92aa-3ce348c1f5ad',
+            conditions: 'dry',
             createdAt: '2026-04-08T14:30:00Z',
             lastUpdatedAt: '2026-04-08T14:30:00Z',
+            isSynced: false,
+            values: [
+                // Aero
+                { category: 'Aero', key: 'Front Wing', value: 1 },
+                { category: 'Aero', key: 'Rear Wing', value: 2 },
+                { category: 'Aero', key: 'Splitter', value: 2 },
+                {
+                    category: 'Aero',
+                    key: 'Ride Height (Front)',
+                    value: 56,
+                    unit: 'mm',
+                },
+                {
+                    category: 'Aero',
+                    key: 'Ride Height (Rear)',
+                    value: 60,
+                    unit: 'mm',
+                },
+
+                // Drivetrain
+                {
+                    category: 'Drivetrain',
+                    key: 'Preload',
+                    value: 85,
+                    unit: 'Nm',
+                },
+                {
+                    category: 'Drivetrain',
+                    key: 'Differential',
+                    value: 70,
+                    unit: '%',
+                },
+                { category: 'Drivetrain', key: 'Brake Duct (Front)', value: 2 },
+                { category: 'Drivetrain', key: 'Brake Duct (Rear)', value: 1 },
+
+                // Suspension
+                {
+                    category: 'Suspension',
+                    key: 'Springs (Front)',
+                    value: 130000,
+                    unit: 'N/m',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Springs (Rear)',
+                    value: 150000,
+                    unit: 'N/m',
+                },
+                { category: 'Suspension', key: 'Bump (Front)', value: 8 },
+                { category: 'Suspension', key: 'Rebound (Front)', value: 9 },
+                { category: 'Suspension', key: 'Bump (Rear)', value: 7 },
+                { category: 'Suspension', key: 'Rebound (Rear)', value: 7 },
+                { category: 'Suspension', key: 'ARB (Front)', value: 5 },
+                { category: 'Suspension', key: 'ARB (Rear)', value: 4 },
+                {
+                    category: 'Suspension',
+                    key: 'Camber (Front)',
+                    value: -3.8,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Camber (Rear)',
+                    value: -3.0,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Toe (Front)',
+                    value: 0.03,
+                    unit: '°',
+                },
+                {
+                    category: 'Suspension',
+                    key: 'Toe (Rear)',
+                    value: 0.12,
+                    unit: '°',
+                },
+
+                // Tyres
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (FL)',
+                    value: 27,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (FR)',
+                    value: 27,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (RL)',
+                    value: 26.5,
+                    unit: 'PSI',
+                },
+                {
+                    category: 'Tyres',
+                    key: 'Pressure (RR)',
+                    value: 26.5,
+                    unit: 'PSI',
+                },
+
+                // Brakes
+                { category: 'Brakes', key: 'Bias', value: 60, unit: '%' },
+                { category: 'Brakes', key: 'Pressure', value: 85, unit: '%' },
+            ],
         },
         {
             id: 'c2934162-92a1-4ef4-86ca-1476e92404e5',
@@ -247,8 +521,11 @@ export const environment = {
             gameId: '265127dd-2753-4437-b175-bffd6e18f132',
             trackId: 'eb971be1-40eb-4d61-a85e-d95244f08f8b',
             carId: '1fb17b39-6748-47c5-bda0-12667a2aa459',
+            conditions: 'dry',
             createdAt: '2026-04-07T14:30:00Z',
             lastUpdatedAt: '2026-04-07T14:30:00Z',
+            isSynced: true,
+            values: [],
         },
     ],
     trainingPlans: [

@@ -1,1 +1,40 @@
-<p>setup-comparison works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Setup Comparison</h1>
+        <p class="font-small text-secondary">Compare setups side by side</p>
+    </div>
+</section>
+
+<section id="show-differences">
+    <mat-checkbox (change)="toggleShowDifferencesOnly()">
+        <span class="font-small">Show differences only</span>
+    </mat-checkbox>
+    @if (showDifferencesOnly) {
+        <p class="font-label text-small text-secondary">Differences highlighted in red</p>
+    }
+</section>
+
+<section id="setups">
+    @for (setup of setupsToCompare; track $index) {
+        <app-setup-card
+            [setup]="setup"
+            [favoriteSetups]="favoriteSetups"
+            [setupsToCompare]="setupsToCompare"
+            [gameName]="getGameAbbreviationById(setup.gameId)"
+            [trackName]="getTrackAbbreviationById(setup.trackId)"
+            [carName]="getCarNameById(setup.carId)"
+            [showIcons]="false"
+            [showBackButton]="false"
+            [showDifferences]="showDifferencesOnly"
+            customClassList="width-100"
+            (updateCompareStatus)="updateSetupsToCompare($event)"
+        ></app-setup-card>
+    }
+
+    @for (_ of [].constructor(3 - setupsToCompare.length); track $index) {
+        <app-card class="placeholder-card">
+            <p class="font-small">Select a setup to compare with</p>
+            <app-selector [options]="getRemainingSetupOptions()" [dataObjects]="getRemainingSetupObjects()" (selectedChange)="addSelectedSetup($event)"></app-selector>
+        </app-card>
+    }
+</section>

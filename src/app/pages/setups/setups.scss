@@ -1,0 +1,66 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #compare-setups-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-main-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+
+        &:disabled {
+            opacity: 0.4;
+        }
+    }
+}
+
+#setup-counter {
+    margin: style-definitions.$small-card-padding 0;
+}
+
+#setups-content {
+    display: flex;
+    width: 100%;
+    column-gap: style-definitions.$small-card-padding;
+
+    table {
+        flex: 1;
+        min-width: 0;
+        height: fit-content;
+
+        th {
+            user-select: none;
+        }
+
+        .favorite-icon {
+            color: style-definitions.$main-color;
+        }
+
+        .cloud-icon {
+            color: style-definitions.$blue;
+        }
+    }
+
+    app-setup-card {
+        flex-shrink: 0;
+    }
+}
+
+.enter-animation {
+    animation: slide-in 0.4s;
+}
+
+@keyframes slide-in {
+    from {
+        transform: translateX(calc(style-definitions.$setup-card-width / 2));
+    }
+    to {
+        transform: translateX(0);
+    }
+}

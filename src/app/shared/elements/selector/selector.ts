@@ -10,6 +10,8 @@ import { CapitalizePipe } from '../../pipes/capitalize-pipe';
 })
 export class Selector {
     @Input() options: string[] = [];
+    // if we need to return the id of the object instead of the displayed text
+    @Input() dataObjects?: any[];
     @Input() selectedOption: string | null = null;
     @Input() placeholder?: string;
     @Input() labelText?: string;
@@ -30,7 +32,18 @@ export class Selector {
 
     selectOption(option: string) {
         this.selectedOption = option;
-        this.selectedChange.emit(option);
+
+        if (this.dataObjects) {
+            const selectedIndex: number = this.options.findIndex(
+                (o) => o === this.selectedOption,
+            );
+            const objectId: string | null =
+                this.dataObjects.at(selectedIndex)?.id || null;
+            this.selectedChange.emit(objectId || option);
+        } else {
+            this.selectedChange.emit(option);
+        }
+
         this.isOpen = false;
     }
 }

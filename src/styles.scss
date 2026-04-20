@@ -66,6 +66,57 @@ mat-progress-bar {
     border-radius: style-definitions.$standard-border-radius;
 }
 
+/* Material table styling */
+:root {
+    @include mat.table-overrides((
+        background-color: style-definitions.$dark-gray-3,
+        header-headline-color: style-definitions.$text-secondary-color,
+    ));
+}
+
+table {
+    overflow: hidden;
+    border: 1px style-definitions.$medium-gray solid !important;
+    border-radius: style-definitions.$standard-border-radius !important;
+
+    tr {
+        cursor: pointer;
+
+        &.mat-mdc-row:hover {
+            background-color: style-definitions.$medium-gray;
+        }
+    }
+}
+
+/* Material expansion panel styling */
+:root {
+    @include mat.expansion-overrides((
+        container-background-color: transparent,
+        container-elevation-shadow: 0px,
+    ));
+}
+
+/* Checkbox styling */
+:root {
+    @include mat.checkbox-overrides((
+        selected-icon-color: style-definitions.$main-color,
+        selected-hover-icon-color: style-definitions.$main-color,
+        selected-focus-icon-color: style-definitions.$main-color,
+        selected-hover-state-layer-color: style-definitions.$medium-gray,
+        unselected-hover-state-layer-color: style-definitions.$medium-gray,
+        selected-focus-state-layer-color: style-definitions.$medium-gray,
+        unselected-focus-state-layer-color: style-definitions.$medium-gray,
+        selected-checkmark-color: style-definitions.$text-main-color,
+        selected-pressed-state-layer-color: style-definitions.$medium-gray,
+        unselected-pressed-state-layer-color: style-definitions.$medium-gray
+    ));
+}
+
+/* Element widths */
+.width-100 {
+    width: 100% !important;
+}
+
 /* Background styles */
 .bg-1 {
     background-color: style-definitions.$dark-gray-1 !important;

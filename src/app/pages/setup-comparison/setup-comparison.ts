@@ -1,9 +1,90 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { Common } from '../../shared/services/common';
+import { Setup } from '../../shared/interfaces/Setup';
+import { SetupCard } from '../../shared/elements/setup-card/setup-card';
+import { Game } from '../../shared/interfaces/Game';
+import { environment } from '../../../environments/environment';
+import { Car } from '../../shared/interfaces/Car';
+import { Track } from '../../shared/interfaces/Track';
+import { Card } from '../../shared/elements/card/card';
+import { Selector } from '../../shared/elements/selector/selector';
 
 @Component({
     selector: 'app-setup-comparison',
-    imports: [],
+    imports: [MatCheckboxModule, SetupCard, Card, Selector],
     templateUrl: './setup-comparison.html',
     styleUrl: './setup-comparison.scss',
 })
-export class SetupComparison {}
+export class SetupComparison implements OnInit {
+    games: Game[] = environment.games;
+    cars: Car[] = environment.cars;
+    tracks: Track[] = environment.tracks;
+    setups: Setup[] = environment.setups;
+
+    setupsToCompare: Setup[] = [];
+    favoriteSetups: string[] = [];
+
+    showDifferencesOnly: boolean = false;
+
+    constructor(private commonService: Common) {}
+
+    ngOnInit(): void {
+        this.favoriteSetups = this.commonService.getFavoriteSetups();
+        this.setupsToCompare = this.commonService.getSetupsToCompare();
+    }
+
+    toggleShowDifferencesOnly(): void {
+        this.showDifferencesOnly = !this.showDifferencesOnly;
+    }
+
+    getGameAbbreviationById(gameId: string) {
+        return this.games.find((g) => g.id === gameId)?.abbreviation || '';
+    }
+
+    getTrackAbbreviationById(trackId: string) {
+        return this.tracks.find((t) => t.id === trackId)?.abbreviation || '';
+    }
+
+    getCarNameById(carId: string) {
+        return this.cars.find((c) => c.id === carId)?.name || '';
+    }
+
+    updateSetupsToCompare(setups: Setup[]): void {
+        if (this.setupsToCompare.length <= 3) {
+            this.setupsToCompare = setups;
+            this.commonService.setSetupsToCompare(this.setupsToCompare);
+        }
+    }
+
+    // returns all remaining setups
+    getRemainingSetupObjects(): Setup[] {
+        const comparedSetupIds: string[] = this.setupsToCompare.flatMap(
+            (s) => s.id,
+        );
+        return this.setups.filter((s) => !comparedSetupIds.includes(s.id));
+    }
+
+    // returns all remaining setup options besides the already selected ones
+    // all options are in a 'name' - 'game name' - 'track name' - 'conditions' format
+    getRemainingSetupOptions(): string[] {
+        const remainingSetups: Setup[] = this.getRemainingSetupObjects();
+
+        return remainingSetups.flatMap((s) => {
+            const capitalizedConditions: string =
+                s.conditions.charAt(0).toUpperCase() + s.conditions.slice(1);
+            return `${s.name} - ${this.getGameAbbreviationById(s.gameId)} - ${this.getTrackAbbreviationById(s.trackId)} - ${capitalizedConditions}`;
+        });
+    }
+
+    addSelectedSetup(setupId: string) {
+        const newSetup: Setup | undefined = this.setups.find(
+            (s) => s.id === setupId,
+        );
+
+        if (newSetup) {
+            const newSetups = [...this.setupsToCompare, newSetup];
+            this.updateSetupsToCompare(newSetups);
+        }
+    }
+}

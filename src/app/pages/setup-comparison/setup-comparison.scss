@@ -1,0 +1,27 @@
+@use '../../../utilities/style-definitions.scss';
+
+#show-differences {
+    display: flex;
+    align-items: center;
+    column-gap: 10px;
+    user-select: none;
+
+    p {
+        border-left: 2px style-definitions.$medium-gray solid;
+        padding-left: 10px;
+    }
+}
+
+#setups {
+    display: flex;
+    column-gap: style-definitions.$small-card-padding;
+    width: 100%;
+
+    app-setup-card, .placeholder-card {
+        width: calc(33% - style-definitions.$small-card-padding);
+    }
+
+    app-setup-card {
+        margin-top: style-definitions.$small-card-padding;
+    }
+}
