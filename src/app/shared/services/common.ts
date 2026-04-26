@@ -46,6 +46,28 @@ export class Common {
         return `${hours}h ${minutes}m ${seconds}s`;
     }
 
+    formatMillisecondsToLapTime(
+        lapTimeInMillis: number,
+        hideZeroValues: boolean = false,
+    ): string {
+        const roundedLapTimeInMillis = Math.round(lapTimeInMillis);
+
+        if (roundedLapTimeInMillis <= 0) {
+            return '';
+        }
+
+        const timeInSeconds = Math.floor(roundedLapTimeInMillis / 1000);
+        const minutes = Math.floor(timeInSeconds / 60);
+        const seconds = timeInSeconds % 60;
+        const millis = roundedLapTimeInMillis % 1000;
+
+        if (hideZeroValues && minutes === 0) {
+            return `${seconds.toString().padStart(2, '0')}.${millis.toString().padStart(3, '0')}`;
+        }
+
+        return `${minutes}:${seconds.toString().padStart(2, '0')}.${millis.toString().padStart(3, '0')}`;
+    }
+
     getFavoriteSetups(): string[] {
         return JSON.parse(localStorage.getItem('favoriteSetups') ?? '[]') || [];
     }

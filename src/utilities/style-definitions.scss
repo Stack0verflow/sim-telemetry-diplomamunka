@@ -3,12 +3,14 @@
 /* Universal colors */
 $white: #f9f9f9;
 $blue: #2b7fff;
+$purple: #9c47ec;
 $yellow: rgb(220, 220, 14);
 $green: rgb(20, 119, 20);
 $dark-green: rgb(15, 67, 15);
 $red: #fb2c36;
 $darker-red: #bc0912;
 $dark-red: #650d11;
+$orange: rgb(255, 145, 0);
 $dark-gray-1: #09090b;
 $dark-gray-2: #18181b;
 $dark-gray-3: #202022;
@@ -37,7 +39,6 @@ $selector-padding: 8px;
 $data-row-gap: 10px;
 $progress-bar-height: 10px;
 
-$session-card-width: 1600px;
 $setup-card-width: 600px;
 
 $menu-width: 300px;
@@ -49,22 +50,23 @@ $game-icon-height: 30px;
 
 /* Font sizes */
 $font-sizes: (
-  h1: (26px, calc(1.5rem + 2vw), 36px),
-  h2: (22px, calc(1.3rem + 1.5vw), 26px),
-  h3: (20px, calc(1.2rem + 1vw), 23px),
-  main: (18px, calc(1rem + 0.8vw), 20px),
-  small: (15px, calc(0.9rem + 0.5vw), 17px),
-  label: (14px, calc(0.8rem + 0.3vw), 15px)
+    xl: (36px, calc(1.6rem + 2.2vw), 46px),
+    h1: (26px, calc(1.5rem + 2vw), 36px),
+    h2: (22px, calc(1.3rem + 1.5vw), 26px),
+    h3: (20px, calc(1.2rem + 1vw), 23px),
+    main: (18px, calc(1rem + 0.8vw), 20px),
+    small: (15px, calc(0.9rem + 0.5vw), 17px),
+    label: (14px, calc(0.8rem + 0.3vw), 15px)
 );
 
 :root {
-  @each $name, $values in $font-sizes {
-    --font-#{$name}: clamp(
-      #{list.nth($values, 1)},
-      #{list.nth($values, 2)},
-      #{list.nth($values, 3)}
-    );
-  }
+    @each $name, $values in $font-sizes {
+        --font-#{$name}: clamp(
+        #{list.nth($values, 1)},
+        #{list.nth($values, 2)},
+        #{list.nth($values, 3)}
+        );
+    }
 }
 
 /* Other styles */

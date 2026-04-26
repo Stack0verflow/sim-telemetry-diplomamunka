@@ -1,1 +1,236 @@
-<p>session-analysis works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Session Analysis</h1>
+        <p class="font-small text-secondary">Detailed performance breakdown</p>
+    </div>
+</section>
+
+@if (session) {
+    <app-session-card
+        [session]="session"
+        [gameName]="getGameAbbreviationById(session.gameId)"
+        [trackName]="getTrackAbbreviationByLayoutId(session.layoutId)"
+        [carName]="getCarNameById(session.carId)"
+        [showNavButton]="false"
+        [showBestLap]="false"
+    ></app-session-card>
+
+    <section class="grid-5-cols">
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>
+                <h2 class="font-main text-no-margin">Best Lap</h2>
+            </ng-container>
+
+            <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ getBestLapTime() | lapTimeFormat }}</p>
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">timeline</mat-icon>
+                <h2 class="font-main text-no-margin">Average Lap</h2>
+            </ng-container>
+
+            <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ getAverageLapTime() | lapTimeFormat }}</p>
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">stacked_line_chart</mat-icon>
+                <h2 class="font-main text-no-margin">Consistency</h2>
+            </ng-container>
+
+            <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ getConsistency() }}%</p>
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">repeat</mat-icon>
+                <h2 class="font-main text-no-margin">Total Laps</h2>
+            </ng-container>
+
+            <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ session.laps.length }}</p>
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">check</mat-icon>
+                <h2 class="font-main text-no-margin">Valid Laps</h2>
+            </ng-container>
+
+            <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ getValidLapsCount() }}</p>
+        </app-card>
+    </section>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">timeline</mat-icon>
+            <h2 class="font-main text-no-margin">Lap Time Progression</h2>
+        </ng-container>
+
+        <div id="lap-times-chart">
+            <apx-chart
+                [series]="chartOptions.series"
+                [chart]="chartOptions.chart"
+                [xaxis]="chartOptions.xaxis"
+                [yaxis]="chartOptions.yaxis"
+                [stroke]="chartOptions.stroke"
+                [markers]="chartOptions.markers"
+                [tooltip]="chartOptions.tooltip"
+            ></apx-chart>
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">workspace_premium</mat-icon>
+            <h2 class="font-main text-no-margin">Scores</h2>
+        </ng-container>
+
+        <div id="overall-scores">
+            <div class="score">
+                <p class="font-xl text-no-margin text-bold text-accent">{{ overallSkillScore }}</p>
+                <h3 class="font-small text-normal text-secondary">Overall Skill Score</h3>
+            </div>
+            <div class="score">
+                <p class="font-xl text-no-margin text-bold text-accent">{{ overallConsistencyScore }}%</p>
+                <h3 class="font-small text-normal text-secondary">Overall Consistency</h3>
+            </div>
+        </div>
+        <div class="grid-{{ session.analysisMetrics.length }}-cols">
+            @for (metrics of session.analysisMetrics; track $index) {
+                <app-card customClassList="bg-3">
+                    <ng-container card-header>
+                        <mat-icon fontSet="material-icons-outlined">signal_cellular_alt</mat-icon>
+                        <h3 class="font-main text-no-margin">{{ metrics.type | titlecase }}</h3>
+                    </ng-container>
+
+                    <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ metrics.value }}</p>
+                </app-card>
+            }
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">insights</mat-icon>
+            <h2 class="font-main text-no-margin">AI Insights</h2>
+        </ng-container>
+
+        <div class="grid-2-cols">
+            <app-card customClassList="bg-3 icon-green">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">fitness_center</mat-icon>
+                    <h3 class="font-main text-no-margin">Strengths</h3>
+                </ng-container>
+
+                <mat-list>
+                    @for (s of strengthFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span matListItemTitle>{{ s.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+            </app-card>
+
+            <app-card customClassList="bg-3 icon-red">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">thumb_down</mat-icon>
+                    <h3 class="font-main text-no-margin">Weaknesses</h3>
+                </ng-container>
+
+                <mat-list>
+                    @for (w of weaknessFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span class="font-small">{{ w.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+            </app-card>
+
+            <app-card customClassList="bg-3 icon-orange">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">warning_amber</mat-icon>
+                    <h3 class="font-main text-no-margin">Time Loss Areas</h3>
+                </ng-container>
+
+                <mat-list>
+                    @for (tl of timeLossFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <div>
+                                <span class="font-small">Turn {{ tl.corner }}</span>
+                                <span class="font-small text-accent">{{ tl.message | capitalize }}</span>
+                            </div>
+                        </mat-list-item>
+                    }
+                </mat-list>
+            </app-card>
+
+            <app-card customClassList="bg-3 icon-blue">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">lightbulb</mat-icon>
+                    <h3 class="font-main text-no-margin">Recommendations</h3>
+                </ng-container>
+
+                <mat-list>
+                    @for (t of tipFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span class="font-small">{{ t.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+            </app-card>
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>
+            <h2 class="font-main text-no-margin">All Lap Times</h2>
+        </ng-container>
+
+        <table mat-table [dataSource]="getLapsDataSource()" matSort>
+            <ng-container matColumnDef="lapNumber">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by lap number">
+                    Lap Number
+                </th>
+                <td mat-cell *matCellDef="let element"> {{ element.lapNumber }} </td>
+            </ng-container>
+
+            <ng-container matColumnDef="sector1">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector1">
+                    Sector 1
+                </th>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(1, element.sector1Time)"> {{ getFormattedTime(element.sector1Time) }} </td>
+            </ng-container>
+
+            <ng-container matColumnDef="sector2">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector2">
+                    Sector 2
+                </th>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(2, element.sector2Time)"> {{ getFormattedTime(element.sector2Time) }} </td>
+            </ng-container>
+
+            <ng-container matColumnDef="sector3">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector3">
+                    Sector 3
+                </th>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(3, element.sector3Time)"> {{ getFormattedTime(element.sector3Time) }} </td>
+            </ng-container>
+
+            <ng-container matColumnDef="lapTime">
+                <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by lap time">
+                    Lap Time
+                </th>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestLap(element.lapTime)"> {{ getFormattedTime(element.lapTime) }} </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" [class.fastest]="isFastestLap(row.lapTime)"></tr>
+        </table>
+    </app-card>
+}

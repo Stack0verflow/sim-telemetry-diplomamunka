@@ -1,0 +1,72 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: style-definitions.$small-card-padding;
+
+    #start-session-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-main-color;
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+#lap-times-chart {
+    apx-chart {
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+:host ::ng-deep .apexcharts-menu {
+    background-color: style-definitions.$dark-gray-4;
+}
+
+:host ::ng-deep .apexcharts-menu-item {
+  color: #e2e8f0 !important;
+}
+
+:host ::ng-deep .apexcharts-menu-item:hover {
+  background: style-definitions.$medium-gray !important;
+}
+
+#overall-scores {
+    display: flex;
+    column-gap: 40px;
+    align-items: center;
+    justify-content: center;
+
+    .score {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        align-items: center;
+    }
+}
+
+mat-list-item {
+    mat-icon {
+        scale: 0.7;
+    }
+
+    div {
+        display: flex;
+        justify-content: space-between;
+    }
+}
+
+table {
+    margin-top: style-definitions.$small-card-padding;
+    background-color: transparent;
+    border: none !important;
+
+    tr.fastest {
+        background-color: rgba(style-definitions.$purple, 0.08);
+    }
+
+    td.fastest {
+        color: style-definitions.$purple;
+        font-weight: bold;
+    }
+}

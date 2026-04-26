@@ -26,6 +26,8 @@ export class SessionCard {
     @Input() gameName!: string;
     @Input() trackName!: string;
     @Input() carName!: string;
+    @Input() showNavButton?: boolean = true;
+    @Input() showBestLap?: boolean = true;
 
     constructor(private commonService: Common) {}
 
