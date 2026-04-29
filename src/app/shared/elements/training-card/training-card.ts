@@ -16,6 +16,7 @@ import { TrackLayout } from '../../interfaces/TrackLayout';
 })
 export class TrainingCard {
     @Input() trainingProgress!: TrainingProgress;
+    @Input() customWorkoutClassList?: string = 'bg-3';
 
     tracks: Track[] = environment.tracks;
     trackLayouts: TrackLayout[] = environment.trackLayouts;

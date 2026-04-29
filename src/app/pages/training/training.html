@@ -1,1 +1,117 @@
-<p>training works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">AI Coach</h1>
+        <p class="font-small text-secondary">Personalized insights and improvement suggestions</p>
+    </div>
+    <div id="selector">
+        <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
+        <app-selector
+            [options]="getGameNames()"
+            [selectedOption]="selectedGame"
+            (selectedChange)="updateSelectedGame($event)"
+        ></app-selector>
+    </div>
+</section>
+
+<section id="profile">
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">assignment_ind</mat-icon>
+            <h2 class="font-main text-no-margin">Your profile</h2>
+        </ng-container>
+
+        <div id="profile-cards" class="grid-3-cols">
+            <app-card customClassList="bg-3 icon-green height-100 margin-0">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">fitness_center</mat-icon>
+                    <h2 class="font-main text-no-margin">Main Strengths</h2>
+                </ng-container>
+
+                <mat-list>
+                    @for (strength of strengthFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span class="message">{{ strength.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+
+                @if (strengthFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">Not enough data to calculate your strengths. Record more sessions.</p>
+                }
+            </app-card>
+
+            <app-card customClassList="bg-3 icon-red height-100 margin-0">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">thumb_down</mat-icon>
+                    <h2 class="font-main text-no-margin">Main Weaknesses</h2>
+                </ng-container>
+
+                <mat-list>
+                    @for (weakness of weaknessFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span class="message">{{ weakness.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+
+                @if (weaknessFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">Not enough data to calculate your weaknesses. Record more sessions.</p>
+                }
+            </app-card>
+
+            <app-card customClassList="bg-3 icon-blue height-100 margin-0">
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">lightbulb</mat-icon>
+                    <h2 class="font-main text-no-margin">Recommendations</h2>
+                </ng-container>
+
+                <mat-list>
+                    @for (tip of tipsFeedbacks; track $index) {
+                        <mat-list-item class="font-small">
+                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
+                            <span class="message">{{ tip.message | capitalize }}</span>
+                        </mat-list-item>
+                    }
+                </mat-list>
+
+                @if (tipsFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>
+                }
+            </app-card>
+        </div>
+    </app-card>
+</section>
+
+<app-card>
+    <ng-container card-header>
+        <mat-icon fontSet="material-icons-outlined">assignment</mat-icon>
+        <h2 class="font-main text-no-margin">Training Plan</h2>
+    </ng-container>
+
+    <div id="training-cards" class="grid-5-cols">
+        <app-card class="grid-col-2" customClassList="bg-3 height-100 margin-0">
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">emoji_events</mat-icon>
+                <h2 class="font-main text-no-margin">Today's Challenges</h2>
+            </ng-container>
+
+            @for (challenge of dailyChallenges; track $index) {
+                <app-challenge-card
+                    [challenge]="challenge"
+                    customClassList="bg-4"
+                ></app-challenge-card>
+            }
+        </app-card>
+
+        <app-card class="grid-col-3" customClassList="bg-3 height-100 margin-0">
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">sports</mat-icon>
+                <h2 class="font-main text-no-margin">Training Progress</h2>
+            </ng-container>
+
+            <app-training-card [trainingProgress]="getCurrentTrainingProgress()" customWorkoutClassList="bg-4"></app-training-card>
+        </app-card>
+    </div>
+</app-card>

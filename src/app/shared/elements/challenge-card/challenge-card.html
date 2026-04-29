@@ -1,0 +1,28 @@
+<div class="challenge-card {{ customClassList }}">
+    @if (isChallengeComplete()) {
+        <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
+    } @else {
+        <mat-icon fontSet="material-icons-outlined">circle</mat-icon>
+    }
+
+    <div class="card-data">
+        <div class="challenge-card-content">
+            <h3 class="font-main text-normal">{{ challenge.name }}</h3>
+            <div class="progress-bar-labels">
+                <p class="font-label text-no-margin text-secondary">{{ challenge.currentValue }} / {{ challenge.targetValue }}</p>
+                <p class="font-label text-no-margin text-secondary">{{ getProgressBarValue(true) }}%</p>
+            </div>
+            <mat-progress-bar [value]="getProgressBarValue()" [class.complete]="isChallengeComplete()"></mat-progress-bar>
+            <p class="font-small">{{ challenge.description }}</p>
+        </div>
+
+        <div class="challenge-card-footer">
+            @if (challenge.layoutId) {
+                <div>
+                    <mat-icon fontSet="material-icons-outlined">location_on</mat-icon>
+                    <p class="font-label">{{ getTrackName() }}</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>

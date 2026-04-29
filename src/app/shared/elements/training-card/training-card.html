@@ -19,7 +19,12 @@
             <mat-progress-bar mode="determinate" [value]="getProgressBarValue()"></mat-progress-bar>
         </div>
 
-        <app-workout-card [workout]="getNextWorkout()" [trackName]="getTrackNameForWorkout()" titleText="Next Workout" customClassList="bg-3"></app-workout-card>
+        <app-workout-card
+            [workout]="getNextWorkout()"
+            [trackName]="getTrackNameForWorkout()"
+            titleText="Next Workout"
+            [customClassList]="customWorkoutClassList"
+        ></app-workout-card>
 
         <h4 class="font-small text-normal">All Workouts This Week</h4>
         <div class="workout-list">

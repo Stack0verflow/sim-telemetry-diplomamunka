@@ -114,9 +114,14 @@ table {
     ));
 }
 
-/* Element widths */
+/* Element widths and heights */
 .width-100 {
     width: 100% !important;
+}
+
+.height-100 {
+    box-sizing: border-box;
+    height: 100% !important;
 }
 
 /* Background styles */
@@ -162,7 +167,7 @@ table {
 }
 
 /* Margins */
-@for $i from 1 through 3 {
+@for $i from 0 through 3 {
     @each $dir in $directions {
         .margin-#{$dir}-#{$i * 10} {
         margin-#{$dir}: $i * 10px !important;

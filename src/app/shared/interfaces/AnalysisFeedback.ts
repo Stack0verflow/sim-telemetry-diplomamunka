@@ -4,3 +4,9 @@ export interface AnalysisFeedback {
     corner?: number;
     severity?: string;
 }
+
+export interface AnalysisFeedbackGroup {
+    strengths: AnalysisFeedback[];
+    weaknesses: AnalysisFeedback[];
+    tips: AnalysisFeedback[];
+}
