@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Session } from '../../shared/interfaces/Session';
 import { environment } from '../../../environments/environment';
@@ -6,6 +6,10 @@ import { Game } from '../../shared/interfaces/Game';
 import { Car } from '../../shared/interfaces/Car';
 import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
+import { Game as GameService } from '../../shared/services/game';
+import { Car as CarService } from '../../shared/services/car';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { FilterCard } from '../../shared/elements/filter-card/filter-card';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
 
@@ -15,22 +19,43 @@ import { SessionCard } from '../../shared/elements/session-card/session-card';
     templateUrl: './sessions.html',
     styleUrl: './sessions.scss',
 })
-export class Sessions {
-    games: Game[] = environment.games;
+export class Sessions implements OnInit {
+    games: Game[] = [];
+    cars: Car[] = [];
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
     sessions: Session[] = environment.sessions.sort((a, b) =>
-        a.endedAt <= b.endedAt ? 1 : -1,
+        a.ended_at <= b.ended_at ? 1 : -1,
     );
-    cars: Car[] = environment.cars;
-    tracks: Track[] = environment.tracks;
-    trackLayouts: TrackLayout[] = environment.trackLayouts;
 
     selectedGame: string = '';
-    selectedTrack: string = '';
     selectedCar: string = '';
+    selectedTrack: string = '';
     selectedConditions: string = '';
 
+    constructor(
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+    ) {}
+
+    ngOnInit(): void {
+        this.loadInitialData();
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.games, this.cars, this.tracks, this.trackLayouts] =
+            await Promise.all([
+                this.gameService.getAllGames(),
+                this.carService.getAllCars(),
+                this.trackService.getAllTracks(),
+                this.trackLayoutService.getAllTrackLayouts(),
+            ]);
+    }
+
     getGameNames(): string[] {
-        const gamesIds: string[] = this.sessions.flatMap((s) => s.gameId);
+        const gamesIds: string[] = this.sessions.flatMap((s) => s.game_id);
         return Array.from(
             new Set(
                 this.games
@@ -41,10 +66,10 @@ export class Sessions {
     }
 
     getTrackNames(): string[] {
-        const layoutIds: string[] = this.sessions.flatMap((s) => s.layoutId);
+        const layoutIds: string[] = this.sessions.flatMap((s) => s.layout_id);
         const trackIds: string[] = this.trackLayouts
             .filter((l) => layoutIds.includes(l.id))
-            .flatMap((l) => l.trackId);
+            .flatMap((l) => l.track_id);
         return Array.from(
             new Set(
                 this.tracks
@@ -84,21 +109,21 @@ export class Sessions {
         const selectedTrackId: string =
             this.tracks.find((t) => t.name === this.selectedTrack)?.id || '';
         const selectedLayoutId: string =
-            this.trackLayouts.find((l) => l.trackId === selectedTrackId)?.id ||
+            this.trackLayouts.find((l) => l.track_id === selectedTrackId)?.id ||
             '';
         const selectedCarId: string =
-            this.cars.find((c) => c.name === this.selectedCar)?.id || '';
+            this.cars.find((c) => c.name === this.selectedCar)?.name || '';
         return this.sessions.filter(
             (s) =>
                 (!this.selectedGame ||
                     this.selectedGame === 'All' ||
-                    s.gameId === selectedGameId) &&
+                    s.game_id === selectedGameId) &&
                 (!this.selectedTrack ||
                     this.selectedTrack === 'All' ||
-                    s.layoutId === selectedLayoutId) &&
+                    s.layout_id === selectedLayoutId) &&
                 (!this.selectedCar ||
                     this.selectedCar === 'All' ||
-                    s.carId === selectedCarId) &&
+                    s.car_id === selectedCarId) &&
                 (!this.selectedConditions ||
                     this.selectedConditions === 'All' ||
                     s.conditions === this.selectedConditions),
@@ -112,12 +137,12 @@ export class Sessions {
     getTrackAbbreviationByLayoutId(layoutId: string): string {
         const layout = this.trackLayouts.find((l) => l.id === layoutId);
         return (
-            this.tracks.find((t) => t.id === layout?.trackId)?.abbreviation ||
+            this.tracks.find((t) => t.id === layout?.track_id)?.abbreviation ||
             ''
         );
     }
 
-    getCarNameById(carId: string): string {
-        return this.cars.find((c) => c.id === carId)?.name || '';
+    getCarName(carName: string): string {
+        return this.cars.find((c) => c.name === carName)?.name || '';
     }
 }

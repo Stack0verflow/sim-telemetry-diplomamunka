@@ -7,6 +7,10 @@ import { Game } from '../../shared/interfaces/Game';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Track } from '../../shared/interfaces/Track';
 import { Car } from '../../shared/interfaces/Car';
+import { Game as GameService } from '../../shared/services/game';
+import { Car as CarService } from '../../shared/services/car';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Card } from '../../shared/elements/card/card';
 import { MatIconModule } from '@angular/material/icon';
 import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
@@ -42,6 +46,10 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     @ViewChild(MatSort) sort!: MatSort;
     chartOptions!: ChartOptions;
 
+    games: Game[] = [];
+    cars: Car[] = [];
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
     session: Session | null = null;
     strengthFeedbacks: AnalysisFeedback[] = [];
     weaknessFeedbacks: AnalysisFeedback[] = [];
@@ -65,19 +73,34 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         private route: ActivatedRoute,
         private router: Router,
         private commonService: Common,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
     ) {}
 
-    ngOnInit(): void {
-        this.route.queryParamMap.subscribe((params) => {
+    async ngOnInit(): Promise<void> {
+        this.route.queryParamMap.subscribe(async (params) => {
             const id = params.get('id');
 
             if (!id) {
                 this.router.navigate(['/sessions']);
             } else {
+                await this.loadInitialData();
                 this.getSessionById(id);
                 this.setChartOptions();
             }
         });
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.games, this.cars, this.tracks, this.trackLayouts] =
+            await Promise.all([
+                this.gameService.getAllGames(),
+                this.carService.getAllCars(),
+                this.trackService.getAllTracks(),
+                this.trackLayoutService.getAllTrackLayouts(),
+            ]);
     }
 
     ngAfterViewInit(): void {
@@ -85,15 +108,15 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         this.lapsDataSource.sortingDataAccessor = (item, property) => {
             switch (property) {
                 case 'lapNumber':
-                    return item['lapNumber'];
+                    return item['lap_number'];
                 case 'sector1':
-                    return item['sector1Time'];
+                    return item['sector1_time'];
                 case 'sector2':
-                    return item['sector2Time'];
+                    return item['sector2_time'];
                 case 'sector3':
-                    return item['sector3Time'];
+                    return item['sector3_time'];
                 case 'lapTime':
-                    return item['lapTime'];
+                    return item['lap_time'];
                 default:
                     return '';
             }
@@ -102,7 +125,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
 
     setChartOptions(): void {
         const lapTimes: number[] =
-            this.session?.laps.flatMap((l) => l.lapTime) || [];
+            this.session?.laps.flatMap((l) => l.lap_time) || [];
 
         const fastestLapIndex = lapTimes.indexOf(Math.min(...lapTimes));
 
@@ -181,25 +204,27 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
 
     sortFeedbacks(): void {
         this.strengthFeedbacks =
-            this.session?.analysisFeedback.filter(
-                (f) => f.type === 'strength',
+            this.session?.analysis_feedback.filter(
+                (f) => f.feedback_type === 'strength',
             ) || [];
         this.weaknessFeedbacks =
-            this.session?.analysisFeedback.filter(
-                (f) => f.type === 'weakness',
+            this.session?.analysis_feedback.filter(
+                (f) => f.feedback_type === 'weakness',
             ) || [];
         this.timeLossFeedbacks =
-            this.session?.analysisFeedback.filter(
-                (f) => f.type === 'time loss',
+            this.session?.analysis_feedback.filter(
+                (f) => f.feedback_type === 'time loss',
             ) || [];
         this.tipFeedbacks =
-            this.session?.analysisFeedback.filter((f) => f.type === 'tip') ||
-            [];
+            this.session?.analysis_feedback.filter(
+                (f) => f.feedback_type === 'tip',
+            ) || [];
     }
 
     getLapsDataSource(): MatTableDataSource<Lap> {
         const sortedLaps: Lap[] =
-            this.session?.laps.sort((a, b) => a.lapNumber - b.lapNumber) || [];
+            this.session?.laps.sort((a, b) => a.lap_number - b.lap_number) ||
+            [];
 
         this.lapsDataSource.data = sortedLaps;
 
@@ -207,26 +232,25 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     }
 
     getGameAbbreviationById(gameId: string): string {
-        const games: Game[] = environment.games;
-        return games.find((g) => g.id === gameId)?.abbreviation || '';
+        return this.games.find((g) => g.id === gameId)?.abbreviation || '';
     }
 
     getTrackAbbreviationByLayoutId(layoutId: string): string {
-        const trackLayouts: TrackLayout[] = environment.trackLayouts;
-        const tracks: Track[] = environment.tracks;
-        const layout = trackLayouts.find((l) => l.id === layoutId);
-        return tracks.find((t) => t.id === layout?.trackId)?.abbreviation || '';
+        const layout = this.trackLayouts.find((l) => l.id === layoutId);
+        return (
+            this.tracks.find((t) => t.id === layout?.track_id)?.abbreviation ||
+            ''
+        );
     }
 
-    getCarNameById(carId: string): string {
-        const cars: Car[] = environment.cars;
-        return cars.find((c) => c.id === carId)?.name || '';
+    getCarName(carName: string): string {
+        return this.cars.find((c) => c.name === carName)?.name || '';
     }
 
     getBestLapTime(): number {
         return (
-            this.session?.laps.sort((a, b) => a.lapTime - b.lapTime)[0]
-                .lapTime || 0
+            this.session?.laps.sort((a, b) => a.lap_time - b.lap_time)[0]
+                .lap_time || 0
         );
     }
 
@@ -236,7 +260,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         }
 
         const total = this.session?.laps.reduce(
-            (sum, lap) => sum + lap.lapTime,
+            (sum, lap) => sum + lap.lap_time,
             0,
         );
         return total / this.session?.laps.length;
@@ -247,7 +271,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
             return '';
         }
 
-        const times = this.session?.laps.map((l) => l.lapTime);
+        const times = this.session?.laps.map((l) => l.lap_time);
         const max = Math.max(...times);
         const min = Math.min(...times);
         const consistency = (min / max) * 100;
@@ -256,7 +280,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     }
 
     getValidLapsCount(): number {
-        return this.session?.laps.filter((l) => l.isValid).length || 0;
+        return this.session?.laps.filter((l) => l.is_valid).length || 0;
     }
 
     getFormattedTime(time: number): string {
@@ -272,11 +296,11 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
             this.session?.laps.sort((a, b) => {
                 switch (sectorNumber) {
                     case 1:
-                        return a.sector1Time - b.sector1Time;
+                        return a.sector1_time - b.sector1_time;
                     case 2:
-                        return a.sector2Time - b.sector2Time;
+                        return a.sector2_time - b.sector2_time;
                     case 3:
-                        return a.sector3Time - b.sector3Time;
+                        return a.sector3_time - b.sector3_time;
                     default:
                         return 0;
                 }
@@ -288,10 +312,10 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
 
         const bestSectorTime: number =
             sectorNumber === 1
-                ? bestSectorTimeLap.sector1Time
+                ? bestSectorTimeLap.sector1_time
                 : sectorNumber === 2
-                  ? bestSectorTimeLap.sector2Time
-                  : bestSectorTimeLap.sector3Time;
+                  ? bestSectorTimeLap.sector2_time
+                  : bestSectorTimeLap.sector3_time;
 
         return bestSectorTime === sectorTime;
     }

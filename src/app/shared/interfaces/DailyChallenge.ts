@@ -11,8 +11,8 @@ export interface DailyChallenge {
     name: string;
     description: string;
     type: ChallengeType;
-    layoutId?: string;
-    targetValue: number;
-    currentValue: number;
-    lastUpdatedAt?: string;
+    layout_id?: string;
+    target_value: number;
+    current_value: number;
+    last_updated_at?: string;
 }

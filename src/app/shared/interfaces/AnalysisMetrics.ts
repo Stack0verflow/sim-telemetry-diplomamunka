@@ -1,4 +1,4 @@
 export interface AnalysisMetrics {
-    type: string;
+    metrics_type: string;
     value: number;
 }

@@ -1,5 +1,5 @@
 export interface SetupValue {
-    setupId: string;
+    setup_id: string;
     category: string;
     key: string;
     value: number;

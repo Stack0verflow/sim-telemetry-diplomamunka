@@ -9,4 +9,5 @@ import { Component, Input } from '@angular/core';
 export class Card {
     @Input() hasTitle?: boolean = true;
     @Input() customClassList?: string = '';
+    @Input() cardContentCustomClassList?: string = '';
 }

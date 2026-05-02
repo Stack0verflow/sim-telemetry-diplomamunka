@@ -1,13 +1,13 @@
 export interface Workout {
     id: string;
-    trainingWeekId: string;
-    orderNumber: number;
+    training_week_id: string;
+    order_number: number;
     name: string;
     description?: string;
     duration: number; // minutes
-    layoutId?: string;
+    layout_id?: string;
     status: string;
-    lastUpdatedAt?: string;
-    startedAt?: string;
-    endedAt?: string;
+    last_updated_at?: string;
+    started_at?: string;
+    ended_at?: string;
 }

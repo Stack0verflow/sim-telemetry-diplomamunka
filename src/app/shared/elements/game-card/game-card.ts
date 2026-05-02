@@ -32,12 +32,12 @@ export class GameCard {
 
     getLastPlayedDate(): string {
         return this.sessions
-            .filter((s) => s.gameId === this.game.id)
-            .sort((a, b) => (a.endedAt <= b.endedAt ? 1 : -1))
-            .map((s) => s.endedAt)[0];
+            .filter((s) => s.game_id === this.game.id)
+            .sort((a, b) => (a.ended_at <= b.ended_at ? 1 : -1))
+            .map((s) => s.ended_at)[0];
     }
 
     getSessionNumber(): number {
-        return this.sessions.filter((s) => s.gameId === this.game.id).length;
+        return this.sessions.filter((s) => s.game_id === this.game.id).length;
     }
 }

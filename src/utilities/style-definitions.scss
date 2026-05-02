@@ -34,6 +34,7 @@ $main-component-padding: 30px;
 $card-padding: 30px;
 $small-card-padding: 20px;
 $small-card-min-width: 250px;
+$data-card-padding: 15px;
 
 $selector-padding: 8px;
 $selector-base-width: 500px;
@@ -41,16 +42,21 @@ $data-row-gap: 10px;
 $progress-bar-height: 10px;
 
 $setup-card-width: 600px;
+$rev-bar-height: 40px;
+$status-light-height: 24px;
+$flag-height: 20px;
 
 $menu-width: 300px;
 $menu-closed-width: 90px;
 $menu-section-height: 110px;
 $session-date-width: 90px;
+$lap-times-height: 190px;
 
 $game-icon-height: 30px;
 
 /* Font sizes */
 $font-sizes: (
+    xxl: (46px, calc(1.7rem + 2.4vw), 56px),
     xl: (36px, calc(1.6rem + 2.2vw), 46px),
     h1: (26px, calc(1.5rem + 2vw), 36px),
     h2: (22px, calc(1.3rem + 1.5vw), 26px),

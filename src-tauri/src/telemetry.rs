@@ -1,0 +1,420 @@
+use acc_shared_memory_rs::ACCSharedMemory;
+use acc_shared_memory_rs::enums::{AccRainIntensity, AccTrackGripStatus};
+
+use std::time::Duration;
+use std::{fs, path};
+use std::io::Write;
+use flate2::{Compression, write::GzEncoder};
+use tauri::{AppHandle, Emitter, Manager, State};
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+use crate::structs;
+use structs::{AppState, CleanedTelemetryData, Game, TrackLayout, Session, Lap};
+
+use crate::query;
+use query::games::get_game_by_state;
+use query::track_layouts::get_track_layout_by_state;
+use query::sessions::save_session;
+
+use crate::utils;
+use utils::{convert_raw_acc_data_to_telemetry_data, convert_acc_telemetry_data_to_cleaned_telemetry_data};
+
+#[tauri::command]
+pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+    {
+        let mut current_session = state.session.lock().unwrap();
+
+        // create new session
+        *current_session = Some(Session {
+            id: Uuid::new_v4().to_string(),
+            user_id: None,
+            game_id: "".to_string(),
+            layout_id: "".to_string(),
+            car_id: "".to_string(),
+            status: "started".to_string(),
+            length: 0,
+            session_type: "".to_string(),
+            is_online: false,
+            started_at: Utc::now().to_rfc3339(),
+            ended_at: "".to_string(),
+            conditions: "".to_string(),
+            average_temperature: 0.0,
+            analysis_metrics: vec![],
+            analysis_feedback: vec![],
+            laps: vec![]
+        });
+
+        println!("Session started");
+        println!("Session details: {:#?}", current_session);
+    }
+
+    // will be updated in the future to handle multiple listeners,
+    // for now it only calls the ACC shared memory listener
+    start_shared_memory_listener(state, app_handle).await
+}
+
+#[tauri::command]
+pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+    {
+        let mut current_session = state.session.lock().unwrap();
+        let db_connection = state.db_connection.lock().unwrap();
+        let game_abbreviation = state.session_game_name.lock().unwrap();
+        let track_abbreviation = state.session_track_abbreviation.lock().unwrap();
+
+        // if a session object exists, update the session
+        if let Some(ses) = current_session.as_mut() {
+            // if there are no laps recorded then just stop the session without saving the session
+            if ses.laps.len() > 0 {
+                ses.ended_at = Utc::now().to_rfc3339();
+
+                // get the game and layout from the database by the session state
+                let game: Game = get_game_by_state(&db_connection, &game_abbreviation)?;
+
+                let mut layout_name: String = "GP".to_string();
+
+                // ACC layout exceptions
+                if game.abbreviation == "ACC" {
+                    if track_abbreviation.as_str() == "Nürburgring" {
+                        layout_name = "24H".to_string();
+                    }
+                    if track_abbreviation.as_str() == "Paul Ricard" {
+                        layout_name = "Without Mistral".to_string();
+                    }
+                    if track_abbreviation.as_str() == "Snetterton" {
+                        layout_name = "300".to_string();
+                    }
+                }
+
+                let layout: TrackLayout = get_track_layout_by_state(&db_connection, &track_abbreviation, Some(layout_name))?;
+                let car_name = state.session_car_name.lock().unwrap().clone();
+
+                ses.game_id = game.id;
+                ses.layout_id = layout.id;
+                ses.car_id = car_name;
+                ses.status = "finished".to_string();
+
+                let start = DateTime::parse_from_rfc3339(&ses.started_at).unwrap().with_timezone(&Utc);
+                let end = DateTime::parse_from_rfc3339(&ses.ended_at).unwrap().with_timezone(&Utc);
+
+                ses.length = (end - start).num_milliseconds();
+                ses.session_type = state.session_type.lock().unwrap().clone();
+                ses.is_online = *state.is_session_online.lock().unwrap();
+
+                let mut average_conditions = ses.laps[0].clone().track_conditions;
+                for lap in ses.laps.clone() {
+                    if lap.track_conditions != average_conditions {
+                        average_conditions = "changable".to_string();
+                        break;
+                    }
+                }
+
+                let mut sum_temperatures: f32 = 0.0;
+                for lap in ses.laps.clone() {
+                    sum_temperatures += lap.air_temperature;
+                }
+                let average_temperature = sum_temperatures / ses.laps.len() as f32;
+
+                ses.conditions = average_conditions;
+                ses.average_temperature = average_temperature;
+
+                println!("Session ended");
+                println!("Session details: {:#?}", ses);
+
+                // save the session to the database
+                save_session(&db_connection, ses.clone())
+                    .map_err(|e| eprintln!("Failed to save session: {}", e))
+                    .ok();
+
+                // compress the temporary JSON telemetry file
+                let path = get_session_path(&app_handle, &ses.id);
+                compress_file(&path)
+                    .map_err(|e| eprintln!("Failed to compress telemetry file: {}", e))
+                    .ok();
+            }
+        }
+    }
+
+    // will be updated in the future to handle multiple listeners,
+    // for now it only calls the ACC shared memory listener
+    stop_shared_memory_listener(state).await
+}
+
+async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+    let mut listener = state.listener.lock().unwrap();
+    let session = state.session.clone();
+    let current_lap_telemetry = state.current_lap_telemetry.clone();
+    let session_type = state.session_type.clone();
+    let is_session_online = state.is_session_online.clone();
+    let session_game_name = state.session_game_name.clone();
+    let session_track_abbreviation = state.session_track_abbreviation.clone();
+    let session_car_name = state.session_car_name.clone();
+
+    // if the listener is already running then return
+    if listener.is_some() {
+        println!("Tried to start ACC Shared Memory listener but it is already running");
+        return Ok(());
+    }
+
+    // else start listening
+    println!("Starting ACC Shared Memory listener...");
+
+    let handle = tauri::async_runtime::spawn(async move {
+        let mut acc = match ACCSharedMemory::new() {
+            Ok(acc) => acc,
+            Err(e) => {
+                eprintln!("Failed to connect to ACC Shared Memory: {}", e);
+                return;
+            }
+        };
+
+        println!("Connected to ACC Shared Memory");
+
+        let mut current_lap_number: i32 = 0;
+        let mut is_current_lap_valid: bool = true;
+        let mut last_sector_index: i32 = 0;
+        let mut last_sector_times: Vec<i32> = vec![0,0,0];
+        let mut is_first_telemetry_received = false;
+
+        loop {
+            match acc.read_shared_memory() {
+                Ok(Some(raw)) => {
+                    let telemetry = convert_raw_acc_data_to_telemetry_data(raw.clone());
+
+                    if !is_first_telemetry_received {
+                        // set the session type and online status from the first telemetry data received
+                        {
+                            let mut ses_type = session_type.lock().unwrap();
+                            let mut is_ses_online = is_session_online.lock().unwrap();
+                            let mut ses_game_name = session_game_name.lock().unwrap();
+                            let mut ses_track_abbreviation = session_track_abbreviation.lock().unwrap();
+                            let mut ses_car_name = session_car_name.lock().unwrap();
+
+                            *ses_type = telemetry.session.session_type.clone().to_lowercase();
+                            *is_ses_online = telemetry.static_info.is_online.clone();
+                            *ses_game_name = telemetry.static_info.game_name.clone();
+                            *ses_track_abbreviation = telemetry.static_info.track_name.clone();
+                            *ses_car_name = telemetry.static_info.car_model.clone();
+                        }
+
+                        is_first_telemetry_received = true;
+                    }
+
+                    if let Ok(json) = serde_json::to_string(&telemetry) {
+                        let _ = app_handle.emit("telemetry", json);
+                    }
+
+                    let cleaned_telemetry = convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry.clone());
+
+                    {
+                        // insert the cleaned telemetry data to the current lap telemetry vector
+                        let mut lap_telemetry = current_lap_telemetry.lock().unwrap();
+                        lap_telemetry.push(cleaned_telemetry.clone());
+                    }
+
+                    // if the lap is invalid then update the invalid laps set
+                    if !telemetry.session.is_valid_lap {
+                        is_current_lap_valid = false;
+                    }
+
+                    // if the player enters to a new sector then set the previous sector's time
+                    if last_sector_index != telemetry.session.current_sector {
+                        println!("last sector index: {}", last_sector_index);
+                        println!("telemetry current sector index: {}", telemetry.session.current_sector);
+                        println!("last sector time (sector {}): {}", last_sector_index, telemetry.session.last_sector_time);
+                        last_sector_times[last_sector_index as usize] = telemetry.session.last_sector_time;
+                        last_sector_index = telemetry.session.current_sector;
+                    }
+
+                    // if a new lap is started (so a lap is finished),
+                    // send a lap completed event
+                    if current_lap_number < telemetry.session.completed_laps {
+                        current_lap_number = telemetry.session.completed_laps;
+                        println!("completed lap: {} vs {}", current_lap_number, telemetry.session.completed_laps);
+
+                        let conditions = match raw.graphics.rain_intensity {
+                            AccRainIntensity::NoRain => "dry",
+                            AccRainIntensity::Drizzle => "damp",
+                            _ => "wet"
+                        };
+
+                        let weather = match raw.graphics.rain_intensity {
+                            AccRainIntensity::NoRain => "Dry".to_string(),
+                            _ => raw.graphics.rain_intensity.to_string()
+                        };
+
+                        let grip = match raw.graphics.track_grip_status {
+                            AccTrackGripStatus::Green => "low",
+                            AccTrackGripStatus::Fast => "medium",
+                            AccTrackGripStatus::Optimum => "high",
+                            _ => "low"
+                        };
+
+                        let wind_direction_in_degrees = telemetry.session.wind_direction.to_degrees();
+                        let wind_direction = match wind_direction_in_degrees {
+                            0.0..=22.5 => "n",
+                            22.5..=67.5 => "ne",
+                            67.5..=112.5 => "e",
+                            112.5..=157.5 => "se",
+                            157.5..=202.5 => "s",
+                            202.5..=247.5 => "sw",
+                            247.5..=292.5 => "w",
+                            292.5..=337.5 => "nw",
+                            337.5..=360.0 => "n",
+                            _ => "n"
+                        };
+
+                        // take the current lap telemetry and reset it for the next lap
+                        let full_lap_telemetry = {
+                            let mut lap_telemetry = current_lap_telemetry.lock().unwrap();
+                            std::mem::take(&mut *lap_telemetry)
+                        };
+
+                        {
+                            let mut current_session = session.lock().unwrap();
+
+                            // if a session object exists
+                            if let Some(ses) = current_session.as_mut() {
+                                // if the sector 3 time is 0 then we need to manually calculate that time
+                                // this is a bug/malfunction of the ACC Shared Memory Lib
+                                let sector2_time = last_sector_times[1] - last_sector_times[0];
+                                let sector3_time = if last_sector_times[2] <= 0 {
+                                    raw.graphics.last_time - last_sector_times[1]
+                                } else {
+                                    last_sector_times[2]
+                                };
+
+                                let lap = Lap {
+                                    id: Uuid::new_v4().to_string(),
+                                    session_id: ses.id.clone(),
+                                    lap_number: current_lap_number,
+                                    lap_time: telemetry.session.last_lap_time,
+                                    sector1_time: last_sector_times[0],
+                                    sector2_time: sector2_time,
+                                    sector3_time: sector3_time,
+                                    is_valid: is_current_lap_valid,
+                                    setup_id: None, // not supported
+                                    track_conditions: conditions.to_string(),
+                                    weather: weather,
+                                    air_temperature: telemetry.physics.air_temp,
+                                    track_temperature: telemetry.physics.road_temp,
+                                    grip_level: grip.to_string(),
+                                    rubber_level: 0.0, // not supported
+                                    wind_speed: telemetry.session.wind_speed,
+                                    wind_direction: wind_direction.to_string(),
+                                };
+
+                                // clone the lap object because of the emit after this
+                                ses.laps.push(lap.clone());
+
+                                // reset the lap validity
+                                is_current_lap_valid = true;
+
+                                // emit the finished lap to the frontend
+                                let _ = app_handle.emit("lap_completed", &lap);
+
+                                // get the path for the temporary session telemetry file
+                                let path = get_session_path(&app_handle, &ses.id);
+                                println!("Telemetry file path: {}", path.display());
+
+                                // append the full lap telemetry to the temporary file
+                                append_lap_telemetry_to_file(&path, &full_lap_telemetry)
+                                    .map_err(|e| eprintln!("Failed to append lap telemetry to file: {}", e))
+                                    .ok();
+                            }
+                        }
+                    }
+
+                    // if a new lap is started but no lap is finished yet (outlap + first lap),
+                    // reset the lap validity to true, so an invalid outlap does not affect
+                    // the first lap's validity
+                    if current_lap_number == 0 && telemetry.session.current_lap_time < 1000 {
+                        is_current_lap_valid = true;
+                    }
+
+                    /*println!(
+                        "SM | Speed: {:.1} km/h | RPM: {} | Gear: {} | Lap: {}",
+                        telemetry.physics.speed,
+                        telemetry.physics.rpm,
+                        telemetry.physics.gear,
+                        telemetry.session.current_lap_time
+                    );*/
+                }
+                Ok(None) => {
+                    // if there's no session active
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    continue;
+                }
+                Err(e) => {
+                    eprintln!("Shared Memory read error: {:?}", e);
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+            }
+
+            // polling rate
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    });
+
+    *listener = Some(handle);
+    Ok(())
+}
+
+async fn stop_shared_memory_listener(state: State<'_, AppState>) -> Result<(), String> {
+    let mut listener = state.listener.lock().unwrap();
+
+    if let Some(handle) = listener.take() {
+        println!("Stopping Shared Memory listener...");
+        handle.abort();
+    } else {
+        println!("Tried to stop Shared Memory listener but it is not running");
+    }
+
+    Ok(())
+}
+
+fn get_session_path(app_handle: &AppHandle, session_id: &str) -> path::PathBuf {
+    let mut dir = app_handle
+        .path()
+        .app_data_dir()
+        .expect("Failed to open app data directory");
+
+    dir.push("telemetry");
+    fs::create_dir_all(&dir).ok();
+    dir.push(format!("session_{}.jsonl", session_id));
+
+    dir
+}
+
+fn append_lap_telemetry_to_file(path: &path::PathBuf, lap_telemetry: &Vec<CleanedTelemetryData>) -> Result<(), String> {
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|e| e.to_string())?;
+
+    for telemetry in lap_telemetry {
+        let json = serde_json::to_string(telemetry)
+            .map_err(|e| e.to_string())?;
+        writeln!(file, "{}", json).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+fn compress_file(path: &path::Path) -> Result<(), String> {
+    let compressed_path = path.with_extension("jsonl.gz");
+    let input = fs::File::open(path).map_err(|e| e.to_string())?;
+    let output = fs::File::create(&compressed_path).map_err(|e| e.to_string())?;
+
+    let mut encoder = GzEncoder::new(output, Compression::default());
+    let mut reader = std::io::BufReader::new(input);
+    std::io::copy(&mut reader, &mut encoder).map_err(|e| e.to_string())?;
+
+    encoder.finish().map_err(|e| e.to_string())?;
+    fs::remove_file(path).map_err(|e| e.to_string())?;
+
+    println!("Telemetry file compressed");
+
+    Ok(())
+}

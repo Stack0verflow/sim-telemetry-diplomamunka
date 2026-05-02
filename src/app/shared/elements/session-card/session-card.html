@@ -2,7 +2,7 @@
     <div class="card-side">
         <div class="session-date bg-4">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <p class="font-main text-no-margin">{{ session.startedAt | date: 'MMMM d' }}</p>
+            <p class="font-main text-no-margin">{{ session.started_at | date: 'MMMM d' }}</p>
         </div>
 
         <div class="data grid-4-cols">
@@ -28,7 +28,7 @@
 
             <div class="data-field">
                 <mat-icon fontSet="material-icons-outlined">flag</mat-icon>
-                <p class="font-small text-no-margin">{{ session.type | capitalize }}</p>
+                <p class="font-small text-no-margin">{{ session.session_type | capitalize }}</p>
             </div>
 
             <div class="data-field">
@@ -43,7 +43,7 @@
 
             <div class="data-field">
                 <mat-icon fontSet="material-icons-outlined">thermostat</mat-icon>
-                <p class="font-small text-no-margin">{{ session.averageTemperature }} °C</p>
+                <p class="font-small text-no-margin">{{ session.average_temperature }} °C</p>
             </div>
         </div>
     </div>

@@ -1,0 +1,21 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.data-card {
+    background-color: style-definitions.$dark-gray-2;
+    padding: style-definitions.$data-card-padding;
+    margin-top: style-definitions.$small-card-padding;
+    border-radius: style-definitions.$standard-border-radius;
+    border: 1px style-definitions.$medium-gray solid;
+}
+
+.data-card-header {
+    display: flex;
+    column-gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+}
+
+:host ::ng-deep .data-card-header mat-icon {
+    scale: 1.2;
+    color: style-definitions.$main-color;
+}

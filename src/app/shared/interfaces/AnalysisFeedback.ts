@@ -1,5 +1,5 @@
 export interface AnalysisFeedback {
-    type: string;
+    feedback_type: string;
     message: string;
     corner?: number;
     severity?: string;

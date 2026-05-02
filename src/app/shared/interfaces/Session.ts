@@ -4,20 +4,20 @@ import { Lap } from './Lap';
 
 export interface Session {
     id: string;
-    userId: string | null;
-    gameId: string;
-    layoutId: string;
-    carId: string;
+    user_id: string | null;
+    game_id: string;
+    layout_id: string;
+    car_id: string;
     status: string;
     length: number; // milliseconds
-    type: string;
-    isOnline: boolean;
-    startedAt: string;
-    endedAt: string;
+    session_type: string;
+    is_online: boolean;
+    started_at: string;
+    ended_at: string;
     conditions: string;
-    averageTemperature: number;
-    analysisMetrics: AnalysisMetrics[];
-    analysisFeedback: AnalysisFeedback[];
+    average_temperature: number;
+    analysis_metrics: AnalysisMetrics[];
+    analysis_feedback: AnalysisFeedback[];
 
     laps: Lap[];
 }

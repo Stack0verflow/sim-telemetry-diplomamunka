@@ -11,7 +11,7 @@
             </div>
             @if (showIcons) {
                 <div class="icons">
-                    <button mat-icon-button (click)="toggleSyncStatus()" [class.synced]="setup.isSynced" title="{{ setup.isSynced ? 'Remove from cloud' : 'Sync to cloud' }}">
+                    <button mat-icon-button (click)="toggleSyncStatus()" [class.synced]="setup.is_synced" title="{{ setup.is_synced ? 'Remove from cloud' : 'Sync to cloud' }}">
                         <mat-icon fontSet="material-icons-outlined">cloud</mat-icon>
                     </button>
 

@@ -3,7 +3,7 @@ import { TrainingWeek } from './TrainingWeek';
 import { Workout } from './Workout';
 
 export interface TrainingProgress {
-    trainingPlan: TrainingPlan;
-    trainingWeek: TrainingWeek;
+    training_plan: TrainingPlan;
+    training_week: TrainingWeek;
     workouts: Workout[];
 }

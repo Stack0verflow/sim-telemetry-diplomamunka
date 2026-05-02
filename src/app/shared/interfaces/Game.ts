@@ -3,6 +3,6 @@ export interface Game {
     name: string;
     abbreviation: string;
     location?: string;
-    isAutoDetected: boolean;
+    is_auto_detected: boolean;
     version?: string;
 }

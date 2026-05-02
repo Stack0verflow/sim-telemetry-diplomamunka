@@ -19,7 +19,7 @@
     "@angular/material": "20.2.14",
     "@angular/platform-browser": "^20.1.4",
     "@angular/router": "^20.1.4",
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-opener": "^2",
     "apexcharts": "^5.10.6",
     "ng-apexcharts": "^2.4.0",

@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutCard } from '../workout-card/workout-card';
 import { TrainingProgress } from '../../interfaces/TrainingProgress';
@@ -7,6 +7,8 @@ import { Workout } from '../../interfaces/Workout';
 import { Track } from '../../interfaces/Track';
 import { environment } from '../../../../environments/environment';
 import { TrackLayout } from '../../interfaces/TrackLayout';
+import { Track as TrackService } from '../../services/track';
+import { TrackLayout as TrackLayoutService } from '../../services/track-layout';
 
 @Component({
     selector: 'app-training-card',
@@ -14,12 +16,28 @@ import { TrackLayout } from '../../interfaces/TrackLayout';
     templateUrl: './training-card.html',
     styleUrl: './training-card.scss',
 })
-export class TrainingCard {
+export class TrainingCard implements OnInit {
     @Input() trainingProgress!: TrainingProgress;
     @Input() customWorkoutClassList?: string = 'bg-3';
 
-    tracks: Track[] = environment.tracks;
-    trackLayouts: TrackLayout[] = environment.trackLayouts;
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
+
+    constructor(
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+    ) {}
+
+    ngOnInit(): void {
+        this.loadInitialData();
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.tracks, this.trackLayouts] = await Promise.all([
+            this.trackService.getAllTracks(),
+            this.trackLayoutService.getAllTrackLayouts(),
+        ]);
+    }
 
     getCompletedWorkoutsCount(): number {
         return this.trainingProgress.workouts.filter(
@@ -49,9 +67,9 @@ export class TrainingCard {
         const workout = this.getNextWorkout();
 
         const layout = this.trackLayouts.find(
-            (l) => l.id === workout?.layoutId,
+            (l) => l.id === workout?.layout_id,
         );
 
-        return this.tracks.find((t) => t.id === layout?.trackId)?.name || '';
+        return this.tracks.find((t) => t.id === layout?.track_id)?.name || '';
     }
 }

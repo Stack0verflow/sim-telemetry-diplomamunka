@@ -8,9 +8,9 @@
 @if (session) {
     <app-session-card
         [session]="session"
-        [gameName]="getGameAbbreviationById(session.gameId)"
-        [trackName]="getTrackAbbreviationByLayoutId(session.layoutId)"
-        [carName]="getCarNameById(session.carId)"
+        [gameName]="getGameAbbreviationById(session.game_id)"
+        [trackName]="getTrackAbbreviationByLayoutId(session.layout_id)"
+        [carName]="getCarName(session.car_id)"
         [showNavButton]="false"
         [showBestLap]="false"
     ></app-session-card>
@@ -97,12 +97,12 @@
                 <h3 class="font-small text-normal text-secondary">Overall Consistency</h3>
             </div>
         </div>
-        <div class="grid-{{ session.analysisMetrics.length }}-cols">
-            @for (metrics of session.analysisMetrics; track $index) {
+        <div class="grid-{{ session.analysis_metrics.length }}-cols">
+            @for (metrics of session.analysis_metrics; track $index) {
                 <app-card customClassList="bg-3">
                     <ng-container card-header>
                         <mat-icon fontSet="material-icons-outlined">signal_cellular_alt</mat-icon>
-                        <h3 class="font-main text-no-margin">{{ metrics.type | titlecase }}</h3>
+                        <h3 class="font-main text-no-margin">{{ metrics.metrics_type | titlecase }}</h3>
                     </ng-container>
 
                     <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ metrics.value }}</p>

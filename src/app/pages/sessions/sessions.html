@@ -19,9 +19,9 @@
     @for (session of getSessions(); track $index) {
         <app-session-card
             [session]="session"
-            [gameName]="getGameAbbreviationById(session.gameId)"
-            [trackName]="getTrackAbbreviationByLayoutId(session.layoutId)"
-            [carName]="getCarNameById(session.carId)"
+            [gameName]="getGameAbbreviationById(session.game_id)"
+            [trackName]="getTrackAbbreviationByLayoutId(session.layout_id)"
+            [carName]="getCarName(session.car_id)"
         ></app-session-card>
     }
 </section>

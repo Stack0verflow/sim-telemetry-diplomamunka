@@ -1,12 +1,12 @@
 export interface TrainingPlan {
     id: string;
-    userId: string | null;
-    gameId: string;
+    user_id: string | null;
+    game_id: string;
     name: string;
     description?: string;
     status: string;
-    createdAt: string;
-    lastUpdatedAt?: string;
-    startedAt?: string;
-    endedAt?: string;
+    created_at: string;
+    last_updated_at?: string;
+    started_at?: string;
+    ended_at?: string;
 }

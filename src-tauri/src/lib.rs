@@ -1,13 +1,51 @@
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+mod database;
+mod telemetry;
+mod structs;
+mod utils;
+mod seed;
+mod query;
+
+use std::sync::{Arc, Mutex};
+use tauri::Manager;
+use database::init_database;
+use structs::AppState;
+use telemetry::{start_session, stop_session};
+use query::cars::get_all_cars;
+use query::games::get_all_games;
+use query::tracks::get_all_tracks;
+use query::track_layouts::get_all_track_layouts;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
+        .setup(|app| {
+            // initialize local SQLite database
+            let conn = init_database(app.handle())?;
+
+            // set the app state
+            app.manage(AppState {
+                listener: Mutex::new(None),
+                session: Arc::new(Mutex::new(None)),
+                db_connection: Arc::new(Mutex::new(conn)),
+                current_lap_telemetry: Arc::new(Mutex::new(Vec::new())),
+                session_type: Arc::new(Mutex::new("".to_string())),
+                is_session_online: Arc::new(Mutex::new(false)),
+                session_game_name: Arc::new(Mutex::new("".to_string())),
+                session_track_abbreviation: Arc::new(Mutex::new("".to_string())),
+                session_car_name: Arc::new(Mutex::new("".to_string()))
+            });
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            start_session,
+            stop_session,
+            get_all_cars,
+            get_all_games,
+            get_all_tracks,
+            get_all_track_layouts
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

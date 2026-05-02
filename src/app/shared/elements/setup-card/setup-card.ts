@@ -70,8 +70,8 @@ export class SetupCard {
     }
 
     toggleSyncStatus(): void {
-        this.setup.isSynced = !this.setup.isSynced;
-        this.updateSyncStatus.emit(this.setup.isSynced);
+        this.setup.is_synced = !this.setup.is_synced;
+        this.updateSyncStatus.emit(this.setup.is_synced);
     }
 
     toggleFavoriteStatus(): void {

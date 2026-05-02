@@ -1,1 +1,300 @@
-<p>live-session works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Live Session</h1>
+        <p class="font-small text-secondary">Real-time telemetry and data</p>
+    </div>
+    @if (sessionStarted) {
+        <button id="start-session-button" mat-button (click)="stopSession()">
+            <mat-icon>stop</mat-icon>Stop Session
+        </button>
+    } @else {
+        <button id="start-session-button" mat-button (click)="startSession()">
+            <mat-icon>play_arrow</mat-icon>Start Live Session
+        </button>
+    }
+</section>
+
+<app-card id="status-bar" customClassList="padding-20" cardContentCustomClassList="flex-row space-between">
+    <div id="status-infos">
+        <div class="info icon-{{ getSessionStatusIconColor() }}" title="Session Status">
+            <mat-icon id="session-status-icon">fiber_manual_record</mat-icon>
+            <span class="font-small">{{ getSessionStatus() }}</span>
+        </div>
+        @if (currentTelemetry) {
+            <div class="info" title="Game Name">
+                <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
+                <span class="font-small">{{ getGameName() }}</span>
+            </div>
+            <div class="info" title="Track Name">
+                <mat-icon fontSet="material-icons-outlined">location_on</mat-icon>
+                <span class="font-small">{{ getTrackName() | replaceSpecialCharacters | titlecase }}</span>
+            </div>
+            <div class="info" title="Car Model">
+                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>
+                <span class="font-small">{{ getCarName() | titlecase }}</span>
+            </div>
+            <div class="info" title="Session Type">
+                <mat-icon fontSet="material-icons-outlined">flag</mat-icon>
+                <span class="font-small">{{ getSessionType() }}</span>
+            </div>
+            <div class="info" title="Current Weather">
+                <mat-icon fontSet="material-icons-outlined">{{ getSessionWeatherIcon() }}</mat-icon>
+                <span class="font-small">{{ getSessionWeather() }}</span>
+            </div>
+            <div class="info" title="Grip Level">
+                <mat-icon fontSet="material-icons-outlined">route</mat-icon>
+                <span class="font-small">{{ getSessionGrip() }}</span>
+            </div>
+            <div class="info" title="Air Temperature">
+                <mat-icon fontSet="material-icons-outlined">thermostat</mat-icon>
+                <span class="font-small">{{ getSessionAirTemperature() }}</span>
+            </div>
+            <div class="info" title="Wind Speed">
+                <mat-icon fontSet="material-icons-outlined">air</mat-icon>
+                <span class="font-small">{{ getSessionWindSpeed() }}</span>
+            </div>
+        } @else {
+            <p class="info font-small">{{ sessionStarted ? 'Waiting for the game to start' : 'Start a new session to watch live telemetry' }}</p>
+        }
+    </div>
+    <div title="Time Remaining">
+        <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>
+        <span class="font-main">{{ getSessionTimeRemaining() }}</span>
+    </div>
+</app-card>
+
+@if (sessionStarted && currentTelemetry) {
+    <section class="grid-4-cols">
+        <section class="grid-col-1 grid-3-cols">
+            <app-data-card
+                class="grid-col-3"
+                labelText="Throttle"
+                [labelValue]="getThrottlePercentageText()"
+            >
+                <mat-progress-bar class="bar-green" mode="determinate" [value]="getThrottlePercentage()"></mat-progress-bar>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-3"
+                labelText="Brake"
+                [labelValue]="getBrakePercentageText()"
+                customClassList="margin-top-5"
+            >
+                <mat-progress-bar class="bar-red" mode="determinate" [value]="getBrakePercentage()"></mat-progress-bar>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-3"
+                labelText="RPM"
+                [labelValue]="getRpmValueText()"
+                customClassList="margin-top-5"
+            >
+                <div id=rev-bars>
+                    @for (_ of [].constructor(12); track $index) {
+                        <div class="rev-bar" [class.reached]="isRevReached($index)"></div>
+                    }
+                </div>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-3"
+                labelText="Speed"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+                cardContentCustomClassList="flex-row space-between align-center"
+            >
+                <div class="status-lights">
+                    @for (_ of [].constructor(3); track $index) {
+                        <div class="status-light" [class.pit-limiter]="isPitLimiterOn()"></div>
+                    }
+                </div>
+
+                <p class="speed-text font-xl text-no-margin text-center" [innerHTML]="getSpeedText()"></p>
+
+                <div class="status-lights">
+                    @for (_ of [].constructor(3); track $index) {
+                        <div class="status-light" [class.pit-limiter]="isPitLimiterOn()"></div>
+                    }
+                </div>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="ABS"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getAbsValue() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="Gear"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getGearText() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="Eng. Map"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getEngineMapValue() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="TC"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getTractionControlValue() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="TC Cut"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getTractionControlCutValue() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="Brk. Bias"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-h1 margin-10 text-center">{{ getBrakeBiasValue() }}</p>
+            </app-data-card>
+        </section>
+
+        <section class="grid-col-2">
+            <app-card id="status-bar" customClassList="padding-20" cardContentCustomClassList="flex-row space-between">
+                <p class="font-main">Lap {{ getCurrentLapNumber() }}</p>
+                <p class="font-h3 margin-5">{{ isCarInPitLane() ? 'IN PIT' : (getCurrentLapTime() | lapTimeFormat) }}</p>
+                <div>
+                    <img class="flags" src="assets/flags/{{ getCurrentFlag() | lowercase }}.png" alt="{{ getCurrentFlag() | lowercase }} flag"/>
+                    <p class="font-small">{{ getCurrentFlag() }}</p>
+                </div>
+            </app-card>
+            <app-card>
+                <ng-container card-header>
+                    <h2 class="font-main text-no-margin">Track Map</h2>
+                </ng-container>
+
+                @if (trackLayoutSVG && trackLayoutSVG.path) {
+                    <svg class="track-layout" [attr.viewbox]="trackLayoutSVG.viewbox">
+                        <path
+                            #trackPath
+                            [attr.d]="trackLayoutSVG.path"
+                            fill="none"
+                            stroke="#666"
+                            stroke-width="10"
+                        />
+
+                        <circle
+                            class="player-marker"
+                            [attr.cx]="playerMarker.x"
+                            [attr.cy]="playerMarker.y"
+                            r="10"
+                        />
+
+                        <line
+                            [attr.x1]="startLine.x1"
+                            [attr.y1]="startLine.y1"
+                            [attr.x2]="startLine.x2"
+                            [attr.y2]="startLine.y2"
+                            stroke="white"
+                            stroke-width="20"
+                        />
+                    </svg>
+                }
+            </app-card>
+        </section>
+
+        <section class="grid-col-1 grid-2-cols">
+            <app-data-card
+                class="grid-col-2"
+                labelText="Best Lap"
+                cardHeaderCustomClassList="justify-center"
+            >
+                @if (laps.length > 0) {
+                    <p class="font-h3 margin-5 text-center">
+                        <span>Lap {{ getBestLapNumber() }} - </span>
+                        <span class="best-lap-time">{{ getBestLapTime() | lapTimeFormat }}</span>
+                    </p>
+                } @else {
+                    <p class="font-main margin-5 text-center">No laps completed yet</p>
+                }
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="Fuel Amount"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-main text-center">{{ getFuelAmountText() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-1"
+                labelText="Est. Laps Left"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <p class="font-main text-center">{{ getEstimatedLapsText() }}</p>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-2"
+                labelText="Tyre Temps"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                <div id="tyres" class="grid-2-cols">
+                    @for (tyre of getTyres(); track $index) {
+                        <div class="tyre-item grid-col-1">
+                            <div class="tyre" [style.background-color]="getTyreColor(tyre.temp)"></div>
+                            <div class="data">
+                                <p class="font-small text-no-margin text-secondary">{{ tyre.position }}</p>
+                                <p class="font-h3 margin-0 margin-top-10">{{ tyre.temp | number:'1.1-1' }} °C</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </app-data-card>
+
+            <app-data-card
+                class="grid-col-2"
+                labelText="Lap Times"
+                customClassList="margin-top-5"
+                cardHeaderCustomClassList="justify-center"
+            >
+                @if (laps.length > 0) {
+                    <div id="lap-times" class="grid-2-cols margin-top-10">
+                        @for (lap of laps; track $index) {
+                            <div class="lap grid-col-1">
+                                <p class="font-small text-secondary text-no-margin">Lap {{ lap.lap_number }}</p>
+                                <p
+                                    class="font-small text-no-margin"
+                                    [class.invalid]="!lap.is_valid"
+                                    [class.fastest]="isFastestLap(lap.lap_time)"
+                                >
+                                    {{ lap.lap_time | lapTimeFormat }}
+                                </p>
+                            </div>
+                        }
+                    </div>
+                } @else {
+                    <p class="font-main margin-5 text-center">No laps completed yet</p>
+                }
+            </app-data-card>
+        </section>
+    </section>
+}

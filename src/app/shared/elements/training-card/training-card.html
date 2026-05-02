@@ -1,14 +1,14 @@
 <div class="training-card">
-    @if (!trainingProgress.trainingPlan || !trainingProgress.trainingWeek) {
+    @if (!trainingProgress.training_plan || !trainingProgress.training_week) {
         <p class="font-small">No training in progress.</p>
     } @else {
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <h3 class="font-small text-no-margin text-normal">Week {{ trainingProgress.trainingWeek.weekNumber }}: {{ trainingProgress.trainingWeek.name }}</h3>
+            <h3 class="font-small text-no-margin text-normal">Week {{ trainingProgress.training_week.week_number }}: {{ trainingProgress.training_week.name }}</h3>
         </div>
 
-        @if (trainingProgress.trainingWeek.description) {
-            <p class="font-label text-secondary">{{ trainingProgress.trainingWeek.description }}</p>
+        @if (trainingProgress.training_week.description) {
+            <p class="font-label text-secondary">{{ trainingProgress.training_week.description }}</p>
         }
 
         <div class="training-progress">

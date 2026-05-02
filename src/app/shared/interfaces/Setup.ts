@@ -3,14 +3,14 @@ import { SetupValueWithoutId } from './SetupValueWithoutId';
 export interface Setup {
     id: string;
     name: string;
-    userId: string | null;
-    gameId: string;
-    trackId: string;
-    carId: string;
+    user_id: string | null;
+    game_id: string;
+    track_id: string;
+    car_id: string;
     conditions: string;
-    createdAt: string;
-    lastUpdatedAt: string;
-    isSynced: boolean;
+    created_at: string;
+    last_updated_at: string;
+    is_synced: boolean;
 
     values: SetupValueWithoutId[];
 }

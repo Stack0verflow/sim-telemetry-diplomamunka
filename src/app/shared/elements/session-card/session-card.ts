@@ -32,8 +32,8 @@ export class SessionCard {
     constructor(private commonService: Common) {}
 
     getBestLapTime(): number {
-        return this.session.laps.sort((a, b) => a.lapTime - b.lapTime)[0]
-            .lapTime;
+        return this.session.laps.sort((a, b) => a.lap_time - b.lap_time)[0]
+            .lap_time;
     }
 
     getSessionLength(): string {

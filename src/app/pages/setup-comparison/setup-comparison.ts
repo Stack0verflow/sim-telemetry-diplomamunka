@@ -7,6 +7,10 @@ import { Game } from '../../shared/interfaces/Game';
 import { environment } from '../../../environments/environment';
 import { Car } from '../../shared/interfaces/Car';
 import { Track } from '../../shared/interfaces/Track';
+import { Game as GameService } from '../../shared/services/game';
+import { Car as CarService } from '../../shared/services/car';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Card } from '../../shared/elements/card/card';
 import { Selector } from '../../shared/elements/selector/selector';
 
@@ -17,9 +21,9 @@ import { Selector } from '../../shared/elements/selector/selector';
     styleUrl: './setup-comparison.scss',
 })
 export class SetupComparison implements OnInit {
-    games: Game[] = environment.games;
-    cars: Car[] = environment.cars;
-    tracks: Track[] = environment.tracks;
+    games: Game[] = [];
+    cars: Car[] = [];
+    tracks: Track[] = [];
     setups: Setup[] = environment.setups;
 
     setupsToCompare: Setup[] = [];
@@ -27,11 +31,25 @@ export class SetupComparison implements OnInit {
 
     showDifferencesOnly: boolean = false;
 
-    constructor(private commonService: Common) {}
+    constructor(
+        private commonService: Common,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+    ) {}
 
-    ngOnInit(): void {
+    async ngOnInit(): Promise<void> {
+        await this.loadInitialData();
         this.favoriteSetups = this.commonService.getFavoriteSetups();
         this.setupsToCompare = this.commonService.getSetupsToCompare();
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.games, this.cars, this.tracks] = await Promise.all([
+            this.gameService.getAllGames(),
+            this.carService.getAllCars(),
+            this.trackService.getAllTracks(),
+        ]);
     }
 
     toggleShowDifferencesOnly(): void {
@@ -46,8 +64,8 @@ export class SetupComparison implements OnInit {
         return this.tracks.find((t) => t.id === trackId)?.abbreviation || '';
     }
 
-    getCarNameById(carId: string) {
-        return this.cars.find((c) => c.id === carId)?.name || '';
+    getCarName(carName: string) {
+        return this.cars.find((c) => c.name === carName)?.name || '';
     }
 
     updateSetupsToCompare(setups: Setup[]): void {
@@ -73,7 +91,7 @@ export class SetupComparison implements OnInit {
         return remainingSetups.flatMap((s) => {
             const capitalizedConditions: string =
                 s.conditions.charAt(0).toUpperCase() + s.conditions.slice(1);
-            return `${s.name} - ${this.getGameAbbreviationById(s.gameId)} - ${this.getTrackAbbreviationById(s.trackId)} - ${capitalizedConditions}`;
+            return `${s.name} - ${this.getGameAbbreviationById(s.game_id)} - ${this.getTrackAbbreviationById(s.track_id)} - ${capitalizedConditions}`;
         });
     }
 

@@ -1,9 +1,19 @@
-import { AfterViewInit, Component, ViewChild } from '@angular/core';
+import {
+    AfterViewInit,
+    ChangeDetectorRef,
+    Component,
+    OnInit,
+    ViewChild,
+} from '@angular/core';
 import { FilterCard } from '../../shared/elements/filter-card/filter-card';
 import { Game } from '../../shared/interfaces/Game';
 import { Car } from '../../shared/interfaces/Car';
 import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
+import { Game as GameService } from '../../shared/services/game';
+import { Car as CarService } from '../../shared/services/car';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { environment } from '../../../environments/environment';
 import { Setup } from '../../shared/interfaces/Setup';
 
@@ -31,22 +41,22 @@ import { Common } from '../../shared/services/common';
     templateUrl: './setups.html',
     styleUrl: './setups.scss',
 })
-export class Setups implements AfterViewInit {
+export class Setups implements AfterViewInit, OnInit {
     @ViewChild(MatSort) sort!: MatSort;
 
-    setups: Setup[] = environment.setups;
-    games: Game[] = environment.games;
-    cars: Car[] = environment.cars;
-    tracks: Track[] = environment.tracks;
-    trackLayouts: TrackLayout[] = environment.trackLayouts;
+    setups: Setup[] = [];
+    games: Game[] = [];
+    cars: Car[] = [];
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
 
     favoriteSetups: string[] = [];
     setupsToCompare: Setup[] = [];
     selectedSetup: Setup | null = null;
 
     selectedGame: string = '';
-    selectedTrack: string = '';
     selectedCar: string = '';
+    selectedTrack: string = '';
     selectedConditions: string = '';
 
     displayedColumns: string[] = [
@@ -61,9 +71,34 @@ export class Setups implements AfterViewInit {
 
     setupDataSource = new MatTableDataSource(this.setups);
 
-    constructor(private commonService: Common) {
+    constructor(
+        private commonService: Common,
+        private cdr: ChangeDetectorRef,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+    ) {}
+
+    async ngOnInit(): Promise<void> {
+        await this.loadInitialData();
         this.favoriteSetups = this.commonService.getFavoriteSetups();
         this.setupsToCompare = this.commonService.getSetupsToCompare();
+
+        // update table data source
+        this.setupDataSource.data = this.setups;
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.games, this.cars, this.tracks, this.trackLayouts] =
+            await Promise.all([
+                this.gameService.getAllGames(),
+                this.carService.getAllCars(),
+                this.trackService.getAllTracks(),
+                this.trackLayoutService.getAllTrackLayouts(),
+            ]);
+
+        this.setups = environment.setups;
     }
 
     ngAfterViewInit(): void {
@@ -77,21 +112,21 @@ export class Setups implements AfterViewInit {
                 case 'game':
                     return (
                         this.getGameAbbreviationById(
-                            item.gameId,
+                            item.game_id,
                         )?.toLowerCase() || ''
                     );
                 case 'track':
                     return (
                         this.getTrackAbbreviationById(
-                            item.trackId,
+                            item.track_id,
                         )?.toLowerCase() || ''
                     );
                 case 'car':
-                    return this.getCarNameById(item.carId)?.toLowerCase() || '';
+                    return this.getCarName(item.car_id)?.toLowerCase() || '';
                 case 'conditions':
                     return item[property];
                 case 'status':
-                    return item['isSynced'] ? 0 : 1;
+                    return item['is_synced'] ? 0 : 1;
                 default:
                     return '';
             }
@@ -114,12 +149,12 @@ export class Setups implements AfterViewInit {
         return this.tracks.find((t) => t.id === trackId)?.abbreviation || '';
     }
 
-    getCarNameById(carId: string) {
-        return this.cars.find((c) => c.id === carId)?.name || '';
+    getCarName(carName: string) {
+        return this.cars.find((c) => c.name === carName)?.name || '';
     }
 
     getGameNames(): string[] {
-        const gamesIds: string[] = this.setups.flatMap((s) => s.gameId);
+        const gamesIds: string[] = this.setups.flatMap((s) => s.game_id);
         return Array.from(
             new Set(
                 this.games
@@ -130,7 +165,7 @@ export class Setups implements AfterViewInit {
     }
 
     getTrackNames(): string[] {
-        const trackIds: string[] = this.setups.flatMap((s) => s.trackId);
+        const trackIds: string[] = this.setups.flatMap((s) => s.track_id);
         return Array.from(
             new Set(
                 this.tracks
@@ -141,11 +176,11 @@ export class Setups implements AfterViewInit {
     }
 
     getCarNames(): string[] {
-        const carIds: string[] = this.setups.flatMap((s) => s.carId);
+        const carIds: string[] = this.setups.flatMap((s) => s.car_id);
         return Array.from(
             new Set(
                 this.cars
-                    .filter((c) => carIds.includes(c.id))
+                    .filter((c) => carIds.includes(c.name))
                     .flatMap((c) => c.name),
             ),
         );
@@ -177,19 +212,19 @@ export class Setups implements AfterViewInit {
         const selectedTrackId: string =
             this.tracks.find((t) => t.name === this.selectedTrack)?.id || '';
         const selectedCarId: string =
-            this.cars.find((c) => c.name === this.selectedCar)?.id || '';
+            this.cars.find((c) => c.name === this.selectedCar)?.name || '';
 
         const filteredSetups: Setup[] = this.setups.filter(
             (s) =>
                 (!this.selectedGame ||
                     this.selectedGame === 'All' ||
-                    s.gameId === selectedGameId) &&
+                    s.game_id === selectedGameId) &&
                 (!this.selectedTrack ||
                     this.selectedTrack === 'All' ||
-                    s.trackId === selectedTrackId) &&
+                    s.track_id === selectedTrackId) &&
                 (!this.selectedCar ||
                     this.selectedCar === 'All' ||
-                    s.carId === selectedCarId) &&
+                    s.car_id === selectedCarId) &&
                 (!this.selectedConditions ||
                     this.selectedConditions === 'All' ||
                     s.conditions === this.selectedConditions),

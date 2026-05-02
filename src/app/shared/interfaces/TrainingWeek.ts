@@ -1,11 +1,11 @@
 export interface TrainingWeek {
     id: string;
-    trainingId: string;
-    weekNumber: number;
+    training_id: string;
+    week_number: number;
     name: string;
     description?: string;
     status: string;
-    lastUpdatedAt?: string;
-    startedAt?: string;
-    endedAt?: string;
+    last_updated_at?: string;
+    started_at?: string;
+    ended_at?: string;
 }

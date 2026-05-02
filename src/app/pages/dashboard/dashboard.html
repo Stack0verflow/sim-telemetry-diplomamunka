@@ -16,8 +16,12 @@
             <h2 class="font-main text-no-margin">Installed Games</h2>
         </ng-container>
 
+        @if (getInstalledGames().length === 0) {
+            <p class="font-small margin-0 margin-top-20">No games installed.</p>
+        }
+
         <div id="installed-games" class="grid-6-cols">
-            @for (game of installedGames; track $index) {
+            @for (game of getInstalledGames(); track $index) {
                 <app-game-card class="grid-col-1" [game]="game"></app-game-card>
             }
         </div>
@@ -27,7 +31,7 @@
         <ng-container card-header>
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
             <h2 class="font-main text-no-margin">Last Session Summary</h2>
-            <p class="font-small text-no-margin text-secondary">{{ sessions[0].startedAt | date: 'd MMMM y HH:mm' }}</p>
+            <p class="font-small text-no-margin text-secondary">{{ sessions[0].started_at | date: 'd MMMM y HH:mm' }}</p>
         </ng-container>
 
         <div id="summary-data" class="grid-4-cols">
@@ -35,7 +39,7 @@
 
             <app-data-field titleIcon="location_on" titleText="Track" [dataText]="getTrackNameByLayout()"></app-data-field>
 
-            <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarNameById()"></app-data-field>
+            <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarName()"></app-data-field>
 
             <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getSessionTotalLapCount().toString()"></app-data-field>
 
@@ -92,34 +96,34 @@
                     <div class="grid-4-cols lap-data-row">
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">Lap Time</h3>
-                            <span class="font-h2 text-no-margin text-normal text-accent">{{ bestLap.lapTime | lapTimeFormat }}</span>
+                            <span class="font-h2 text-no-margin text-normal text-accent">{{ bestLap.lap_time | lapTimeFormat }}</span>
                         </div>
 
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">S1</h3>
-                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector1Time | lapTimeFormat }}</span>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector1_time | lapTimeFormat }}</span>
                         </div>
 
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">S2</h3>
-                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector2Time | lapTimeFormat }}</span>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector2_time | lapTimeFormat }}</span>
                         </div>
 
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">S3</h3>
-                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector3Time | lapTimeFormat }}</span>
+                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector3_time | lapTimeFormat }}</span>
                         </div>
                     </div>
                     <hr />
                     <div class="grid-2-cols lap-data-row">
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">Track</h3>
-                            <span class="font-small text-no-margin text-normal">{{ getTrackNameBySession(bestLap.sessionId) }}</span>
+                            <span class="font-small text-no-margin text-normal">{{ getTrackNameBySession(bestLap.session_id) }}</span>
                         </div>
 
                         <div class="lap-data">
                             <h3 class="font-small text-no-margin text-normal text-secondary">Car</h3>
-                            <span class="font-small text-no-margin text-normal">{{ getCarNameBySession(bestLap.sessionId) }}</span>
+                            <span class="font-small text-no-margin text-normal">{{ getCarNameBySession(bestLap.session_id) }}</span>
                         </div>
                     </div>
                 } @else {

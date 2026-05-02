@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Selector } from '../../shared/elements/selector/selector';
 import { Game } from '../../shared/interfaces/Game';
+import { Game as GameService } from '../../shared/services/game';
 import { environment } from '../../../environments/environment';
 import { MatIconModule } from '@angular/material/icon';
 import { Session } from '../../shared/interfaces/Session';
@@ -35,7 +36,7 @@ import { ChallengeCard } from '../../shared/elements/challenge-card/challenge-ca
     styleUrl: './training.scss',
 })
 export class Training implements OnInit {
-    games: Game[] = environment.games;
+    games: Game[] = [];
     sessions: Session[] = environment.sessions;
     trainingPlans: TrainingPlan[] = environment.trainingPlans;
     trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
@@ -48,12 +49,20 @@ export class Training implements OnInit {
 
     selectedGame: string = '';
 
-    constructor(private commonService: Common) {}
+    constructor(
+        private commonService: Common,
+        private gameService: GameService,
+    ) {}
 
-    ngOnInit(): void {
+    async ngOnInit(): Promise<void> {
+        await this.loadInitialData();
         this.selectedGame = this.getFavoriteGame();
         this.updateFeedbacks();
         this.getDailyChallenges();
+    }
+
+    async loadInitialData(): Promise<void> {
+        this.games = await this.gameService.getAllGames();
     }
 
     getGameNames(): string[] {
@@ -63,7 +72,7 @@ export class Training implements OnInit {
     getFavoriteGame(): string {
         const gameCount = this.sessions.reduce(
             (map: Map<string, number>, session) => {
-                const gameId = session.gameId;
+                const gameId = session.game_id;
                 if (gameId) {
                     map.set(gameId, (map.get(gameId) || 0) + 1);
                 }
@@ -103,21 +112,22 @@ export class Training implements OnInit {
         )?.id;
 
         const trainingPlan: TrainingPlan = this.trainingPlans.filter(
-            (p) => p.gameId === selectedGameId && p.status === 'in progress',
+            (p) => p.game_id === selectedGameId && p.status === 'in progress',
         )[0];
 
         const trainingWeek: TrainingWeek = this.trainingWeeks.filter(
             (w) =>
-                w.trainingId === trainingPlan?.id && w.status === 'in progress',
+                w.training_id === trainingPlan?.id &&
+                w.status === 'in progress',
         )[0];
 
         const workouts: Workout[] = this.workouts.filter(
-            (w) => w.trainingWeekId === trainingWeek?.id,
+            (w) => w.training_week_id === trainingWeek?.id,
         );
 
         return {
-            trainingPlan: trainingPlan,
-            trainingWeek: trainingWeek,
+            training_plan: trainingPlan,
+            training_week: trainingWeek,
             workouts: workouts,
         };
     }

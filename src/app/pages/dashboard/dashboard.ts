@@ -13,6 +13,10 @@ import { Car } from '../../shared/interfaces/Car';
 import { Setup } from '../../shared/interfaces/Setup';
 import { environment } from '../../../environments/environment';
 import { Common } from '../../shared/services/common';
+import { Game as GameService } from '../../shared/services/game';
+import { Car as CarService } from '../../shared/services/car';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { DataField } from '../../shared/elements/data-field/data-field';
 import { DatePipe } from '@angular/common';
 import { Selector } from '../../shared/elements/selector/selector';
@@ -48,39 +52,64 @@ export class Dashboard implements OnInit {
     userName: string = 'Franz Hermann';
     lastSyncDate: string = new Date(Date.now() - 2 * 60 * 1000).toString();
 
-    installedGames: Game[] = environment.games;
-    allGames: Game[] = this.installedGames;
-    sessions: Session[] = environment.sessions.sort((a, b) =>
-        a.endedAt <= b.endedAt ? 1 : -1,
-    );
-    cars: Car[] = environment.cars;
+    games: Game[] = [];
+    cars: Car[] = [];
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
     setups: Setup[] = environment.setups;
-    tracks: Track[] = environment.tracks;
-    trackLayouts: TrackLayout[] = environment.trackLayouts;
     trainingPlans: TrainingPlan[] = environment.trainingPlans;
     trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
     workouts: Workout[] = environment.workouts;
+    sessions: Session[] = environment.sessions.sort((a, b) =>
+        a.ended_at <= b.ended_at ? 1 : -1,
+    );
 
     selectedGameForStats: string = '';
     selectedGameForTraining: string = '';
 
-    constructor(private commonService: Common) {}
+    constructor(
+        private commonService: Common,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+    ) {}
 
-    ngOnInit(): void {
+    async ngOnInit(): Promise<void> {
+        await this.loadInitialData();
         this.selectedGameForStats = this.getFavoriteGame(false);
         this.selectedGameForTraining = this.getFavoriteGame(false);
     }
 
-    getGameAbbreviation(gameId: string = this.sessions[0].gameId): string {
+    async loadInitialData(): Promise<void> {
+        [this.games, this.cars, this.tracks, this.trackLayouts] =
+            await Promise.all([
+                this.gameService.getAllGames(),
+                this.carService.getAllCars(),
+                this.trackService.getAllTracks(),
+                this.trackLayoutService.getAllTrackLayouts(),
+            ]);
+    }
+
+    getInstalledGames(): Game[] {
+        return this.games.filter((g) => g.location);
+    }
+
+    getGameAbbreviation(gameId: string = this.sessions[0].game_id): string {
         return (
-            this.allGames.find((g) => g.id === gameId)?.abbreviation ||
-            'Unknown'
+            this.games.find((g) => g.id === gameId)?.abbreviation || 'Unknown'
         );
     }
 
-    getTrackNameByLayout(layoutId: string = this.sessions[0].layoutId): string {
+    getCarName(carName: string = this.sessions[0].car_id): string {
+        return this.cars.find((c) => c.name === carName)?.name || 'Unknown';
+    }
+
+    getTrackNameByLayout(
+        layoutId: string = this.sessions[0].layout_id,
+    ): string {
         const trackLayout = this.trackLayouts.find((t) => t.id === layoutId);
-        const track = this.tracks.find((t) => t.id === trackLayout?.trackId);
+        const track = this.tracks.find((t) => t.id === trackLayout?.track_id);
 
         if (!track || !trackLayout) {
             return 'Unknown';
@@ -91,9 +120,9 @@ export class Dashboard implements OnInit {
     getTrackNameBySession(sessionId: string): string {
         const session = this.sessions.find((s) => s.id === sessionId);
         const trackLayout = this.trackLayouts.find(
-            (t) => t.id === session?.layoutId,
+            (t) => t.id === session?.layout_id,
         );
-        const track = this.tracks.find((t) => t.id === trackLayout?.trackId);
+        const track = this.tracks.find((t) => t.id === trackLayout?.track_id);
 
         if (!session || !track || !trackLayout) {
             return 'Unknown';
@@ -101,14 +130,10 @@ export class Dashboard implements OnInit {
         return track.name;
     }
 
-    getCarNameById(carId: string = this.sessions[0].carId): string {
-        return this.cars.find((c) => c.id === carId)?.name || 'Unknown';
-    }
-
     getCarNameBySession(sessionId: string): string {
         const session = this.sessions.find((s) => s.id === sessionId);
         return (
-            this.cars.find((c) => c.id === session?.carId)?.name || 'Unknown'
+            this.cars.find((c) => c.name === session?.car_id)?.name || 'Unknown'
         );
     }
 
@@ -117,7 +142,7 @@ export class Dashboard implements OnInit {
     }
 
     getSessionType(): string {
-        return this.sessions[0].type;
+        return this.sessions[0].session_type;
     }
 
     getSessionLength(): string {
@@ -131,7 +156,7 @@ export class Dashboard implements OnInit {
     }
 
     getSessionTemperature(): string {
-        return this.sessions[0].averageTemperature + '°C';
+        return this.sessions[0].average_temperature + '°C';
     }
 
     getTotalLapCount(): number {
@@ -143,7 +168,7 @@ export class Dashboard implements OnInit {
 
     getValidLapCount(): number {
         return this.sessions.reduce((sum, session) => {
-            const validLaps = session.laps.filter((l) => l.isValid).length;
+            const validLaps = session.laps.filter((l) => l.is_valid).length;
             return sum + validLaps;
         }, 0);
     }
@@ -162,7 +187,7 @@ export class Dashboard implements OnInit {
     getFavoriteGame(returnGameCount: boolean = true): string {
         const gameCount = this.sessions.reduce(
             (map: Map<string, number>, session) => {
-                const gameId = session.gameId;
+                const gameId = session.game_id;
                 if (gameId) {
                     map.set(gameId, (map.get(gameId) || 0) + 1);
                 }
@@ -183,13 +208,11 @@ export class Dashboard implements OnInit {
             return `${this.getGameAbbreviation(gameId)} (${gameCount.get(gameId)} Sessions)`;
         }
 
-        return this.allGames.find((g) => g.id === gameId)?.name || 'Unknown';
+        return this.games.find((g) => g.id === gameId)?.name || 'Unknown';
     }
 
     getGameNames(): string[] {
-        return this.allGames
-            .map((g) => g.name)
-            .sort((a, b) => (a <= b ? -1 : 1));
+        return this.games.map((g) => g.name).sort((a, b) => (a <= b ? -1 : 1));
     }
 
     updateSelectedGameForGameStats(selectedGameForStats: string): void {
@@ -204,20 +227,20 @@ export class Dashboard implements OnInit {
         const oneWeekAgo = new Date();
         oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-        const selectedGameId = this.allGames.find(
+        const selectedGameId = this.games.find(
             (g) => g.name === this.selectedGameForStats,
         )?.id;
 
         const laps: Lap[] = this.sessions
             .filter(
                 (s) =>
-                    s.gameId === selectedGameId &&
-                    s.endedAt &&
-                    new Date(s.endedAt) >= oneWeekAgo,
+                    s.game_id === selectedGameId &&
+                    s.ended_at &&
+                    new Date(s.ended_at) >= oneWeekAgo,
             )
             .flatMap((s) => s.laps || []);
 
-        return laps.sort((a, b) => a.lapTime - b.lapTime)[0];
+        return laps.sort((a, b) => a.lap_time - b.lap_time)[0];
     }
 
     getCurrentSkillScore(): number {
@@ -273,26 +296,27 @@ export class Dashboard implements OnInit {
     }
 
     getCurrentTrainingProgress(): TrainingProgress {
-        const selectedGameId = this.allGames.find(
+        const selectedGameId = this.games.find(
             (g) => g.name === this.selectedGameForTraining,
         )?.id;
 
         const trainingPlan: TrainingPlan = this.trainingPlans.filter(
-            (p) => p.gameId === selectedGameId && p.status === 'in progress',
+            (p) => p.game_id === selectedGameId && p.status === 'in progress',
         )[0];
 
         const trainingWeek: TrainingWeek = this.trainingWeeks.filter(
             (w) =>
-                w.trainingId === trainingPlan?.id && w.status === 'in progress',
+                w.training_id === trainingPlan?.id &&
+                w.status === 'in progress',
         )[0];
 
         const workouts: Workout[] = this.workouts.filter(
-            (w) => w.trainingWeekId === trainingWeek?.id,
+            (w) => w.training_week_id === trainingWeek?.id,
         );
 
         return {
-            trainingPlan: trainingPlan,
-            trainingWeek: trainingWeek,
+            training_plan: trainingPlan,
+            training_week: trainingWeek,
             workouts: workouts,
         };
     }

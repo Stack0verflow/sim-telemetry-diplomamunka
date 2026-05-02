@@ -1,19 +1,19 @@
 export interface Lap {
     id: string;
-    sessionId: string;
-    lapNumber: number;
-    lapTime: number; // milliseconds
-    sector1Time: number; // milliseconds
-    sector2Time: number; // milliseconds
-    sector3Time: number; // milliseconds
-    isValid: boolean;
-    setupId: string;
-    trackConditions: string;
+    session_id: string;
+    lap_number: number;
+    lap_time: number; // milliseconds
+    sector1_time: number; // milliseconds
+    sector2_time: number; // milliseconds
+    sector3_time: number; // milliseconds
+    is_valid: boolean;
+    setup_id?: string;
+    track_conditions: string;
     weather: string;
-    airTemperature: number;
-    trackTemperature: number;
-    gripLevel: string;
-    rubberLevel: number;
-    windSpeed: number;
-    windDirection: string;
+    air_temperature: number;
+    track_temperature: number;
+    grip_level: string;
+    rubber_level: number;
+    wind_speed: number;
+    wind_direction: string;
 }
