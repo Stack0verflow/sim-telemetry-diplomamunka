@@ -1,4 +1,4 @@
 export interface TrackLayoutSVG {
-    viewbox: string;
     path: string;
+    transform: string;
 }

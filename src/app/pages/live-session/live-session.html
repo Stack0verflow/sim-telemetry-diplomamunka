@@ -188,14 +188,16 @@
                 </ng-container>
 
                 @if (trackLayoutSVG && trackLayoutSVG.path) {
-                    <svg class="track-layout" [attr.viewbox]="trackLayoutSVG.viewbox">
-                        <path
-                            #trackPath
-                            [attr.d]="trackLayoutSVG.path"
-                            fill="none"
-                            stroke="#666"
-                            stroke-width="10"
-                        />
+                    <svg class="track-layout" viewbox="0 0 512 512">
+                        <g [attr.transform]="trackLayoutSVG.transform">
+                            <path
+                                #trackPath
+                                [attr.d]="trackLayoutSVG.path"
+                                fill="none"
+                                stroke="#666"
+                                stroke-width="10"
+                            />
+                        </g>
 
                         <circle
                             class="player-marker"

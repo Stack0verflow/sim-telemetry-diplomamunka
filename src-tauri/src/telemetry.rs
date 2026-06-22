@@ -15,6 +15,7 @@ use structs::{AppState, CleanedTelemetryData, Game, TrackLayout, Session, Lap};
 use crate::query;
 use query::games::get_game_by_state;
 use query::track_layouts::get_track_layout_by_state;
+use query::tracks::normalize_track_abbreviation;
 use query::sessions::save_session;
 
 use crate::utils;
@@ -70,23 +71,24 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
 
                 // get the game and layout from the database by the session state
                 let game: Game = get_game_by_state(&db_connection, &game_abbreviation)?;
+                println!("game: {:#?}", game);
 
                 let mut layout_name: String = "GP".to_string();
 
                 // ACC layout exceptions
                 if game.abbreviation == "ACC" {
-                    if track_abbreviation.as_str() == "Nürburgring" {
-                        layout_name = "24H".to_string();
-                    }
-                    if track_abbreviation.as_str() == "Paul Ricard" {
-                        layout_name = "Without Mistral".to_string();
-                    }
-                    if track_abbreviation.as_str() == "Snetterton" {
-                        layout_name = "300".to_string();
-                    }
+                    let normalized_track_abbreviation = normalize_track_abbreviation(&track_abbreviation);
+
+                    layout_name = match normalized_track_abbreviation.as_str() {
+                        "nurburgring" | "nuerburgring" | "nürburgring" => "24H".to_string(),
+                        "paul_ricard" => "Without Mistral".to_string(),
+                        "snetterton" => "300".to_string(),
+                        _ => layout_name,
+                    };
                 }
 
                 let layout: TrackLayout = get_track_layout_by_state(&db_connection, &track_abbreviation, Some(layout_name))?;
+                println!("layout: {:#?}", layout);
                 let car_name = state.session_car_name.lock().unwrap().clone();
 
                 ses.game_id = game.id;

@@ -4,6 +4,7 @@ import {
     Component,
     ElementRef,
     OnChanges,
+    OnInit,
     SimpleChanges,
     ViewChild,
 } from '@angular/core';
@@ -21,6 +22,11 @@ import { DecimalPipe, LowerCasePipe, TitleCasePipe } from '@angular/common';
 import { Lap } from '../../shared/interfaces/Lap';
 import { TrackLayoutSVG } from '../../shared/interfaces/TrackLayoutSVG';
 import { ReplaceSpecialCharactersPipe } from '../../shared/pipes/replace-special-characters-pipe';
+import { environment } from '../../../environments/environment';
+import { Track } from '../../shared/interfaces/Track';
+import { TrackLayout } from '../../shared/interfaces/TrackLayout';
+import { Track as TrackService } from '../../shared/services/track';
+import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 
 @Component({
     selector: 'app-live-session',
@@ -39,7 +45,7 @@ import { ReplaceSpecialCharactersPipe } from '../../shared/pipes/replace-special
     templateUrl: './live-session.html',
     styleUrl: './live-session.scss',
 })
-export class LiveSession implements OnChanges, AfterViewChecked {
+export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     sessionStarted: boolean = false;
     unlistenTelemetry: UnlistenFn | null = null;
     unlistenLaps: UnlistenFn | null = null;
@@ -48,7 +54,7 @@ export class LiveSession implements OnChanges, AfterViewChecked {
     trackPath?: ElementRef<SVGPathElement>;
     trackLayoutSVG?: TrackLayoutSVG = {
         path: '',
-        viewbox: '0 0 512 512',
+        transform: '',
     };
     startLine = {
         x1: 100,
@@ -61,13 +67,29 @@ export class LiveSession implements OnChanges, AfterViewChecked {
         y: 0,
     };
 
+    tracks: Track[] = [];
+    trackLayouts: TrackLayout[] = [];
+
     currentTelemetry: Telemetry | null = null;
     laps: Lap[] = [];
 
     constructor(
         private cdr: ChangeDetectorRef,
         private commonService: Common,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
     ) {}
+
+    ngOnInit(): void {
+        this.loadInitialData();
+    }
+
+    async loadInitialData(): Promise<void> {
+        [this.tracks, this.trackLayouts] = await Promise.all([
+            this.trackService.getAllTracks(),
+            this.trackLayoutService.getAllTrackLayouts(),
+        ]);
+    }
 
     async ngOnChanges(changes: SimpleChanges): Promise<void> {
         if (
@@ -94,8 +116,12 @@ export class LiveSession implements OnChanges, AfterViewChecked {
         if (this.trackPath) {
             const path = this.trackPath.nativeElement;
             const trackLength = path.getTotalLength();
-            //TODO: move to environment
-            const offset = 0.48;
+            const offset =
+                environment.layoutOffsets.find(
+                    (o) =>
+                        o.trackName ===
+                        this.currentTelemetry?.static_info.track_name.toLowerCase(),
+                )?.offset ?? 0;
             const startLength = offset * trackLength;
 
             const point1 = path.getPointAtLength(startLength);
@@ -123,13 +149,32 @@ export class LiveSession implements OnChanges, AfterViewChecked {
         ) {
             const path = this.trackPath.nativeElement;
             const length = path.getTotalLength();
-            //TODO: move to environment
-            const offset = 0.48;
-            const pos =
-                (1 -
-                    this.currentTelemetry?.session.normalized_track_position +
-                    offset) %
-                1;
+
+            const normalizedTrackPosition =
+                this.currentTelemetry.session.normalized_track_position;
+            const offset =
+                environment.layoutOffsets.find(
+                    (o) =>
+                        o.trackName ===
+                        this.currentTelemetry?.static_info.track_name.toLowerCase(),
+                )?.offset ?? 0;
+
+            const isTrackClockwise: boolean =
+                this.tracks.find(
+                    (t) =>
+                        t.abbreviation.toLowerCase() ===
+                        this.currentTelemetry?.static_info.track_name
+                            .replaceAll(/[^a-zA-Z0-9\s]+/g, ' ')
+                            .replaceAll(/\s+/g, ' ')
+                            .trim()
+                            .toLowerCase(),
+                )?.is_clockwise ?? true;
+
+            const pathPosition = isTrackClockwise
+                ? 1 - normalizedTrackPosition
+                : normalizedTrackPosition;
+
+            const pos = (pathPosition + offset) % 1;
             const point = path.getPointAtLength(length * pos);
 
             this.playerMarker = {
