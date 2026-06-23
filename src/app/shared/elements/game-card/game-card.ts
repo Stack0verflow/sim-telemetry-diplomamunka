@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Game } from '../../interfaces/Game';
@@ -6,8 +6,8 @@ import { RouterLink } from '@angular/router';
 import { RemoveWhiteSpacePipe } from '../../pipes/remove-white-space-pipe';
 import { LowerCasePipe } from '@angular/common';
 import { GetDateSincePipe } from '../../pipes/get-date-since-pipe';
-import { environment } from '../../../../environments/environment';
 import { Session } from '../../interfaces/Session';
+import { Session as SessionService } from '../../services/session';
 
 @Component({
     selector: 'app-game-card',
@@ -22,13 +22,23 @@ import { Session } from '../../interfaces/Session';
     templateUrl: './game-card.html',
     styleUrl: './game-card.scss',
 })
-export class GameCard {
+export class GameCard implements OnInit {
     @Input() game!: Game;
     lastPlayed: string = new Date(
         Date.now() - Math.floor(Math.random() * 10000) * 60 * 1000,
     ).toString();
 
-    sessions: Session[] = environment.sessions;
+    sessions: Session[] = [];
+
+    constructor(private sessionService: SessionService) {}
+
+    ngOnInit(): void {
+        this.loadInitialData();
+    }
+
+    async loadInitialData(): Promise<void> {
+        this.sessions = await this.sessionService.getAllSessions();
+    }
 
     getLastPlayedDate(): string {
         return this.sessions

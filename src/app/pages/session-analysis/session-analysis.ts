@@ -2,7 +2,6 @@ import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../../shared/interfaces/Session';
-import { environment } from '../../../environments/environment';
 import { Game } from '../../shared/interfaces/Game';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Track } from '../../shared/interfaces/Track';
@@ -11,6 +10,7 @@ import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Session as SessionService } from '../../shared/services/session';
 import { Card } from '../../shared/elements/card/card';
 import { MatIconModule } from '@angular/material/icon';
 import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
@@ -50,6 +50,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     cars: Car[] = [];
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
+    sessions: Session[] = [];
     session: Session | null = null;
     strengthFeedbacks: AnalysisFeedback[] = [];
     weaknessFeedbacks: AnalysisFeedback[] = [];
@@ -77,6 +78,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         private carService: CarService,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
+        private sessionService: SessionService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -94,13 +96,16 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.cars, this.tracks, this.trackLayouts] =
+        [this.games, this.cars, this.tracks, this.trackLayouts, this.sessions] =
             await Promise.all([
                 this.gameService.getAllGames(),
                 this.carService.getAllCars(),
                 this.trackService.getAllTracks(),
                 this.trackLayoutService.getAllTrackLayouts(),
+                this.sessionService.getAllSessions(),
             ]);
+
+        this.sessions.sort((a, b) => (a.ended_at < b.ended_at ? 1 : -1));
     }
 
     ngAfterViewInit(): void {
@@ -197,8 +202,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     }
 
     getSessionById(sessionId: string): void {
-        const sessions: Session[] = environment.sessions;
-        this.session = sessions.find((s) => s.id === sessionId)!;
+        this.session = this.sessions.find((s) => s.id === sessionId)!;
         this.sortFeedbacks();
     }
 
@@ -243,8 +247,8 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         );
     }
 
-    getCarName(carName: string): string {
-        return this.cars.find((c) => c.name === carName)?.name || '';
+    getCarName(carId: string): string {
+        return this.cars.find((c) => c.id === carId)?.name || '';
     }
 
     getBestLapTime(): number {

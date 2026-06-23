@@ -1,7 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Session } from '../../shared/interfaces/Session';
-import { environment } from '../../../environments/environment';
 import { Game } from '../../shared/interfaces/Game';
 import { Car } from '../../shared/interfaces/Car';
 import { Track } from '../../shared/interfaces/Track';
@@ -10,6 +9,7 @@ import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Session as SessionService } from '../../shared/services/session';
 import { FilterCard } from '../../shared/elements/filter-card/filter-card';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
 
@@ -24,9 +24,7 @@ export class Sessions implements OnInit {
     cars: Car[] = [];
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
-    sessions: Session[] = environment.sessions.sort((a, b) =>
-        a.ended_at <= b.ended_at ? 1 : -1,
-    );
+    sessions: Session[] = [];
 
     selectedGame: string = '';
     selectedCar: string = '';
@@ -38,6 +36,7 @@ export class Sessions implements OnInit {
         private carService: CarService,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
+        private sessionService: SessionService,
     ) {}
 
     ngOnInit(): void {
@@ -45,13 +44,16 @@ export class Sessions implements OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.cars, this.tracks, this.trackLayouts] =
+        [this.games, this.cars, this.tracks, this.trackLayouts, this.sessions] =
             await Promise.all([
                 this.gameService.getAllGames(),
                 this.carService.getAllCars(),
                 this.trackService.getAllTracks(),
                 this.trackLayoutService.getAllTrackLayouts(),
+                this.sessionService.getAllSessions(),
             ]);
+
+        this.sessions.sort((a, b) => (a.ended_at < b.ended_at ? 1 : -1));
     }
 
     getGameNames(): string[] {
@@ -112,7 +114,7 @@ export class Sessions implements OnInit {
             this.trackLayouts.find((l) => l.track_id === selectedTrackId)?.id ||
             '';
         const selectedCarId: string =
-            this.cars.find((c) => c.name === this.selectedCar)?.name || '';
+            this.cars.find((c) => c.name === this.selectedCar)?.id || '';
         return this.sessions.filter(
             (s) =>
                 (!this.selectedGame ||
@@ -143,6 +145,6 @@ export class Sessions implements OnInit {
     }
 
     getCarName(carName: string): string {
-        return this.cars.find((c) => c.name === carName)?.name || '';
+        return this.cars.find((c) => c.id === carName)?.name || '';
     }
 }

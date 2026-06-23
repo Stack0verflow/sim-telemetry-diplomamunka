@@ -10,7 +10,7 @@ import { Track } from '../../shared/interfaces/Track';
 import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
-import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Setup as SetupService } from '../../shared/services/setup';
 import { Card } from '../../shared/elements/card/card';
 import { Selector } from '../../shared/elements/selector/selector';
 
@@ -24,7 +24,7 @@ export class SetupComparison implements OnInit {
     games: Game[] = [];
     cars: Car[] = [];
     tracks: Track[] = [];
-    setups: Setup[] = environment.setups;
+    setups: Setup[] = [];
 
     setupsToCompare: Setup[] = [];
     favoriteSetups: string[] = [];
@@ -36,6 +36,7 @@ export class SetupComparison implements OnInit {
         private gameService: GameService,
         private carService: CarService,
         private trackService: TrackService,
+        private setupService: SetupService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -45,10 +46,11 @@ export class SetupComparison implements OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.cars, this.tracks] = await Promise.all([
+        [this.games, this.cars, this.tracks, this.setups] = await Promise.all([
             this.gameService.getAllGames(),
             this.carService.getAllCars(),
             this.trackService.getAllTracks(),
+            this.setupService.getAllSetups(),
         ]);
     }
 

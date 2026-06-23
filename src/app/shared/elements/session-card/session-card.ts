@@ -41,4 +41,8 @@ export class SessionCard {
             this.session.length,
         );
     }
+
+    getSessionAverageTemperature(): number {
+        return Number(this.session.average_temperature.toFixed(1));
+    }
 }

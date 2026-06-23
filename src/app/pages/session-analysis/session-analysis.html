@@ -198,39 +198,39 @@
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by lap number">
                     Lap Number
                 </th>
-                <td mat-cell *matCellDef="let element"> {{ element.lapNumber }} </td>
+                <td mat-cell *matCellDef="let element"> {{ element.lap_number }} </td>
             </ng-container>
 
             <ng-container matColumnDef="sector1">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector1">
                     Sector 1
                 </th>
-                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(1, element.sector1Time)"> {{ getFormattedTime(element.sector1Time) }} </td>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(1, element.sector1_time)"> {{ getFormattedTime(element.sector1_time) }} </td>
             </ng-container>
 
             <ng-container matColumnDef="sector2">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector2">
                     Sector 2
                 </th>
-                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(2, element.sector2Time)"> {{ getFormattedTime(element.sector2Time) }} </td>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(2, element.sector2_time)"> {{ getFormattedTime(element.sector2_time) }} </td>
             </ng-container>
 
             <ng-container matColumnDef="sector3">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by sector3">
                     Sector 3
                 </th>
-                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(3, element.sector3Time)"> {{ getFormattedTime(element.sector3Time) }} </td>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestSector(3, element.sector3_time)"> {{ getFormattedTime(element.sector3_time) }} </td>
             </ng-container>
 
             <ng-container matColumnDef="lapTime">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by lap time">
                     Lap Time
                 </th>
-                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestLap(element.lapTime)"> {{ getFormattedTime(element.lapTime) }} </td>
+                <td mat-cell *matCellDef="let element" class="font-small" [class.fastest]="isFastestLap(element.lap_time)"> {{ getFormattedTime(element.lap_time) }} </td>
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;" [class.fastest]="isFastestLap(row.lapTime)"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;" [class.fastest]="isFastestLap(row.lap_time)"></tr>
         </table>
     </app-card>
 }

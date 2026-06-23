@@ -147,13 +147,13 @@ pub struct CleanedStaticData {
     pub max_fuel: f32,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct AnalysisMetrics {
     pub metrics_type:  String,
     pub value: i32,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct AnalysisFeedback {
     pub feedback_type: String,
     pub message: String,
@@ -203,11 +203,20 @@ pub struct Lap {
 }
 
 #[derive(Serialize, Clone, Debug)]
+pub struct SetupValue {
+    pub setup_id: String,
+    pub category: String,
+    pub key: String,
+    pub value: f32,
+    pub unit: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
 pub struct SetupValueWithoutId {
-    category: String,
-    key: String,
-    value: f32,
-    unit: Option<String>,
+    pub category: String,
+    pub key: String,
+    pub value: f32,
+    pub unit: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]

@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { Selector } from '../../shared/elements/selector/selector';
 import { Game } from '../../shared/interfaces/Game';
 import { Game as GameService } from '../../shared/services/game';
+import { Session as SessionService } from '../../shared/services/session';
 import { environment } from '../../../environments/environment';
 import { MatIconModule } from '@angular/material/icon';
 import { Session } from '../../shared/interfaces/Session';
@@ -37,7 +38,7 @@ import { ChallengeCard } from '../../shared/elements/challenge-card/challenge-ca
 })
 export class Training implements OnInit {
     games: Game[] = [];
-    sessions: Session[] = environment.sessions;
+    sessions: Session[] = [];
     trainingPlans: TrainingPlan[] = environment.trainingPlans;
     trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
     workouts: Workout[] = environment.workouts;
@@ -52,6 +53,7 @@ export class Training implements OnInit {
     constructor(
         private commonService: Common,
         private gameService: GameService,
+        private sessionService: SessionService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -62,7 +64,10 @@ export class Training implements OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        this.games = await this.gameService.getAllGames();
+        [this.games, this.sessions] = await Promise.all([
+            this.gameService.getAllGames(),
+            this.sessionService.getAllSessions(),
+        ]);
     }
 
     getGameNames(): string[] {

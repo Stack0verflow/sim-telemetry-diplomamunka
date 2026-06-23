@@ -14,6 +14,7 @@ import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Setup as SetupService } from '../../shared/services/setup';
 import { environment } from '../../../environments/environment';
 import { Setup } from '../../shared/interfaces/Setup';
 
@@ -78,6 +79,7 @@ export class Setups implements AfterViewInit, OnInit {
         private carService: CarService,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
+        private setupService: SetupService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -90,15 +92,14 @@ export class Setups implements AfterViewInit, OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.cars, this.tracks, this.trackLayouts] =
+        [this.games, this.cars, this.tracks, this.trackLayouts, this.setups] =
             await Promise.all([
                 this.gameService.getAllGames(),
                 this.carService.getAllCars(),
                 this.trackService.getAllTracks(),
                 this.trackLayoutService.getAllTrackLayouts(),
+                this.setupService.getAllSetups(),
             ]);
-
-        this.setups = environment.setups;
     }
 
     ngAfterViewInit(): void {

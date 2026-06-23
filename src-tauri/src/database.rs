@@ -119,7 +119,7 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             layout_id BLOB NOT NULL,
             car_id TEXT NOT NULL,
             status TEXT NOT NULL,
-            length REAL NOT NULL,
+            length INTEGER NOT NULL,
             session_type TEXT NOT NULL,
             is_online INTEGER NOT NULL DEFAULT 0,
             started_at TEXT NOT NULL,

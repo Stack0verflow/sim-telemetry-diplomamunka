@@ -14,6 +14,8 @@ use query::cars::get_all_cars;
 use query::games::get_all_games;
 use query::tracks::get_all_tracks;
 use query::track_layouts::get_all_track_layouts;
+use query::sessions::get_all_sessions;
+use query::setups::get_all_setups;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -44,7 +46,9 @@ pub fn run() {
             get_all_cars,
             get_all_games,
             get_all_tracks,
-            get_all_track_layouts
+            get_all_track_layouts,
+            get_all_sessions,
+            get_all_setups
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -17,6 +17,8 @@ import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Session as SessionService } from '../../shared/services/session';
+import { Setup as SetupService } from '../../shared/services/setup';
 import { DataField } from '../../shared/elements/data-field/data-field';
 import { DatePipe } from '@angular/common';
 import { Selector } from '../../shared/elements/selector/selector';
@@ -56,13 +58,11 @@ export class Dashboard implements OnInit {
     cars: Car[] = [];
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
-    setups: Setup[] = environment.setups;
+    setups: Setup[] = [];
     trainingPlans: TrainingPlan[] = environment.trainingPlans;
     trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
     workouts: Workout[] = environment.workouts;
-    sessions: Session[] = environment.sessions.sort((a, b) =>
-        a.ended_at <= b.ended_at ? 1 : -1,
-    );
+    sessions: Session[] = [];
 
     selectedGameForStats: string = '';
     selectedGameForTraining: string = '';
@@ -73,6 +73,8 @@ export class Dashboard implements OnInit {
         private carService: CarService,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
+        private setupService: SetupService,
+        private sessionService: SessionService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -82,13 +84,23 @@ export class Dashboard implements OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.cars, this.tracks, this.trackLayouts] =
-            await Promise.all([
-                this.gameService.getAllGames(),
-                this.carService.getAllCars(),
-                this.trackService.getAllTracks(),
-                this.trackLayoutService.getAllTrackLayouts(),
-            ]);
+        [
+            this.games,
+            this.cars,
+            this.tracks,
+            this.trackLayouts,
+            this.setups,
+            this.sessions,
+        ] = await Promise.all([
+            this.gameService.getAllGames(),
+            this.carService.getAllCars(),
+            this.trackService.getAllTracks(),
+            this.trackLayoutService.getAllTrackLayouts(),
+            this.setupService.getAllSetups(),
+            this.sessionService.getAllSessions(),
+        ]);
+
+        this.sessions.sort((a, b) => (a.ended_at < b.ended_at ? 1 : -1));
     }
 
     getInstalledGames(): Game[] {
@@ -101,8 +113,8 @@ export class Dashboard implements OnInit {
         );
     }
 
-    getCarName(carName: string = this.sessions[0].car_id): string {
-        return this.cars.find((c) => c.name === carName)?.name || 'Unknown';
+    getCarName(carId: string = this.sessions[0].car_id): string {
+        return this.cars.find((c) => c.id === carId)?.name || 'Unknown';
     }
 
     getTrackNameByLayout(
@@ -133,7 +145,7 @@ export class Dashboard implements OnInit {
     getCarNameBySession(sessionId: string): string {
         const session = this.sessions.find((s) => s.id === sessionId);
         return (
-            this.cars.find((c) => c.name === session?.car_id)?.name || 'Unknown'
+            this.cars.find((c) => c.id === session?.car_id)?.name || 'Unknown'
         );
     }
 
@@ -156,7 +168,10 @@ export class Dashboard implements OnInit {
     }
 
     getSessionTemperature(): string {
-        return this.sessions[0].average_temperature + '°C';
+        return (
+            Number(this.sessions[0].average_temperature.toFixed(1)).toString() +
+            '°C'
+        );
     }
 
     getTotalLapCount(): number {

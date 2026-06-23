@@ -31,26 +31,32 @@
         <ng-container card-header>
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
             <h2 class="font-main text-no-margin">Last Session Summary</h2>
-            <p class="font-small text-no-margin text-secondary">{{ sessions[0].started_at | date: 'd MMMM y HH:mm' }}</p>
+            @if (sessions.length > 0) {
+                <p class="font-small text-no-margin text-secondary">{{ sessions[0].started_at | date: 'd MMMM y HH:mm' }}</p>
+            }
         </ng-container>
 
-        <div id="summary-data" class="grid-4-cols">
-            <app-data-field titleIcon="sports_esports" titleText="Game" [dataText]="getGameAbbreviation()"></app-data-field>
+        @if (sessions.length > 0) {
+            <div id="summary-data" class="grid-4-cols">
+                <app-data-field titleIcon="sports_esports" titleText="Game" [dataText]="getGameAbbreviation()"></app-data-field>
 
-            <app-data-field titleIcon="location_on" titleText="Track" [dataText]="getTrackNameByLayout()"></app-data-field>
+                <app-data-field titleIcon="location_on" titleText="Track" [dataText]="getTrackNameByLayout()"></app-data-field>
 
-            <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarName()"></app-data-field>
+                <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarName()"></app-data-field>
 
-            <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getSessionTotalLapCount().toString()"></app-data-field>
+                <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getSessionTotalLapCount().toString()"></app-data-field>
 
-            <app-data-field titleIcon="flag" titleText="Session Type" [dataText]="getSessionType()"></app-data-field>
+                <app-data-field titleIcon="flag" titleText="Session Type" [dataText]="getSessionType()"></app-data-field>
 
-            <app-data-field titleIcon="schedule" titleText="Session Length" [dataText]="getSessionLength()"></app-data-field>
+                <app-data-field titleIcon="schedule" titleText="Session Length" [dataText]="getSessionLength()"></app-data-field>
 
-            <app-data-field titleIcon="wb_sunny" titleText="Conditions" [dataText]="getSessionConditions()"></app-data-field>
+                <app-data-field titleIcon="wb_sunny" titleText="Conditions" [dataText]="getSessionConditions()"></app-data-field>
 
-            <app-data-field titleIcon="thermostat" titleText="Temperature" [dataText]="getSessionTemperature()"></app-data-field>
-        </div>
+                <app-data-field titleIcon="thermostat" titleText="Temperature" [dataText]="getSessionTemperature()"></app-data-field>
+            </div>
+        } @else {
+            <p class="font-small margin-0 margin-top-20 text-secondary">No session recorded yet</p>
+        }
     </app-card>
 
     <app-card class="grid-col-2">
