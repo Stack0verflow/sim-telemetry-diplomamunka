@@ -19,10 +19,10 @@
     </section>
 
     <section class="card-actions">
-        <button matMiniFab class="play-button" routerLink="/live-session">
+        <button matMiniFab class="play-button" (click)="startGame()" title="Start game">
             <mat-icon>play_arrow</mat-icon>
         </button>
-        <button matMiniFab class="settings-button" routerLink="/settings" fragment="installed-games">
+        <button matMiniFab class="settings-button" routerLink="/settings" fragment="installed-games" title="Navigate to game settings">
             <mat-icon>settings</mat-icon>
         </button>
     </section>

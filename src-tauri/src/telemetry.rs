@@ -4,6 +4,7 @@ use acc_shared_memory_rs::enums::{AccRainIntensity, AccTrackGripStatus};
 use std::time::Duration;
 use std::{fs, path};
 use std::io::Write;
+use std::process::Command;
 use flate2::{Compression, write::GzEncoder};
 use tauri::{AppHandle, Emitter, Manager, State};
 use chrono::{DateTime, Utc};
@@ -13,13 +14,52 @@ use crate::structs;
 use structs::{AppState, CleanedTelemetryData, Game, TrackLayout, Session, Lap};
 
 use crate::query;
-use query::games::get_game_by_state;
+use query::games::{get_game_by_id, get_game_by_state};
 use query::track_layouts::get_track_layout_by_state;
 use query::tracks::normalize_track_abbreviation;
 use query::sessions::save_session;
 
 use crate::utils;
 use utils::{convert_raw_acc_data_to_telemetry_data, convert_acc_telemetry_data_to_cleaned_telemetry_data};
+
+#[tauri::command]
+pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
+    let game = {
+        let db_connection = state.db_connection.lock().unwrap();
+        get_game_by_id(&db_connection, &game_id)?
+    };
+
+    let location = game
+        .location
+        .as_ref()
+        .ok_or_else(|| format!("{} does not have an installation location", game.name))?;
+    let location_path = path::PathBuf::from(location);
+
+    if !location_path.exists() {
+        return Err(format!(
+            "{} installation location does not exist: {}",
+            game.name,
+            location_path.display()
+        ));
+    }
+
+    let executable_path = get_game_executable_path(&game, &location_path)
+        .ok_or_else(|| format!("Could not find a launchable executable for {} at location {}", game.name, location_path.display()))?;
+
+    // get the parent directory for the executable
+    let working_directory = executable_path
+        .parent()
+        .unwrap_or(location_path.as_path());
+
+    // the process needs to start from the working directory, because some games
+    // load configs, assets, dlls or other files from here
+    Command::new(&executable_path)
+        .current_dir(working_directory)
+        .spawn()
+        .map_err(|e| format!("Failed to start {}: {}", game.name, e))?;
+
+    Ok(())
+}
 
 #[tauri::command]
 pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
@@ -140,6 +180,53 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
     // will be updated in the future to handle multiple listeners,
     // for now it only calls the ACC shared memory listener
     stop_shared_memory_listener(state).await
+}
+
+fn get_game_executable_path(game: &Game, location: &path::Path) -> Option<path::PathBuf> {
+    if location.is_file() {
+        return Some(location.to_path_buf());
+    }
+
+    executable_candidates(game)
+        .iter()
+        .map(|candidate| location.join(candidate))
+        .find(|candidate| candidate.is_file())
+        .or_else(|| find_first_executable(location))
+}
+
+fn executable_candidates(game: &Game) -> Vec<&'static str> {
+    match game.abbreviation.as_str() {
+        "ACC" => vec![
+            "acc.exe",
+            "AC2.exe",
+            "AC2\\Binaries\\Win64\\AC2-Win64-Shipping.exe",
+        ],
+        "LMU" => vec![
+            "Le Mans Ultimate.exe",
+            "Bin64\\Le Mans Ultimate.exe",
+        ],
+        "F1 20" => vec![
+            "F1_2020_dx12.exe",
+            "F1_2020.exe",
+        ],
+        _ => vec![],
+    }
+}
+
+fn find_first_executable(directory: &path::Path) -> Option<path::PathBuf> {
+    let entries = fs::read_dir(directory).ok()?;
+
+    for entry in entries.flatten() {
+        let entry_path = entry.path();
+
+        if entry_path.is_file()
+            && entry_path.extension().and_then(|extension| extension.to_str()) == Some("exe")
+        {
+            return Some(entry_path);
+        }
+    }
+
+    None
 }
 
 async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {

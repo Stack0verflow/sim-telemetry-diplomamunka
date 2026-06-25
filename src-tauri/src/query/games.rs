@@ -49,3 +49,24 @@ pub fn get_game_by_state(conn: &Connection, abbreviation: &String) -> Result<Gam
 
     Ok(game)
 }
+
+pub fn get_game_by_id(conn: &Connection, id: &String) -> Result<Game, String> {
+    let mut statement = conn
+        .prepare("SELECT id, name, abbreviation, location, is_auto_detected, version FROM games WHERE id = ?1")
+        .map_err(|e| e.to_string())?;
+
+    let game = statement
+        .query_row([id], |row| {
+            Ok(Game {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                abbreviation: row.get(2)?,
+                location: row.get(3)?,
+                is_auto_detected: row.get(4)?,
+                version: row.get(5)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    Ok(game)
+}

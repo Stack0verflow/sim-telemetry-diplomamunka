@@ -4,18 +4,20 @@ mod structs;
 mod utils;
 mod seed;
 mod query;
+mod tracking;
 
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use database::init_database;
 use structs::AppState;
-use telemetry::{start_session, stop_session};
+use telemetry::{start_game, start_session, stop_session};
 use query::cars::get_all_cars;
 use query::games::get_all_games;
 use query::tracks::get_all_tracks;
 use query::track_layouts::get_all_track_layouts;
 use query::sessions::get_all_sessions;
 use query::setups::get_all_setups;
+use tracking::track_installed_games;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -24,6 +26,11 @@ pub fn run() {
         .setup(|app| {
             // initialize local SQLite database
             let conn = init_database(app.handle())?;
+
+            // track installed games
+            if let Err(error) = track_installed_games(&conn) {
+                eprintln!("Failed to track installed games: {}", error);
+            }
 
             // set the app state
             app.manage(AppState {
@@ -41,6 +48,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            start_game,
             start_session,
             stop_session,
             get_all_cars,
