@@ -208,6 +208,7 @@ pub struct SetupValue {
     pub category: String,
     pub key: String,
     pub value: f32,
+    pub additional_value: Option<String>,
     pub unit: Option<String>,
 }
 
@@ -216,6 +217,7 @@ pub struct SetupValueWithoutId {
     pub category: String,
     pub key: String,
     pub value: f32,
+    pub additional_value: Option<String>,
     pub unit: Option<String>,
 }
 
@@ -226,11 +228,13 @@ pub struct Setup {
     pub user_id: Option<String>,
     pub game_id: String,
     pub track_id: String,
-    pub car_id: String,
+    pub car_id: Option<String>,
     pub conditions: String,
     pub created_at: String,
     pub last_updated_at: String,
     pub is_synced: bool,
+    pub source_path: String,
+    pub values_hash: String,
     pub values: Vec<SetupValueWithoutId>,
 }
 

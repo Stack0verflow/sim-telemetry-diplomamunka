@@ -93,7 +93,7 @@
             [setupsToCompare]="setupsToCompare"
             [gameName]="getGameAbbreviationById(selectedSetup.game_id)"
             [trackName]="getTrackAbbreviationById(selectedSetup.track_id)"
-            [carName]="getCarName(selectedSetup.car_id)"
+            [carName]="getCarName(selectedSetup.car_id ?? '')"
             animate.enter="enter-animation"
             (close)="clearSelectedSetup()"
             (updateSyncStatus)="updateSyncStatus($event)"

@@ -93,8 +93,10 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             user_id BLOB,
             game_id BLOB NOT NULL,
             track_id BLOB NOT NULL,
-            car_id TEXT NOT NULL,
+            car_id TEXT,
             conditions TEXT NOT NULL,
+            source_path TEXT NOT NULL,
+            values_hash TEXT NOT NULL,
             created_at TEXT NOT NULL,
             last_updated_at TEXT NOT NULL,
             is_synced INTEGER NOT NULL DEFAULT 0,
@@ -108,7 +110,8 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             category TEXT NOT NULL,
             key TEXT NOT NULL,
             value REAL NOT NULL,
-            unit TEXT NOT NULL,
+            additional_value TEXT,
+            unit TEXT,
             PRIMARY KEY(setup_id, category, key),
             FOREIGN KEY(setup_id) REFERENCES setups(id) ON DELETE CASCADE
         );
@@ -206,6 +209,8 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             last_updated_at TEXT,
             FOREIGN KEY(layout_id) REFERENCES track_layouts(id) ON DELETE SET NULL
         );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_setups_unique_values
+        ON setups(game_id, track_id, car_id, values_hash);
     ";
 
     conn.execute_batch(sql)

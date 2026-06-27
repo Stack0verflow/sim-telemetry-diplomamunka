@@ -17,7 +17,7 @@ use query::tracks::get_all_tracks;
 use query::track_layouts::get_all_track_layouts;
 use query::sessions::get_all_sessions;
 use query::setups::get_all_setups;
-use tracking::track_installed_games;
+use tracking::{track_installed_games, track_local_setups};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,8 +28,11 @@ pub fn run() {
             let conn = init_database(app.handle())?;
 
             // track installed games
-            if let Err(error) = track_installed_games(&conn) {
-                eprintln!("Failed to track installed games: {}", error);
+            let detected_games = track_installed_games(&conn).unwrap_or(vec![]);
+
+            // track local setups
+            if let Err(error) = track_local_setups(&conn, detected_games) {
+                eprintln!("Failed to track local setups: {}", error);
             }
 
             // set the app state

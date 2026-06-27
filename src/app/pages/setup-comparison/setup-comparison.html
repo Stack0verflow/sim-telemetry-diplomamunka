@@ -22,7 +22,7 @@
             [setupsToCompare]="setupsToCompare"
             [gameName]="getGameAbbreviationById(setup.game_id)"
             [trackName]="getTrackAbbreviationById(setup.track_id)"
-            [carName]="getCarName(setup.car_id)"
+            [carName]="getCarName(setup.car_id ?? '')"
             [showIcons]="false"
             [showBackButton]="false"
             [showDifferences]="showDifferencesOnly"

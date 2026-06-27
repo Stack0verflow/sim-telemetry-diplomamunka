@@ -123,7 +123,9 @@ export class Setups implements AfterViewInit, OnInit {
                         )?.toLowerCase() || ''
                     );
                 case 'car':
-                    return this.getCarName(item.car_id)?.toLowerCase() || '';
+                    return (
+                        this.getCarName(item.car_id ?? '')?.toLowerCase() || ''
+                    );
                 case 'conditions':
                     return item[property];
                 case 'status':
@@ -151,7 +153,7 @@ export class Setups implements AfterViewInit, OnInit {
     }
 
     getCarName(carName: string) {
-        return this.cars.find((c) => c.name === carName)?.name || '';
+        return this.cars.find((c) => c.id === carName)?.name || '';
     }
 
     getGameNames(): string[] {
@@ -177,11 +179,13 @@ export class Setups implements AfterViewInit, OnInit {
     }
 
     getCarNames(): string[] {
-        const carIds: string[] = this.setups.flatMap((s) => s.car_id);
+        const carIds: string[] = this.setups.flatMap((s) =>
+            s.car_id ? [s.car_id] : [],
+        );
         return Array.from(
             new Set(
                 this.cars
-                    .filter((c) => carIds.includes(c.name))
+                    .filter((c) => carIds.includes(c.id))
                     .flatMap((c) => c.name),
             ),
         );
@@ -213,7 +217,7 @@ export class Setups implements AfterViewInit, OnInit {
         const selectedTrackId: string =
             this.tracks.find((t) => t.name === this.selectedTrack)?.id || '';
         const selectedCarId: string =
-            this.cars.find((c) => c.name === this.selectedCar)?.name || '';
+            this.cars.find((c) => c.name === this.selectedCar)?.id || '';
 
         const filteredSetups: Setup[] = this.setups.filter(
             (s) =>

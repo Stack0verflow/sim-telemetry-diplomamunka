@@ -67,7 +67,7 @@ export class SetupComparison implements OnInit {
     }
 
     getCarName(carName: string) {
-        return this.cars.find((c) => c.name === carName)?.name || '';
+        return this.cars.find((c) => c.id === carName)?.name || '';
     }
 
     updateSetupsToCompare(setups: Setup[]): void {

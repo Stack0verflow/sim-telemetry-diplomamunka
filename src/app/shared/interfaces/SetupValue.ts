@@ -3,5 +3,6 @@ export interface SetupValue {
     category: string;
     key: string;
     value: number;
+    additional_value?: string;
     unit?: string;
 }
