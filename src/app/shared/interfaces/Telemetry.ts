@@ -78,3 +78,37 @@ export interface Telemetry {
     static_info: StaticData;
     timestamp: number;
 }
+
+export type CleanedPhysicsData = PhysicsData;
+
+export interface CleanedSessionData {
+    game_status: string;
+    is_pitting: boolean;
+    is_in_pit_lane: boolean;
+    current_sector: number;
+    tyre_compound: string;
+    normalized_track_position: number;
+    active_cars: number;
+    position: number;
+    car_coordinates?: CarCoordinates;
+    flag_type: string;
+    wind_speed: number;
+    wind_direction: number;
+    fuel_estimated_laps: number;
+    track_grip: string;
+    rain_intensity: string;
+}
+
+export interface CleanedStaticData {
+    max_rpm: number;
+    max_fuel: number;
+}
+
+export interface CleanedTelemetry {
+    physics: CleanedPhysicsData;
+    session: CleanedSessionData;
+    static_info: CleanedStaticData;
+    timestamp: number;
+    lap_id: string;
+    lap_type: 'out' | 'timed';
+}

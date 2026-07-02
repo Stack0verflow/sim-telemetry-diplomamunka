@@ -124,6 +124,8 @@ pub fn convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry: Telemetry
             max_rpm: telemetry.static_info.max_rpm,
             max_fuel: telemetry.static_info.max_fuel,
         },
-        timestamp: telemetry.timestamp
+        timestamp: telemetry.timestamp,
+        lap_id: String::new(),
+        lap_type: "timed".to_string(),
     };
 }

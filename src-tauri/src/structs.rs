@@ -94,6 +94,8 @@ pub struct CleanedTelemetryData {
     pub session: CleanedSessionData,
     pub static_info: CleanedStaticData,
     pub timestamp: u64,
+    pub lap_id: String,
+    pub lap_type: String,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]

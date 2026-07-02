@@ -6,6 +6,7 @@ import {
     ApexStroke,
     ApexMarkers,
     ApexTooltip,
+    ApexLegend,
 } from 'ng-apexcharts';
 
 export type ChartOptions = {
@@ -16,4 +17,5 @@ export type ChartOptions = {
     stroke: ApexStroke;
     markers: ApexMarkers;
     tooltip: ApexTooltip;
+    legend: ApexLegend;
 };

@@ -1,0 +1,131 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.clear-session-button {
+    background-color: style-definitions.$main-color !important;
+    color: style-definitions.$text-main-color !important;
+    border-radius: style-definitions.$standard-border-radius;
+
+    &:hover {
+        background-color: style-definitions.$main-color-hover;
+    }
+}
+
+.track-layout {
+    display: flex;
+    justify-self: center;
+    width: 256px;
+    height: 256px;
+    overflow: visible;
+}
+
+#lap-segments-comparison {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: center;
+
+    .lap-info {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        row-gap: calc(style-definitions.$data-row-gap * 2);
+
+        &:nth-of-type(1) .lap-time {
+            color: #0EA5E9;
+        }
+
+        &:nth-of-type(3) .lap-time {
+            color: #F59E0B;
+        }
+
+        .lap-delta-faster {
+            color: style-definitions.$green;
+        }
+
+        .lap-delta-slower {
+            color: style-definitions.$red;
+        }
+    }
+}
+
+#additional-track-layouts {
+    margin-top: style-definitions.$small-card-padding;
+    border-top: 1px style-definitions.$medium-gray solid;
+    border-radius: 0;
+
+    .additional-track-layouts-title {
+        justify-content: center;
+        margin-right: 0;
+        text-align: center;
+        user-select: none;
+    }
+
+    .track-layouts {
+        display: flex;
+        flex-direction: column;
+        row-gap: style-definitions.$small-card-padding;
+        justify-content: center;
+        align-items: center;
+
+        &:not(:last-child) {
+            margin-bottom: style-definitions.$card-padding;
+        }
+    }
+
+    .track-layout-maps {
+        display: flex;
+        column-gap: style-definitions.$track-map-gap;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+    }
+}
+
+#delta-time-chart,
+#speed-chart,
+#throttle-chart,
+#brake-chart,
+#gear-chart {
+    apx-chart {
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+:host ::ng-deep .apexcharts-menu {
+    background-color: style-definitions.$dark-gray-4;
+}
+
+:host ::ng-deep .apexcharts-menu-item {
+    color: #e2e8f0 !important;
+}
+
+:host ::ng-deep .apexcharts-menu-item:hover {
+    background: style-definitions.$medium-gray !important;
+}
+
+/* media queries */
+@media (max-width: 1440px) {
+    #additional-track-layouts {
+        .track-layouts {
+            row-gap: style-definitions.$data-row-gap;
+        }
+
+        .track-layout-maps {
+            column-gap: 10%;
+        }
+    }
+}
+
+@media (max-width: 1000px) {
+    #additional-track-layouts {
+        .track-layout-maps {
+            flex-direction: column;
+            row-gap: style-definitions.$small-card-padding;
+        }
+    }
+}

@@ -1,6 +1,6 @@
 <div class="card {{ customClassList }}">
     @if(hasTitle) {
-        <div class="card-header">
+        <div class="card-header {{ cardHeaderCustomClassList }}">
             <ng-content select="[card-header]"></ng-content>
         </div>
     }

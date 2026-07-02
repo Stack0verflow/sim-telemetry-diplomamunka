@@ -181,7 +181,10 @@ export class Common {
         ];
     }
 
-    async loadTrackSVG(trackName: string): Promise<TrackLayoutSVG> {
+    async loadTrackSVG(
+        trackName: string,
+        size: number = 512,
+    ): Promise<TrackLayoutSVG> {
         const svgRes = await fetch(
             `assets/track-layouts/${trackName.toLowerCase()}.svg`,
         );
@@ -197,12 +200,12 @@ export class Common {
         const transform = groupElement?.getAttribute('transform') ?? '';
 
         return {
-            path: this.normalizeSvgPath(path, transform),
+            path: this.normalizeSvgPath(path, transform, size),
             transform: '',
         };
     }
 
-    normalizeSvgPath(path: string, transform: string): string {
+    normalizeSvgPath(path: string, transform: string, size: number): string {
         const sourceMatrix = this.getSvgTransformMatrix(transform);
         const segments = this.parseSvgPath(path, sourceMatrix);
         const points = segments.flatMap((segment) => segment.points);
@@ -218,10 +221,10 @@ export class Common {
 
         const width = maxX - minX;
         const height = maxY - minY;
-        const scale = 512 / Math.max(width, height);
+        const scale = size / Math.max(width, height);
 
-        const offsetX = (512 - width * scale) / 2 - minX * scale;
-        const offsetY = (512 - height * scale) / 2 - minY * scale;
+        const offsetX = (size - width * scale) / 2 - minX * scale;
+        const offsetY = (size - height * scale) / 2 - minY * scale;
 
         return segments
             .map((segment) => {

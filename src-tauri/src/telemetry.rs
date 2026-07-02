@@ -3,9 +3,9 @@ use acc_shared_memory_rs::enums::{AccRainIntensity, AccTrackGripStatus};
 
 use std::time::Duration;
 use std::{fs, path};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::process::Command;
-use flate2::{Compression, write::GzEncoder};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use tauri::{AppHandle, Emitter, Manager, State};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
@@ -264,6 +264,8 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
         let mut last_sector_index: i32 = 0;
         let mut last_sector_times: Vec<i32> = vec![0,0,0];
         let mut is_first_telemetry_received = false;
+        let mut previous_lap_time: Option<i32> = None;
+        let mut is_first_timed_lap_started: bool = false;
 
         loop {
             match acc.read_shared_memory() {
@@ -293,7 +295,26 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                         let _ = app_handle.emit("telemetry", json);
                     }
 
-                    let cleaned_telemetry = convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry.clone());
+                    let mut cleaned_telemetry = convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry.clone());
+
+                    // if the first timed lap has not started yet, and the current lap time is less than the previous lap time,
+                    // that means that the first timed lap has started now
+                    if current_lap_number == 0
+                        && !is_first_timed_lap_started
+                        && previous_lap_time
+                            .is_some_and(|prev| prev > telemetry.session.current_lap_time)
+                        && telemetry.session.current_lap_time < 1000
+                    {
+                        is_first_timed_lap_started = true;
+                    }
+
+                    // if the first timed lap has not started yet, then this is an outlap
+                    if current_lap_number == 0 && !is_first_timed_lap_started {
+                        cleaned_telemetry.lap_type = "out".to_string();
+                    }
+
+                    // update the previous lap time for the next iteration
+                    previous_lap_time = Some(telemetry.session.current_lap_time);
 
                     {
                         // insert the cleaned telemetry data to the current lap telemetry vector
@@ -354,7 +375,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                         };
 
                         // take the current lap telemetry and reset it for the next lap
-                        let full_lap_telemetry = {
+                        let mut full_lap_telemetry = {
                             let mut lap_telemetry = current_lap_telemetry.lock().unwrap();
                             std::mem::take(&mut *lap_telemetry)
                         };
@@ -392,6 +413,10 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                                     wind_speed: telemetry.session.wind_speed,
                                     wind_direction: wind_direction.to_string(),
                                 };
+
+                                for telemetry in &mut full_lap_telemetry {
+                                    telemetry.lap_id = lap.id.clone();
+                                }
 
                                 // clone the lap object because of the emit after this
                                 ses.laps.push(lap.clone());
@@ -460,6 +485,38 @@ async fn stop_shared_memory_listener(state: State<'_, AppState>) -> Result<(), S
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn load_session_telemetry(
+    app_handle: AppHandle,
+    session_id: String,
+) -> Result<Vec<CleanedTelemetryData>, String> {
+    let path = get_session_path(&app_handle, &session_id).with_extension("jsonl.gz");
+
+    if !path.exists() {
+        return Err(format!("Telemetry file not found for session {}", session_id));
+    }
+
+    let file = fs::File::open(&path).map_err(|e| e.to_string())?;
+    let decoder = GzDecoder::new(file);
+    let reader = BufReader::new(decoder);
+    let mut telemetry_data = Vec::new();
+
+    for (index, line) in reader.lines().enumerate() {
+        let line = line.map_err(|e| e.to_string())?;
+
+        if line.trim().is_empty() {
+            continue;
+        }
+
+        let telemetry = serde_json::from_str::<CleanedTelemetryData>(&line)
+            .map_err(|e| format!("Malformed telemetry JSON on line {}: {}", index + 1, e))?;
+
+        telemetry_data.push(telemetry);
+    }
+
+    Ok(telemetry_data)
 }
 
 fn get_session_path(app_handle: &AppHandle, session_id: &str) -> path::PathBuf {

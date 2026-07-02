@@ -198,6 +198,9 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
                 },
                 theme: 'dark',
             },
+            legend: {
+                show: true,
+            },
         };
     }
 

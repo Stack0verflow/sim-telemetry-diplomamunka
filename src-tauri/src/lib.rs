@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 use database::init_database;
 use structs::AppState;
-use telemetry::{start_game, start_session, stop_session};
+use telemetry::{load_session_telemetry, start_game, start_session, stop_session};
 use query::cars::get_all_cars;
 use query::games::get_all_games;
 use query::tracks::get_all_tracks;
@@ -54,6 +54,7 @@ pub fn run() {
             start_game,
             start_session,
             stop_session,
+            load_session_telemetry,
             get_all_cars,
             get_all_games,
             get_all_tracks,

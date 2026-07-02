@@ -1,1 +1,414 @@
-<p>lap-comparison works!</p>
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Lap Comparison</h1>
+        <p class="font-small text-secondary">Compare lap times and analyze performance differences</p>
+    </div>
+</section>
+
+<section class="grid-2-cols">
+    <app-card cardHeaderCustomClassList="space-between">
+        <ng-container card-header>
+            <h2 class="font-h3 margin-0 margin-bottom-10">Lap A</h2>
+            <button mat-button class="clear-session-button" (click)="clearSession(true)">Clear</button>
+        </ng-container>
+
+        <app-selector
+            [options]="getFilteredSessionStrings(true)"
+            [dataObjects]="getFilteredSessions(true)"
+            [selectedOption]="getSelectedSessionString(selectedSessionA)"
+            placeholder="Choose a session"
+            labelText="Session"
+            (selectedChange)="updateSelectedSessionA($event)"
+        ></app-selector>
+
+        @if (selectedSessionA) {
+            <app-selector
+                [options]="getLapsInSessionStrings(selectedSessionA)"
+                [dataObjects]="selectedSessionA.laps"
+                [selectedOption]="getFastestLapStringInSession(selectedSessionA)"
+                labelText="Lap"
+                (selectedChange)="updateSelectedLapA($event)"
+            ></app-selector>
+        }
+    </app-card>
+
+    <app-card cardHeaderCustomClassList="space-between">
+        <ng-container card-header>
+            <h2 class="font-h3 margin-0 margin-bottom-10">Lap B</h2>
+            <button mat-button class="clear-session-button" (click)="clearSession()">Clear</button>
+        </ng-container>
+
+        <app-selector
+            [options]="getFilteredSessionStrings()"
+            [dataObjects]="getFilteredSessions()"
+            [selectedOption]="getSelectedSessionString(selectedSessionB)"
+            placeholder="Choose a session"
+            labelText="Session"
+            (selectedChange)="updateSelectedSessionB($event)"
+        ></app-selector>
+
+        @if (selectedSessionB) {
+            <app-selector
+                [options]="getLapsInSessionStrings(selectedSessionB)"
+                [dataObjects]="selectedSessionB.laps"
+                [selectedOption]="getFastestLapStringInSession(selectedSessionB)"
+                labelText="Lap"
+                (selectedChange)="updateSelectedLapB($event)"
+            ></app-selector>
+        }
+    </app-card>
+</section>
+
+@if (selectedLapA && selectedLapB) {
+    <section>
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Lap Segments</h2>
+            </ng-container>
+
+            <section id="lap-segments-comparison">
+                <div class="lap-info">
+                    <p class="lap-time font-h3 text-no-margin">Lap A</p>
+                    <p class="text-bold font-h2 text-no-margin">{{ selectedLapA.lap_time | lapTimeFormat }}</p>
+                    <p
+                        class="font-h3 text-no-margin text-secondary"
+                        [class.lap-delta-faster]="isLapFaster(selectedLapA, selectedLapB)"
+                        [class.lap-delta-slower]="isLapSlower(selectedLapA, selectedLapB)"
+                    >
+                        {{ getLapDeltaText(selectedLapA, selectedLapB) }}
+                    </p>
+                </div>
+                <div>
+                    @if (trackLayoutSVG && trackLayoutSVG.path) {
+                        <svg class="track-layout" viewbox="0 0 256 256">
+                            <g [attr.transform]="trackLayoutSVG.transform">
+                                <path
+                                    #trackPath
+                                    [attr.d]="trackLayoutSVG.path"
+                                    fill="none"
+                                    stroke="#666"
+                                    stroke-width="10"
+                                />
+                                @for (segment of trackComparisonSegments; track $index) {
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        [attr.stroke]="segment.winner === 'a' ? '#0EA5E9' : '#F59E0B'"
+                                        stroke-width="9"
+                                        stroke-linecap="butt"
+                                        [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                        [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                    />
+                                }
+                            </g>
+
+                            <line
+                                [attr.x1]="startLine.x1"
+                                [attr.y1]="startLine.y1"
+                                [attr.x2]="startLine.x2"
+                                [attr.y2]="startLine.y2"
+                                stroke="white"
+                                stroke-width="20"
+                            />
+                        </svg>
+                        <p class="font-small margin-0 margin-top-10 text-center text-secondary">Blue segments where Lap A was faster, orange where Lap B was faster</p>
+                    }
+                </div>
+                <div class="lap-info">
+                    <p class="lap-time font-h3 text-no-margin">Lap B</p>
+                    <p class="text-bold font-h2 text-no-margin">{{ selectedLapB.lap_time | lapTimeFormat }}</p>
+                    <p
+                        class="font-h3 text-no-margin text-secondary"
+                        [class.lap-delta-faster]="isLapFaster(selectedLapB, selectedLapA)"
+                        [class.lap-delta-slower]="isLapSlower(selectedLapB, selectedLapA)"
+                    >
+                        {{ getLapDeltaText(selectedLapB, selectedLapA) }}
+                    </p>
+                </div>
+            </section>
+            <mat-expansion-panel #additionalTrackLayouts id="additional-track-layouts">
+                <mat-expansion-panel-header>
+                    <mat-panel-title class="additional-track-layouts-title">
+                        <p class="font-small text-no-margin">
+                            {{ additionalTrackLayouts.expanded ? 'Hide additional track maps' : 'See more track maps' }}
+                        </p>
+                    </mat-panel-title>
+                </mat-expansion-panel-header>
+
+                <div class="track-layouts margin-top-10">
+                    <p class="font-main text-no-margin text-secondary">Throttle Usage</p>
+
+                    <div class="track-layout-maps">
+                        @if (trackLayoutSVG && trackLayoutSVG.path) {
+                            <svg class="track-layout" viewbox="0 0 256 256">
+                                <g [attr.transform]="trackLayoutSVG.transform">
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#666"
+                                        stroke-width="10"
+                                    />
+                                    @for (segment of throttleUsageSegmentsA; track $index) {
+                                        <path
+                                            [attr.d]="trackLayoutSVG.path"
+                                            fill="none"
+                                            stroke="#22C55E"
+                                            stroke-width="9"
+                                            stroke-linecap="butt"
+                                            [attr.stroke-opacity]="segment.value"
+                                            [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                            [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                        />
+                                    }
+                                </g>
+
+                                <line
+                                    [attr.x1]="startLine.x1"
+                                    [attr.y1]="startLine.y1"
+                                    [attr.x2]="startLine.x2"
+                                    [attr.y2]="startLine.y2"
+                                    stroke="white"
+                                    stroke-width="20"
+                                />
+                            </svg>
+                        }
+
+                        @if (trackLayoutSVG && trackLayoutSVG.path) {
+                            <svg class="track-layout" viewbox="0 0 256 256">
+                                <g [attr.transform]="trackLayoutSVG.transform">
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#666"
+                                        stroke-width="10"
+                                    />
+                                    @for (segment of throttleUsageSegmentsB; track $index) {
+                                        <path
+                                            [attr.d]="trackLayoutSVG.path"
+                                            fill="none"
+                                            stroke="#22C55E"
+                                            stroke-width="9"
+                                            stroke-linecap="butt"
+                                            [attr.stroke-opacity]="segment.value"
+                                            [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                            [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                        />
+                                    }
+                                </g>
+
+                                <line
+                                    [attr.x1]="startLine.x1"
+                                    [attr.y1]="startLine.y1"
+                                    [attr.x2]="startLine.x2"
+                                    [attr.y2]="startLine.y2"
+                                    stroke="white"
+                                    stroke-width="20"
+                                />
+                            </svg>
+                        }
+                    </div>
+                </div>
+
+                <div class="track-layouts margin-top-10">
+                    <p class="font-main text-no-margin text-secondary">Brake Usage</p>
+
+                    <div class="track-layout-maps">
+                        @if (trackLayoutSVG && trackLayoutSVG.path) {
+                            <svg class="track-layout" viewbox="0 0 256 256">
+                                <g [attr.transform]="trackLayoutSVG.transform">
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#666"
+                                        stroke-width="10"
+                                    />
+                                    @for (segment of brakeUsageSegmentsA; track $index) {
+                                        <path
+                                            [attr.d]="trackLayoutSVG.path"
+                                            fill="none"
+                                            stroke="#EF4444"
+                                            stroke-width="9"
+                                            stroke-linecap="butt"
+                                            [attr.stroke-opacity]="segment.value"
+                                            [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                            [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                        />
+                                    }
+                                </g>
+
+                                <line
+                                    [attr.x1]="startLine.x1"
+                                    [attr.y1]="startLine.y1"
+                                    [attr.x2]="startLine.x2"
+                                    [attr.y2]="startLine.y2"
+                                    stroke="white"
+                                    stroke-width="20"
+                                />
+                            </svg>
+                        }
+
+                        @if (trackLayoutSVG && trackLayoutSVG.path) {
+                            <svg class="track-layout" viewbox="0 0 256 256">
+                                <g [attr.transform]="trackLayoutSVG.transform">
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#666"
+                                        stroke-width="10"
+                                    />
+                                    @for (segment of brakeUsageSegmentsB; track $index) {
+                                        <path
+                                            [attr.d]="trackLayoutSVG.path"
+                                            fill="none"
+                                            stroke="#EF4444"
+                                            stroke-width="9"
+                                            stroke-linecap="butt"
+                                            [attr.stroke-opacity]="segment.value"
+                                            [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                            [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                        />
+                                    }
+                                </g>
+
+                                <line
+                                    [attr.x1]="startLine.x1"
+                                    [attr.y1]="startLine.y1"
+                                    [attr.x2]="startLine.x2"
+                                    [attr.y2]="startLine.y2"
+                                    stroke="white"
+                                    stroke-width="20"
+                                />
+                            </svg>
+                        }
+                    </div>
+                </div>
+            </mat-expansion-panel>
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Delta Time Graph</h2>
+            </ng-container>
+
+            @if (deltaTimeChartOptions) {
+                <div id="delta-time-chart">
+                    <apx-chart
+                        [series]="deltaTimeChartOptions.series"
+                        [chart]="deltaTimeChartOptions.chart"
+                        [xaxis]="deltaTimeChartOptions.xaxis"
+                        [yaxis]="deltaTimeChartOptions.yaxis"
+                        [stroke]="deltaTimeChartOptions.stroke"
+                        [markers]="deltaTimeChartOptions.markers"
+                        [tooltip]="deltaTimeChartOptions.tooltip"
+                        [legend]="deltaTimeChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Speed Graph</h2>
+            </ng-container>
+
+            @if (speedChartOptions) {
+                <div id="speed-chart">
+                    <apx-chart
+                        [series]="speedChartOptions.series"
+                        [chart]="speedChartOptions.chart"
+                        [xaxis]="speedChartOptions.xaxis"
+                        [yaxis]="speedChartOptions.yaxis"
+                        [stroke]="speedChartOptions.stroke"
+                        [markers]="speedChartOptions.markers"
+                        [tooltip]="speedChartOptions.tooltip"
+                        [legend]="speedChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Throttle Graph</h2>
+            </ng-container>
+
+            @if (throttleChartOptions) {
+                <div id="throttle-chart">
+                    <apx-chart
+                        [series]="throttleChartOptions.series"
+                        [chart]="throttleChartOptions.chart"
+                        [xaxis]="throttleChartOptions.xaxis"
+                        [yaxis]="throttleChartOptions.yaxis"
+                        [stroke]="throttleChartOptions.stroke"
+                        [markers]="throttleChartOptions.markers"
+                        [tooltip]="throttleChartOptions.tooltip"
+                        [legend]="throttleChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Brake Graph</h2>
+            </ng-container>
+
+            @if (brakeChartOptions) {
+                <div id="brake-chart">
+                    <apx-chart
+                        [series]="brakeChartOptions.series"
+                        [chart]="brakeChartOptions.chart"
+                        [xaxis]="brakeChartOptions.xaxis"
+                        [yaxis]="brakeChartOptions.yaxis"
+                        [stroke]="brakeChartOptions.stroke"
+                        [markers]="brakeChartOptions.markers"
+                        [tooltip]="brakeChartOptions.tooltip"
+                        [legend]="brakeChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">Gear Graph</h2>
+            </ng-container>
+
+            @if (gearChartOptions) {
+                <div id="gear-chart">
+                    <apx-chart
+                        [series]="gearChartOptions.series"
+                        [chart]="gearChartOptions.chart"
+                        [xaxis]="gearChartOptions.xaxis"
+                        [yaxis]="gearChartOptions.yaxis"
+                        [stroke]="gearChartOptions.stroke"
+                        [markers]="gearChartOptions.markers"
+                        [tooltip]="gearChartOptions.tooltip"
+                        [legend]="gearChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+
+        <app-card>
+            <ng-container card-header>
+                <h2 class="font-main margin-0 margin-bottom-10">RPM Graph</h2>
+            </ng-container>
+
+            @if (rpmChartOptions) {
+                <div id="rpm-chart">
+                    <apx-chart
+                        [series]="rpmChartOptions.series"
+                        [chart]="rpmChartOptions.chart"
+                        [xaxis]="rpmChartOptions.xaxis"
+                        [yaxis]="rpmChartOptions.yaxis"
+                        [stroke]="rpmChartOptions.stroke"
+                        [markers]="rpmChartOptions.markers"
+                        [tooltip]="rpmChartOptions.tooltip"
+                        [legend]="rpmChartOptions.legend"
+                    ></apx-chart>
+                </div>
+            }
+        </app-card>
+    </section>
+}
