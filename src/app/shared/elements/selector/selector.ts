@@ -1,4 +1,11 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+    Component,
+    ElementRef,
+    EventEmitter,
+    HostListener,
+    Input,
+    Output,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CapitalizePipe } from '../../pipes/capitalize-pipe';
 
@@ -20,6 +27,22 @@ export class Selector {
 
     isOpen = false;
 
+    constructor(private elementRef: ElementRef<HTMLElement>) {}
+
+    @HostListener('document:click', ['$event'])
+    closeDropdownOnOutsideClick(event: MouseEvent): void {
+        // if the dropdown is not open or the click event target is inside the component, do nothing
+        if (
+            !this.isOpen ||
+            this.elementRef.nativeElement.contains(event.target as Node)
+        ) {
+            return;
+        }
+
+        // otherwise, close the dropdown
+        this.isOpen = false;
+    }
+
     toggleDropdown() {
         this.isOpen = !this.isOpen;
     }
@@ -33,6 +56,7 @@ export class Selector {
     selectOption(option: string) {
         this.selectedOption = option;
 
+        // if dataObjects is provided, emit the id of the selected object, otherwise emit the selected option string
         if (this.dataObjects) {
             const selectedIndex: number = this.options.findIndex(
                 (o) => o === this.selectedOption,

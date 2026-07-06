@@ -15,7 +15,7 @@
 ></app-filter-card>
 
 <section id="session-list">
-    <p class="font-small text-secondary">Showing {{ getSessions().length }} of {{ sessions.length }} sessions</p>
+    <p id="session-counter" class="font-small text-secondary">Showing {{ getSessions().length }} of {{ sessions.length }} sessions</p>
     @for (session of getSessions(); track $index) {
         <app-session-card
             [session]="session"

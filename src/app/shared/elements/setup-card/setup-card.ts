@@ -127,4 +127,12 @@ export class SetupCard {
 
         return values.size > 1;
     }
+
+    getRoundedValue(value: number): number {
+        if (!Number.isFinite(value)) {
+            return value;
+        }
+
+        return Math.round(value * 100) / 100;
+    }
 }

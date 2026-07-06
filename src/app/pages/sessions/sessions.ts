@@ -82,7 +82,14 @@ export class Sessions implements OnInit {
     }
 
     getCarNames(): string[] {
-        return Array.from(new Set(this.cars.flatMap((c) => c.name)));
+        const carIds: string[] = this.sessions.flatMap((s) => s.car_id);
+        return Array.from(
+            new Set(
+                this.cars
+                    .filter((c) => carIds.includes(c.id))
+                    .flatMap((c) => c.name),
+            ),
+        );
     }
 
     getConditionNames(): string[] {

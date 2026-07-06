@@ -61,7 +61,7 @@
                             <span
                                 class="font-small text-no-margin"
                                 [class.value-different]="isValueDifferent(item.key)"
-                            >{{ item.value }}{{ item.unit }}{{ item.additional_value ? '(' + item.additional_value + ')' : '' }}</span>
+                            >{{ getRoundedValue(item.value) }}{{ item.unit }}{{ item.additional_value ? '(' + item.additional_value + ')' : '' }}</span>
                         </div>
                     }
                 </div>

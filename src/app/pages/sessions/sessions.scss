@@ -5,3 +5,7 @@
     flex-direction: column;
     row-gap: style-definitions.$small-card-padding;
 }
+
+#session-counter {
+    margin: style-definitions.$small-card-padding 0 0;
+}
