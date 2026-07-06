@@ -133,6 +133,10 @@
                         </mat-list-item>
                     }
                 </mat-list>
+
+                @if (strengthFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>
+                }
             </app-card>
 
             <app-card customClassList="bg-3 icon-red">
@@ -149,6 +153,10 @@
                         </mat-list-item>
                     }
                 </mat-list>
+
+                @if (weaknessFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>
+                }
             </app-card>
 
             <app-card customClassList="bg-3 icon-orange">
@@ -168,6 +176,10 @@
                         </mat-list-item>
                     }
                 </mat-list>
+
+                @if (timeLossFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>
+                }
             </app-card>
 
             <app-card customClassList="bg-3 icon-blue">
@@ -184,6 +196,10 @@
                         </mat-list-item>
                     }
                 </mat-list>
+
+                @if (tipFeedbacks.length === 0) {
+                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>
+                }
             </app-card>
         </div>
     </app-card>

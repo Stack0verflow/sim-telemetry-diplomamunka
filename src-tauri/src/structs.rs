@@ -241,6 +241,67 @@ pub struct Setup {
 }
 
 #[derive(Serialize, Clone, Debug)]
+pub struct TrainingPlan {
+    pub id: String,
+    pub user_id: Option<String>,
+    pub game_id: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub status: String,
+    pub created_at: String,
+    pub last_updated_at: Option<String>,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct TrainingWeek {
+    pub id: String,
+    pub training_id: String,
+    pub week_number: i32,
+    pub name: String,
+    pub description: Option<String>,
+    pub status: String,
+    pub last_updated_at: Option<String>,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Workout {
+    pub id: String,
+    pub training_week_id: String,
+    pub order_number: i32,
+    pub name: String,
+    pub description: Option<String>,
+    pub duration: i32,
+    pub layout_id: Option<String>,
+    pub status: String,
+    pub last_updated_at: Option<String>,
+    pub started_at: Option<String>,
+    pub ended_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct DailyChallenge {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub challenge_type: String,
+    pub layout_id: Option<String>,
+    pub target_value: i32,
+    pub current_value: i32,
+    pub last_updated_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct AnalysisFeedbackGroup {
+    pub strengths: Vec<AnalysisFeedback>,
+    pub weaknesses: Vec<AnalysisFeedback>,
+    pub tips: Vec<AnalysisFeedback>,
+}
+
+#[derive(Serialize, Clone, Debug)]
 pub struct Game {
     pub id: String,
     pub name: String,

@@ -5,3 +5,4 @@ pub mod sessions;
 pub mod setups;
 pub mod track_layouts;
 pub mod tracks;
+pub mod training;

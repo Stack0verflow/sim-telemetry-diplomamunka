@@ -10,7 +10,7 @@ export interface DailyChallenge {
     id: string;
     name: string;
     description: string;
-    type: ChallengeType;
+    challenge_type: ChallengeType;
     layout_id?: string;
     target_value: number;
     current_value: number;

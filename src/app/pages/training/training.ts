@@ -3,7 +3,7 @@ import { Selector } from '../../shared/elements/selector/selector';
 import { Game } from '../../shared/interfaces/Game';
 import { Game as GameService } from '../../shared/services/game';
 import { Session as SessionService } from '../../shared/services/session';
-import { environment } from '../../../environments/environment';
+import { Training as TrainingService } from '../../shared/services/training';
 import { MatIconModule } from '@angular/material/icon';
 import { Session } from '../../shared/interfaces/Session';
 import { Card } from '../../shared/elements/card/card';
@@ -39,9 +39,9 @@ import { ChallengeCard } from '../../shared/elements/challenge-card/challenge-ca
 export class Training implements OnInit {
     games: Game[] = [];
     sessions: Session[] = [];
-    trainingPlans: TrainingPlan[] = environment.trainingPlans;
-    trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
-    workouts: Workout[] = environment.workouts;
+    trainingPlans: TrainingPlan[] = [];
+    trainingWeeks: TrainingWeek[] = [];
+    workouts: Workout[] = [];
 
     strengthFeedbacks: AnalysisFeedback[] = [];
     weaknessFeedbacks: AnalysisFeedback[] = [];
@@ -54,19 +54,30 @@ export class Training implements OnInit {
         private commonService: Common,
         private gameService: GameService,
         private sessionService: SessionService,
+        private trainingService: TrainingService,
     ) {}
 
     async ngOnInit(): Promise<void> {
         await this.loadInitialData();
         this.selectedGame = this.getFavoriteGame();
         this.updateFeedbacks();
-        this.getDailyChallenges();
     }
 
     async loadInitialData(): Promise<void> {
-        [this.games, this.sessions] = await Promise.all([
+        [
+            this.games,
+            this.sessions,
+            this.trainingPlans,
+            this.trainingWeeks,
+            this.workouts,
+            this.dailyChallenges,
+        ] = await Promise.all([
             this.gameService.getAllGames(),
             this.sessionService.getAllSessions(),
+            this.trainingService.getAllTrainingPlans(),
+            this.trainingService.getAllTrainingWeeks(),
+            this.trainingService.getAllWorkouts(),
+            this.trainingService.getAllDailyChallenges(),
         ]);
     }
 
@@ -102,9 +113,9 @@ export class Training implements OnInit {
         this.updateFeedbacks();
     }
 
-    updateFeedbacks(): void {
+    async updateFeedbacks(): Promise<void> {
         const feedbacks: AnalysisFeedbackGroup =
-            this.commonService.getOverallFeedbacks();
+            await this.trainingService.getOverallFeedbacks();
 
         this.strengthFeedbacks = feedbacks.strengths;
         this.weaknessFeedbacks = feedbacks.weaknesses;
@@ -135,9 +146,5 @@ export class Training implements OnInit {
             training_week: trainingWeek,
             workouts: workouts,
         };
-    }
-
-    getDailyChallenges(): void {
-        this.dailyChallenges = this.commonService.getDailyChallenges();
     }
 }

@@ -103,6 +103,10 @@
                     customClassList="bg-4"
                 ></app-challenge-card>
             }
+
+            @if (dailyChallenges.length === 0) {
+                <p class="font-small margin-top-25">No daily challenges avaliable at the moment.</p>
+            }
         </app-card>
 
         <app-card class="grid-col-3" customClassList="bg-3 height-100 margin-0">

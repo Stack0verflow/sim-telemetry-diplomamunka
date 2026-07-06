@@ -17,6 +17,7 @@ use query::tracks::get_all_tracks;
 use query::track_layouts::get_all_track_layouts;
 use query::sessions::get_all_sessions;
 use query::setups::get_all_setups;
+use query::training::{get_all_training_plans, get_all_training_weeks, get_all_workouts, get_all_daily_challenges, get_overall_feedbacks};
 use tracking::{track_installed_games, track_local_setups};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -60,7 +61,12 @@ pub fn run() {
             get_all_tracks,
             get_all_track_layouts,
             get_all_sessions,
-            get_all_setups
+            get_all_setups,
+            get_all_training_plans,
+            get_all_training_weeks,
+            get_all_workouts,
+            get_all_daily_challenges,
+            get_overall_feedbacks
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

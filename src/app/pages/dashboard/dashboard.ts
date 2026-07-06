@@ -11,7 +11,6 @@ import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Car } from '../../shared/interfaces/Car';
 import { Setup } from '../../shared/interfaces/Setup';
-import { environment } from '../../../environments/environment';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
@@ -19,6 +18,7 @@ import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
 import { Setup as SetupService } from '../../shared/services/setup';
+import { Training as TrainingService } from '../../shared/services/training';
 import { DataField } from '../../shared/elements/data-field/data-field';
 import { DatePipe } from '@angular/common';
 import { Selector } from '../../shared/elements/selector/selector';
@@ -59,10 +59,10 @@ export class Dashboard implements OnInit {
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
     setups: Setup[] = [];
-    trainingPlans: TrainingPlan[] = environment.trainingPlans;
-    trainingWeeks: TrainingWeek[] = environment.trainingWeeks;
-    workouts: Workout[] = environment.workouts;
     sessions: Session[] = [];
+    trainingPlans: TrainingPlan[] = [];
+    trainingWeeks: TrainingWeek[] = [];
+    workouts: Workout[] = [];
 
     selectedGameForStats: string = '';
     selectedGameForTraining: string = '';
@@ -75,6 +75,7 @@ export class Dashboard implements OnInit {
         private trackLayoutService: TrackLayoutService,
         private setupService: SetupService,
         private sessionService: SessionService,
+        private trainingService: TrainingService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -91,6 +92,9 @@ export class Dashboard implements OnInit {
             this.trackLayouts,
             this.setups,
             this.sessions,
+            this.trainingPlans,
+            this.trainingWeeks,
+            this.workouts,
         ] = await Promise.all([
             this.gameService.getAllGames(),
             this.carService.getAllCars(),
@@ -98,6 +102,9 @@ export class Dashboard implements OnInit {
             this.trackLayoutService.getAllTrackLayouts(),
             this.setupService.getAllSetups(),
             this.sessionService.getAllSessions(),
+            this.trainingService.getAllTrainingPlans(),
+            this.trainingService.getAllTrainingWeeks(),
+            this.trainingService.getAllWorkouts(),
         ]);
 
         this.sessions.sort((a, b) => (a.ended_at < b.ended_at ? 1 : -1));
