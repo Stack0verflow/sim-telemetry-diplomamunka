@@ -166,6 +166,9 @@ fn detect_steam_games() -> Vec<Game> {
 fn get_steam_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
 
+    // get the Steam root folders from the Windows registry
+    roots.extend(get_steam_roots_from_registry());
+
     // get the Steam root folders from the environment variables
     if let Some(program_files_x86) = env_path("ProgramFiles(x86)") {
         roots.push(program_files_x86.join("Steam"));
@@ -185,6 +188,65 @@ fn get_steam_roots() -> Vec<PathBuf> {
     // return the existing (valid) root paths
     roots.retain(|path| path.try_exists().is_ok());
     roots
+}
+
+#[cfg(windows)]
+fn get_steam_roots_from_registry() -> Vec<PathBuf> {
+    let registry_values = [
+        (r"HKCU\Software\Valve\Steam", "SteamPath"),
+        (r"HKLM\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (r"HKLM\SOFTWARE\Valve\Steam", "InstallPath"),
+    ];
+
+    // query the registry for the Steam root folders and return them as PathBufs
+    registry_values
+        .iter()
+        .filter_map(|(key, value)| get_registry_string_value(key, value))
+        .map(PathBuf::from)
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn get_steam_roots_from_registry() -> Vec<PathBuf> {
+    vec![]
+}
+
+#[cfg(windows)]
+fn get_registry_string_value(key: &str, value: &str) -> Option<String> {
+    // use the `reg` command to query the Windows registry for the given key and value
+    // /v specifies that we want to query a specific value, and not the whole key
+    let output = std::process::Command::new("reg")
+        .args(["query", key, "/v", value])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    // parse the output to find the value of the registry entry
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    for line in stdout.lines() {
+        // the line must contain the value name and the type "REG_SZ" to be valid
+        if !line.contains(value) || !line.contains("REG_SZ") {
+            continue;
+        }
+
+        // the line format is: <key> <type> <value>, so we split by "REG_SZ" to get the value
+        // e.g. "    SteamPath    REG_SZ    C:\Program Files (x86)\Steam"
+        let Some((_, registry_value)) = line.split_once("REG_SZ") else {
+            continue;
+        };
+
+        let registry_value = registry_value.trim();
+
+        if !registry_value.is_empty() {
+            return Some(registry_value.to_string());
+        }
+    }
+
+    None
 }
 
 fn get_steam_library_roots(steam_root: &Path) -> Vec<PathBuf> {
