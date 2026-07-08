@@ -48,8 +48,6 @@ export class LapComparison implements OnInit {
     selectedSessionB: Session | null = null;
     selectedLapA: Lap | null = null;
     selectedLapB: Lap | null = null;
-    sessionTelemetryA: CleanedTelemetry[] = [];
-    sessionTelemetryB: CleanedTelemetry[] = [];
     lapTelemetryA: CleanedTelemetry[] = [];
     lapTelemetryB: CleanedTelemetry[] = [];
     telemetryCache = new Map<string, CleanedTelemetry[]>();
@@ -205,7 +203,6 @@ export class LapComparison implements OnInit {
         if (isSessionA) {
             this.selectedSessionA = null;
             this.selectedLapA = null;
-            this.sessionTelemetryA = [];
             this.lapTelemetryA = [];
             this.trackComparisonSegments = [];
             this.throttleUsageSegmentsA = [];
@@ -214,7 +211,6 @@ export class LapComparison implements OnInit {
         } else {
             this.selectedSessionB = null;
             this.selectedLapB = null;
-            this.sessionTelemetryB = [];
             this.lapTelemetryB = [];
             this.trackComparisonSegments = [];
             this.throttleUsageSegmentsB = [];
@@ -258,16 +254,17 @@ export class LapComparison implements OnInit {
         );
     }
 
-    getFastestLapStringInSession(session: Session): string {
-        const fastestLap: Lap = this.getFastestLapInSession(session);
+    getSelectedLapString(lap: Lap | null): string | null {
+        if (!lap) return null;
+
         return (
-            `Lap ${fastestLap.lap_number} | ` +
-            `${this.commonService.formatMillisecondsToLapTime(fastestLap.lap_time)}`
+            `Lap ${lap.lap_number} | ` +
+            `${this.commonService.formatMillisecondsToLapTime(lap.lap_time)}`
         );
     }
 
-    getFastestLapInSession(session: Session): Lap {
-        return [...session.laps].sort((a, b) => a.lap_time - b.lap_time)[0];
+    getsortedLapsInSessionByLapTime(session: Session): Lap[] {
+        return [...session.laps].sort((a, b) => a.lap_time - b.lap_time);
     }
 
     async updateSelectedSessionA(selectedSessionAId: string): Promise<void> {
@@ -275,16 +272,11 @@ export class LapComparison implements OnInit {
             this.sessions.find((s) => s.id === selectedSessionAId) ?? null;
 
         if (!this.selectedSessionA?.laps.length) {
-            this.selectedLapA = null;
-            this.lapTelemetryA = [];
+            this.clearLapTelemetry(true);
             return;
         }
 
         await this.loadTelemetryForSession(this.selectedSessionA, true);
-
-        this.updateSelectedLapA(
-            this.getFastestLapInSession(this.selectedSessionA).id,
-        );
     }
 
     async updateSelectedSessionB(selectedSessionBId: string): Promise<void> {
@@ -292,23 +284,20 @@ export class LapComparison implements OnInit {
             this.sessions.find((s) => s.id === selectedSessionBId) ?? null;
 
         if (!this.selectedSessionB?.laps.length) {
-            this.selectedLapB = null;
-            this.lapTelemetryB = [];
+            this.clearLapTelemetry(false);
             return;
         }
 
         await this.loadTelemetryForSession(this.selectedSessionB, false);
-
-        this.updateSelectedLapB(
-            this.getFastestLapInSession(this.selectedSessionB).id,
-        );
     }
 
-    updateSelectedLapA(selectedLapAId: string): void {
+    async updateSelectedLapA(selectedLapAId: string): Promise<void> {
         const prevLap = this.selectedLapA;
         this.selectedLapA =
             this.selectedSessionA?.laps.find((l) => l.id === selectedLapAId) ??
             null;
+        const selectedSessionId = this.selectedSessionA?.id;
+        const selectedLapId = this.selectedLapA?.id;
 
         if (
             this.selectedLapB &&
@@ -317,21 +306,36 @@ export class LapComparison implements OnInit {
             this.setTrackLayoutSVG();
         }
 
-        this.lapTelemetryA = this.getTelemetryForLap(
-            this.sessionTelemetryA,
-            this.selectedLapA,
-        );
-        this.updateTrackComparisonSegments();
-        this.updateThrottleUsageSegments();
-        this.updateBrakeUsageSegments();
-        this.updateAllCharts();
+        if (!this.selectedLapA) {
+            this.clearLapTelemetry(true);
+            return;
+        }
+
+        try {
+            const telemetry = await this.loadTelemetryForLap(this.selectedLapA);
+
+            if (
+                this.selectedSessionA?.id !== selectedSessionId ||
+                this.selectedLapA?.id !== selectedLapId
+            ) {
+                return;
+            }
+
+            this.lapTelemetryA = telemetry;
+            this.updateComparisonData();
+        } catch (error) {
+            console.error(error);
+            this.clearLapTelemetry(true);
+        }
     }
 
-    updateSelectedLapB(selectedLapBId: string): void {
+    async updateSelectedLapB(selectedLapBId: string): Promise<void> {
         const prevLap = this.selectedLapB;
         this.selectedLapB =
             this.selectedSessionB?.laps.find((l) => l.id === selectedLapBId) ??
             null;
+        const selectedSessionId = this.selectedSessionB?.id;
+        const selectedLapId = this.selectedLapB?.id;
 
         if (
             this.selectedLapA &&
@@ -340,82 +344,130 @@ export class LapComparison implements OnInit {
             this.setTrackLayoutSVG();
         }
 
-        this.lapTelemetryB = this.getTelemetryForLap(
-            this.sessionTelemetryB,
-            this.selectedLapB,
-        );
-        this.updateTrackComparisonSegments();
-        this.updateThrottleUsageSegments();
-        this.updateBrakeUsageSegments();
-        this.updateAllCharts();
+        if (!this.selectedLapB) {
+            this.clearLapTelemetry(false);
+            return;
+        }
+
+        try {
+            const telemetry = await this.loadTelemetryForLap(this.selectedLapB);
+
+            if (
+                this.selectedSessionB?.id !== selectedSessionId ||
+                this.selectedLapB?.id !== selectedLapId
+            ) {
+                return;
+            }
+
+            this.lapTelemetryB = telemetry;
+            this.updateComparisonData();
+        } catch (error) {
+            console.error(error);
+            this.clearLapTelemetry(false);
+        }
     }
 
     async loadTelemetryForSession(
         session: Session,
         isSessionA: boolean,
     ): Promise<void> {
-        try {
-            let telemetry = this.telemetryCache.get(session.id);
+        const selectedSessionId = session.id;
+        const fastestLaps = this.getsortedLapsInSessionByLapTime(session);
+        const fastestLap = fastestLaps[0];
 
-            if (!telemetry) {
-                telemetry = await this.sessionService.loadSessionTelemetry(
-                    session.id,
-                );
-                this.telemetryCache.set(session.id, telemetry);
+        if (!fastestLap) {
+            this.clearLapTelemetry(isSessionA);
+            return;
+        }
+
+        if (isSessionA) {
+            this.selectedLapA = fastestLap;
+        } else {
+            this.selectedLapB = fastestLap;
+        }
+
+        try {
+            const telemetry = await this.loadTelemetryForLap(fastestLap);
+
+            if (
+                (isSessionA &&
+                    (this.selectedSessionA?.id !== selectedSessionId ||
+                        this.selectedLapA?.id !== fastestLap.id)) ||
+                (!isSessionA &&
+                    (this.selectedSessionB?.id !== selectedSessionId ||
+                        this.selectedLapB?.id !== fastestLap.id))
+            ) {
+                return;
             }
 
             if (isSessionA) {
-                this.sessionTelemetryA = telemetry;
-                this.lapTelemetryA = this.getTelemetryForLap(
-                    telemetry,
-                    this.selectedLapA,
-                );
-                this.updateTrackComparisonSegments();
-                this.updateThrottleUsageSegments();
-                this.updateBrakeUsageSegments();
-                this.updateAllCharts();
+                this.lapTelemetryA = telemetry;
             } else {
-                this.sessionTelemetryB = telemetry;
-                this.lapTelemetryB = this.getTelemetryForLap(
-                    telemetry,
-                    this.selectedLapB,
-                );
-                this.updateTrackComparisonSegments();
-                this.updateThrottleUsageSegments();
-                this.updateBrakeUsageSegments();
-                this.updateAllCharts();
+                this.lapTelemetryB = telemetry;
             }
+
+            this.updateComparisonData();
+            if (
+                (isSessionA && this.selectedLapB) ||
+                (!isSessionA && this.selectedLapA)
+            ) {
+                this.setTrackLayoutSVG();
+            }
+            this.preloadFastestLapTelemetry(fastestLaps.slice(1, 3));
         } catch (error) {
             console.error(error);
-            if (isSessionA) {
-                this.sessionTelemetryA = [];
-                this.lapTelemetryA = [];
-                this.trackComparisonSegments = [];
-                this.throttleUsageSegmentsA = [];
-                this.brakeUsageSegmentsA = [];
-                this.clearAllCharts();
-            } else {
-                this.sessionTelemetryB = [];
-                this.lapTelemetryB = [];
-                this.trackComparisonSegments = [];
-                this.throttleUsageSegmentsB = [];
-                this.brakeUsageSegmentsB = [];
-                this.clearAllCharts();
-            }
+            this.clearLapTelemetry(isSessionA);
         }
     }
 
-    getTelemetryForLap(
-        telemetry: CleanedTelemetry[],
-        lap: Lap | null,
-    ): CleanedTelemetry[] {
-        if (!lap || telemetry.length === 0) {
-            return [];
+    async loadTelemetryForLap(lap: Lap): Promise<CleanedTelemetry[]> {
+        const cachedTelemetry = this.telemetryCache.get(lap.id);
+
+        if (cachedTelemetry) {
+            return cachedTelemetry;
         }
 
-        return telemetry.filter(
-            (t) => t.lap_id === lap.id && t.lap_type === 'timed',
-        );
+        const telemetry = await this.sessionService.loadLapTelemetry(lap.id);
+        this.telemetryCache.set(lap.id, telemetry);
+
+        return telemetry;
+    }
+
+    preloadFastestLapTelemetry(laps: Lap[]): void {
+        Promise.allSettled(
+            laps.map((lap) => this.loadTelemetryForLap(lap)),
+        ).then((results) => {
+            for (const result of results) {
+                if (result.status === 'rejected') {
+                    console.error(result.reason);
+                }
+            }
+        });
+    }
+
+    clearLapTelemetry(isSessionA: boolean): void {
+        if (isSessionA) {
+            this.selectedLapA = null;
+            this.lapTelemetryA = [];
+            this.trackComparisonSegments = [];
+            this.throttleUsageSegmentsA = [];
+            this.brakeUsageSegmentsA = [];
+        } else {
+            this.selectedLapB = null;
+            this.lapTelemetryB = [];
+            this.trackComparisonSegments = [];
+            this.throttleUsageSegmentsB = [];
+            this.brakeUsageSegmentsB = [];
+        }
+
+        this.clearAllCharts();
+    }
+
+    updateComparisonData(): void {
+        this.updateTrackComparisonSegments();
+        this.updateThrottleUsageSegments();
+        this.updateBrakeUsageSegments();
+        this.updateAllCharts();
     }
 
     updateTrackComparisonSegments(): void {

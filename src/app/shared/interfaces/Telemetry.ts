@@ -109,6 +109,7 @@ export interface CleanedTelemetry {
     session: CleanedSessionData;
     static_info: CleanedStaticData;
     timestamp: number;
+    session_id: string;
     lap_id: string;
     lap_type: 'out' | 'timed';
 }

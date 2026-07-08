@@ -1,26 +1,28 @@
-use acc_shared_memory_rs::ACCSharedMemory;
 use acc_shared_memory_rs::enums::{AccRainIntensity, AccTrackGripStatus};
+use acc_shared_memory_rs::ACCSharedMemory;
 
-use std::time::Duration;
-use std::{fs, path};
+use chrono::{DateTime, Utc};
+use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use std::io::{BufRead, BufReader, Write};
 use std::process::Command;
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use std::time::Duration;
+use std::{fs, path};
 use tauri::{AppHandle, Emitter, Manager, State};
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use crate::structs;
-use structs::{AppState, CleanedTelemetryData, Game, TrackLayout, Session, Lap};
+use structs::{ActiveTelemetryLap, AppState, CleanedTelemetryData, Game, Lap, Session, TrackLayout};
 
 use crate::query;
 use query::games::{get_game_by_id, get_game_by_state};
+use query::sessions::save_session;
 use query::track_layouts::get_track_layout_by_state;
 use query::tracks::normalize_track_abbreviation;
-use query::sessions::save_session;
 
 use crate::utils;
-use utils::{convert_raw_acc_data_to_telemetry_data, convert_acc_telemetry_data_to_cleaned_telemetry_data};
+use utils::{
+    convert_acc_telemetry_data_to_cleaned_telemetry_data, convert_raw_acc_data_to_telemetry_data,
+};
 
 #[tauri::command]
 pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
@@ -47,9 +49,7 @@ pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), Str
         .ok_or_else(|| format!("Could not find a launchable executable for {} at location {}", game.name, location_path.display()))?;
 
     // get the parent directory for the executable
-    let working_directory = executable_path
-        .parent()
-        .unwrap_or(location_path.as_path());
+    let working_directory = executable_path.parent().unwrap_or(location_path.as_path());
 
     // the process needs to start from the working directory, because some games
     // load configs, assets, dlls or other files from here
@@ -83,7 +83,7 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) ->
             average_temperature: 0.0,
             analysis_metrics: vec![],
             analysis_feedback: vec![],
-            laps: vec![]
+            laps: vec![],
         });
 
         println!("Session started");
@@ -96,7 +96,25 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) ->
 }
 
 #[tauri::command]
-pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+pub async fn stop_session(state: State<'_, AppState>) -> Result<(), String> {
+    // will be updated in the future to handle multiple listeners,
+    // for now it only calls the ACC shared memory listener
+    stop_shared_memory_listener(&state).await?;
+
+    // take the active telemetry file path and delete it if it exists
+    // this is to prevent partial telemetry files from being left behind if the session is stopped
+    let partial_telemetry_path = {
+        let mut active_telemetry_file = state.active_telemetry_file.lock().unwrap();
+        active_telemetry_file.take()
+    };
+
+    // delete the partial telemetry file if it exists
+    if let Some(path) = partial_telemetry_path {
+        delete_file_if_exists(&path)
+            .map_err(|e| eprintln!("Failed to delete partial telemetry file: {}", e))
+            .ok();
+    }
+
     {
         let mut current_session = state.session.lock().unwrap();
         let db_connection = state.db_connection.lock().unwrap();
@@ -106,12 +124,12 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
         // if a session object exists, update the session
         if let Some(ses) = current_session.as_mut() {
             // if there are no laps recorded then just stop the session without saving the session
+            // else save the session to the database
             if ses.laps.len() > 0 {
                 ses.ended_at = Utc::now().to_rfc3339();
 
                 // get the game and layout from the database by the session state
                 let game: Game = get_game_by_state(&db_connection, &game_abbreviation)?;
-                println!("game: {:#?}", game);
 
                 let mut layout_name: String = "GP".to_string();
 
@@ -127,8 +145,13 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
                     };
                 }
 
-                let layout: TrackLayout = get_track_layout_by_state(&db_connection, &track_abbreviation, Some(layout_name))?;
-                println!("layout: {:#?}", layout);
+                // get the layout from the database by the session state
+                let layout: TrackLayout = get_track_layout_by_state(
+                    &db_connection,
+                    &track_abbreviation,
+                    Some(layout_name),
+                )?;
+
                 let car_name = state.session_car_name.lock().unwrap().clone();
 
                 ses.game_id = game.id;
@@ -136,8 +159,12 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
                 ses.car_id = car_name;
                 ses.status = "finished".to_string();
 
-                let start = DateTime::parse_from_rfc3339(&ses.started_at).unwrap().with_timezone(&Utc);
-                let end = DateTime::parse_from_rfc3339(&ses.ended_at).unwrap().with_timezone(&Utc);
+                let start = DateTime::parse_from_rfc3339(&ses.started_at)
+                    .unwrap()
+                    .with_timezone(&Utc);
+                let end = DateTime::parse_from_rfc3339(&ses.ended_at)
+                    .unwrap()
+                    .with_timezone(&Utc);
 
                 ses.length = (end - start).num_milliseconds();
                 ses.session_type = state.session_type.lock().unwrap().clone();
@@ -167,19 +194,11 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
                 save_session(&db_connection, ses.clone())
                     .map_err(|e| eprintln!("Failed to save session: {}", e))
                     .ok();
-
-                // compress the temporary JSON telemetry file
-                let path = get_session_path(&app_handle, &ses.id);
-                compress_file(&path)
-                    .map_err(|e| eprintln!("Failed to compress telemetry file: {}", e))
-                    .ok();
             }
         }
     }
 
-    // will be updated in the future to handle multiple listeners,
-    // for now it only calls the ACC shared memory listener
-    stop_shared_memory_listener(state).await
+    Ok(())
 }
 
 fn get_game_executable_path(game: &Game, location: &path::Path) -> Option<path::PathBuf> {
@@ -229,10 +248,25 @@ fn find_first_executable(directory: &path::Path) -> Option<path::PathBuf> {
     None
 }
 
+// this is used to create a new telemetry file for each lap,
+// so that the telemetry data can be stored in separate files for each lap
+impl ActiveTelemetryLap {
+    fn new(app_handle: &AppHandle, session_id: &str, lap_type: &str) -> Self {
+        let lap_id = Uuid::new_v4().to_string();
+        let path = get_lap_telemetry_path(app_handle, session_id, lap_type, &lap_id);
+
+        Self {
+            lap_id: lap_id,
+            lap_type: lap_type.to_string(),
+            path: path,
+        }
+    }
+}
+
 async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
     let mut listener = state.listener.lock().unwrap();
     let session = state.session.clone();
-    let current_lap_telemetry = state.current_lap_telemetry.clone();
+    let active_telemetry_file = state.active_telemetry_file.clone();
     let session_type = state.session_type.clone();
     let is_session_online = state.is_session_online.clone();
     let session_game_name = state.session_game_name.clone();
@@ -258,6 +292,22 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
         };
 
         println!("Connected to ACC Shared Memory");
+
+        let session_id = {
+            let current_session = session.lock().unwrap();
+            let Some(ses) = current_session.as_ref() else {
+                eprintln!("Cannot start telemetry listener without an active session");
+                return;
+            };
+
+            ses.id.clone()
+        };
+
+        let mut active_lap = ActiveTelemetryLap::new(&app_handle, &session_id, "out");
+        {
+            let mut active_file = active_telemetry_file.lock().unwrap();
+            *active_file = Some(active_lap.path.clone());
+        }
 
         let mut current_lap_number: i32 = 0;
         let mut is_current_lap_valid: bool = true;
@@ -295,8 +345,6 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                         let _ = app_handle.emit("telemetry", json);
                     }
 
-                    let mut cleaned_telemetry = convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry.clone());
-
                     // if the first timed lap has not started yet, and the current lap time is less than the previous lap time,
                     // that means that the first timed lap has started now
                     if current_lap_number == 0
@@ -306,61 +354,56 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                         && telemetry.session.current_lap_time < 1000
                     {
                         is_first_timed_lap_started = true;
-                    }
 
-                    // if the first timed lap has not started yet, then this is an outlap
-                    if current_lap_number == 0 && !is_first_timed_lap_started {
-                        cleaned_telemetry.lap_type = "out".to_string();
+                        // if it's an outlap then compress the outlap telemetry file and create a new telemetry file for the timed lap
+                        if active_lap.lap_type == "out" {
+                            compress_file(&active_lap.path)
+                                .map_err(|e| {
+                                    eprintln!("Failed to compress outlap telemetry file: {}", e)
+                                })
+                                .ok();
+
+                            active_lap = ActiveTelemetryLap::new(&app_handle, &session_id, "timed");
+
+                            let mut active_file = active_telemetry_file.lock().unwrap();
+                            *active_file = Some(active_lap.path.clone());
+                        }
                     }
 
                     // update the previous lap time for the next iteration
                     previous_lap_time = Some(telemetry.session.current_lap_time);
 
-                    {
-                        // insert the cleaned telemetry data to the current lap telemetry vector
-                        let mut lap_telemetry = current_lap_telemetry.lock().unwrap();
-                        lap_telemetry.push(cleaned_telemetry.clone());
-                    }
-
-                    // if the lap is invalid then update the invalid laps set
-                    if !telemetry.session.is_valid_lap {
-                        is_current_lap_valid = false;
-                    }
-
                     // if the player enters to a new sector then set the previous sector's time
                     if last_sector_index != telemetry.session.current_sector {
-                        println!("last sector index: {}", last_sector_index);
-                        println!("telemetry current sector index: {}", telemetry.session.current_sector);
-                        println!("last sector time (sector {}): {}", last_sector_index, telemetry.session.last_sector_time);
                         last_sector_times[last_sector_index as usize] = telemetry.session.last_sector_time;
                         last_sector_index = telemetry.session.current_sector;
                     }
 
                     // if a new lap is started (so a lap is finished),
-                    // send a lap completed event
+                    // send a lap completed event and rotate the active telemetry file
                     if current_lap_number < telemetry.session.completed_laps {
                         current_lap_number = telemetry.session.completed_laps;
-                        println!("completed lap: {} vs {}", current_lap_number, telemetry.session.completed_laps);
 
                         let conditions = match raw.graphics.rain_intensity {
                             AccRainIntensity::NoRain => "dry",
                             AccRainIntensity::Drizzle => "damp",
-                            _ => "wet"
+                            _ => "wet",
                         };
 
                         let weather = match raw.graphics.rain_intensity {
                             AccRainIntensity::NoRain => "Dry".to_string(),
-                            _ => raw.graphics.rain_intensity.to_string()
+                            _ => raw.graphics.rain_intensity.to_string(),
                         };
 
                         let grip = match raw.graphics.track_grip_status {
                             AccTrackGripStatus::Green => "low",
                             AccTrackGripStatus::Fast => "medium",
                             AccTrackGripStatus::Optimum => "high",
-                            _ => "low"
+                            _ => "low",
                         };
 
-                        let wind_direction_in_degrees = telemetry.session.wind_direction.to_degrees();
+                        let wind_direction_in_degrees =
+                            telemetry.session.wind_direction.to_degrees();
                         let wind_direction = match wind_direction_in_degrees {
                             0.0..=22.5 => "n",
                             22.5..=67.5 => "ne",
@@ -371,13 +414,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                             247.5..=292.5 => "w",
                             292.5..=337.5 => "nw",
                             337.5..=360.0 => "n",
-                            _ => "n"
-                        };
-
-                        // take the current lap telemetry and reset it for the next lap
-                        let mut full_lap_telemetry = {
-                            let mut lap_telemetry = current_lap_telemetry.lock().unwrap();
-                            std::mem::take(&mut *lap_telemetry)
+                            _ => "n",
                         };
 
                         {
@@ -395,7 +432,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                                 };
 
                                 let lap = Lap {
-                                    id: Uuid::new_v4().to_string(),
+                                    id: active_lap.lap_id.clone(),
                                     session_id: ses.id.clone(),
                                     lap_number: current_lap_number,
                                     lap_time: telemetry.session.last_lap_time,
@@ -414,10 +451,6 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                                     wind_direction: wind_direction.to_string(),
                                 };
 
-                                for telemetry in &mut full_lap_telemetry {
-                                    telemetry.lap_id = lap.id.clone();
-                                }
-
                                 // clone the lap object because of the emit after this
                                 ses.laps.push(lap.clone());
 
@@ -426,17 +459,35 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
 
                                 // emit the finished lap to the frontend
                                 let _ = app_handle.emit("lap_completed", &lap);
-
-                                // get the path for the temporary session telemetry file
-                                let path = get_session_path(&app_handle, &ses.id);
-                                println!("Telemetry file path: {}", path.display());
-
-                                // append the full lap telemetry to the temporary file
-                                append_lap_telemetry_to_file(&path, &full_lap_telemetry)
-                                    .map_err(|e| eprintln!("Failed to append lap telemetry to file: {}", e))
-                                    .ok();
                             }
                         }
+
+                        // compress the active telemetry file and create a new telemetry file for the next lap
+                        compress_file(&active_lap.path)
+                            .map_err(|e| {
+                                eprintln!("Failed to compress timed lap telemetry file: {}", e)
+                            })
+                            .ok();
+
+                        active_lap = ActiveTelemetryLap::new(&app_handle, &session_id, "timed");
+
+                        let mut active_file = active_telemetry_file.lock().unwrap();
+                        *active_file = Some(active_lap.path.clone());
+                    }
+
+                    // append the telemetry data to the active telemetry file
+                    let mut cleaned_telemetry = convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry.clone());
+                    cleaned_telemetry.session_id = session_id.clone();
+                    cleaned_telemetry.lap_id = active_lap.lap_id.clone();
+                    cleaned_telemetry.lap_type = active_lap.lap_type.clone();
+
+                    append_telemetry_to_file(&active_lap.path, &cleaned_telemetry)
+                        .map_err(|e| eprintln!("Failed to append telemetry to file: {}", e))
+                        .ok();
+
+                    // if the lap is invalid then update the invalid laps set
+                    if !telemetry.session.is_valid_lap {
+                        is_current_lap_valid = false;
                     }
 
                     // if a new lap is started but no lap is finished yet (outlap + first lap),
@@ -445,14 +496,6 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                     if current_lap_number == 0 && telemetry.session.current_lap_time < 1000 {
                         is_current_lap_valid = true;
                     }
-
-                    /*println!(
-                        "SM | Speed: {:.1} km/h | RPM: {} | Gear: {} | Lap: {}",
-                        telemetry.physics.speed,
-                        telemetry.physics.rpm,
-                        telemetry.physics.gear,
-                        telemetry.session.current_lap_time
-                    );*/
                 }
                 Ok(None) => {
                     // if there's no session active
@@ -474,7 +517,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
     Ok(())
 }
 
-async fn stop_shared_memory_listener(state: State<'_, AppState>) -> Result<(), String> {
+async fn stop_shared_memory_listener(state: &State<'_, AppState>) -> Result<(), String> {
     let mut listener = state.listener.lock().unwrap();
 
     if let Some(handle) = listener.take() {
@@ -488,15 +531,9 @@ async fn stop_shared_memory_listener(state: State<'_, AppState>) -> Result<(), S
 }
 
 #[tauri::command]
-pub fn load_session_telemetry(
-    app_handle: AppHandle,
-    session_id: String,
-) -> Result<Vec<CleanedTelemetryData>, String> {
-    let path = get_session_path(&app_handle, &session_id).with_extension("jsonl.gz");
-
-    if !path.exists() {
-        return Err(format!("Telemetry file not found for session {}", session_id));
-    }
+pub fn load_lap_telemetry(app_handle: AppHandle, lap_id: String) -> Result<Vec<CleanedTelemetryData>, String> {
+    let path = find_timed_lap_telemetry_path(&app_handle, &lap_id)?
+        .ok_or_else(|| format!("Telemetry file not found for lap {}", lap_id))?;
 
     let file = fs::File::open(&path).map_err(|e| e.to_string())?;
     let decoder = GzDecoder::new(file);
@@ -519,7 +556,12 @@ pub fn load_session_telemetry(
     Ok(telemetry_data)
 }
 
-fn get_session_path(app_handle: &AppHandle, session_id: &str) -> path::PathBuf {
+fn get_lap_telemetry_path(
+    app_handle: &AppHandle,
+    session_id: &str,
+    lap_type: &str,
+    lap_id: &str,
+) -> path::PathBuf {
     let mut dir = app_handle
         .path()
         .app_data_dir()
@@ -527,23 +569,61 @@ fn get_session_path(app_handle: &AppHandle, session_id: &str) -> path::PathBuf {
 
     dir.push("telemetry");
     fs::create_dir_all(&dir).ok();
-    dir.push(format!("session_{}.jsonl", session_id));
+    dir.push(get_lap_telemetry_file_name(session_id, lap_type, lap_id));
 
     dir
 }
 
-fn append_lap_telemetry_to_file(path: &path::PathBuf, lap_telemetry: &Vec<CleanedTelemetryData>) -> Result<(), String> {
+fn find_timed_lap_telemetry_path(app_handle: &AppHandle, lap_id: &str) -> Result<Option<path::PathBuf>, String> {
+    let mut dir = app_handle
+        .path()
+        .app_data_dir()
+        .expect("Failed to open app data directory");
+
+    dir.push("telemetry");
+
+    if !dir.exists() {
+        return Ok(None);
+    }
+
+    // the telemetry files are named like this: session_<session_id>_lap_timed_<lap_id>.jsonl.gz
+    let expected_suffix = format!("_lap_timed_{}.jsonl.gz", lap_id);
+    let entries = fs::read_dir(&dir).map_err(|e| e.to_string())?;
+
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+
+        if !path.is_file() {
+            continue;
+        }
+
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+
+        // check if the file name matches the expected pattern for a timed lap telemetry file
+        if file_name.starts_with("session_") && file_name.ends_with(&expected_suffix) {
+            return Ok(Some(path));
+        }
+    }
+
+    Ok(None)
+}
+
+fn get_lap_telemetry_file_name(session_id: &str, lap_type: &str, lap_id: &str) -> String {
+    format!("session_{}_lap_{}_{}.jsonl", session_id, lap_type, lap_id)
+}
+
+fn append_telemetry_to_file(path: &path::PathBuf, telemetry: &CleanedTelemetryData) -> Result<(), String> {
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .map_err(|e| e.to_string())?;
 
-    for telemetry in lap_telemetry {
-        let json = serde_json::to_string(telemetry)
-            .map_err(|e| e.to_string())?;
-        writeln!(file, "{}", json).map_err(|e| e.to_string())?;
-    }
+    let json = serde_json::to_string(telemetry).map_err(|e| e.to_string())?;
+    writeln!(file, "{}", json).map_err(|e| e.to_string())?;
 
     Ok(())
 }
@@ -561,6 +641,14 @@ fn compress_file(path: &path::Path) -> Result<(), String> {
     fs::remove_file(path).map_err(|e| e.to_string())?;
 
     println!("Telemetry file compressed");
+
+    Ok(())
+}
+
+fn delete_file_if_exists(path: &path::Path) -> Result<(), String> {
+    if path.exists() {
+        fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
 
     Ok(())
 }

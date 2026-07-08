@@ -11,7 +11,7 @@ export class Session {
         return invoke('get_all_sessions');
     }
 
-    loadSessionTelemetry(sessionId: string): Promise<CleanedTelemetry[]> {
-        return invoke('load_session_telemetry', { sessionId });
+    loadLapTelemetry(lapId: string): Promise<CleanedTelemetry[]> {
+        return invoke('load_lap_telemetry', { lapId });
     }
 }

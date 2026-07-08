@@ -25,7 +25,7 @@
             <app-selector
                 [options]="getLapsInSessionStrings(selectedSessionA)"
                 [dataObjects]="selectedSessionA.laps"
-                [selectedOption]="getFastestLapStringInSession(selectedSessionA)"
+                [selectedOption]="getSelectedLapString(selectedLapA)"
                 labelText="Lap"
                 (selectedChange)="updateSelectedLapA($event)"
             ></app-selector>
@@ -51,7 +51,7 @@
             <app-selector
                 [options]="getLapsInSessionStrings(selectedSessionB)"
                 [dataObjects]="selectedSessionB.laps"
-                [selectedOption]="getFastestLapStringInSession(selectedSessionB)"
+                [selectedOption]="getSelectedLapString(selectedLapB)"
                 labelText="Lap"
                 (selectedChange)="updateSelectedLapB($event)"
             ></app-selector>

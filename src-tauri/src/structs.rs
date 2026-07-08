@@ -1,19 +1,28 @@
 use acc_shared_memory_rs::datatypes::{Vector3f, Wheels};
-use serde::{Deserialize, Serialize};
-use std::sync::{Arc, Mutex};
-use tauri::async_runtime::JoinHandle;
 use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tauri::async_runtime::JoinHandle;
 
 pub struct AppState {
     pub listener: Mutex<Option<JoinHandle<()>>>,
     pub session: Arc<Mutex<Option<Session>>>,
     pub db_connection: Arc<Mutex<Connection>>,
-    pub current_lap_telemetry: Arc<Mutex<Vec<CleanedTelemetryData>>>,
+    pub active_telemetry_file: Arc<Mutex<Option<PathBuf>>>,
     pub session_type: Arc<Mutex<String>>,
     pub is_session_online: Arc<Mutex<bool>>,
     pub session_game_name: Arc<Mutex<String>>,
     pub session_track_abbreviation: Arc<Mutex<String>>,
     pub session_car_name: Arc<Mutex<String>>,
+}
+
+pub struct ActiveTelemetryLap {
+    pub lap_id: String,
+    pub lap_type: String,
+    pub path: PathBuf,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -94,6 +103,7 @@ pub struct CleanedTelemetryData {
     pub session: CleanedSessionData,
     pub static_info: CleanedStaticData,
     pub timestamp: u64,
+    pub session_id: String,
     pub lap_id: String,
     pub lap_type: String,
 }
@@ -151,7 +161,7 @@ pub struct CleanedStaticData {
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct AnalysisMetrics {
-    pub metrics_type:  String,
+    pub metrics_type: String,
     pub value: i32,
 }
 

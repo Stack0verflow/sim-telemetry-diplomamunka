@@ -1,10 +1,11 @@
-use acc_shared_memory_rs::{ACCMap};
-use acc_shared_memory_rs::datatypes::{Vector3f};
+use acc_shared_memory_rs::datatypes::Vector3f;
+use acc_shared_memory_rs::ACCMap;
 
 use crate::structs;
-use structs::{TelemetryData, PhysicsData, SessionData, StaticData,
-    CleanedTelemetryData, CleanedPhysicsData, CleanedSessionData, CleanedStaticData};
-
+use structs::{
+    CleanedPhysicsData, CleanedSessionData, CleanedStaticData, CleanedTelemetryData, PhysicsData,
+    SessionData, StaticData, TelemetryData,
+};
 
 pub fn convert_raw_acc_data_to_telemetry_data(raw: ACCMap) -> TelemetryData {
     return TelemetryData {
@@ -68,7 +69,7 @@ pub fn convert_raw_acc_data_to_telemetry_data(raw: ACCMap) -> TelemetryData {
             track_name: raw.statics.track,
             max_rpm: raw.statics.max_rpm,
             max_fuel: raw.statics.max_fuel,
-            is_online: raw.statics.is_online
+            is_online: raw.statics.is_online,
         },
         timestamp: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -125,6 +126,7 @@ pub fn convert_acc_telemetry_data_to_cleaned_telemetry_data(telemetry: Telemetry
             max_fuel: telemetry.static_info.max_fuel,
         },
         timestamp: telemetry.timestamp,
+        session_id: String::new(),
         lap_id: String::new(),
         lap_type: "timed".to_string(),
     };
