@@ -1,0 +1,119 @@
+import { TestBed } from '@angular/core/testing';
+
+import { User } from './user';
+import { UserSettings } from '../interfaces/User';
+
+describe('User', () => {
+    let service: User;
+    const storageKey = 'userSettings';
+
+    const validSettings: UserSettings = {
+        launch_on_system_startup: false,
+        launch_in_background_on_system_startup: false,
+        minimize_to_system_tray: false,
+        unit: 'imperial',
+        language: 'english',
+        theme: 'dark',
+        accent_color: 'purple',
+        font_size: 20,
+        show_animations: false,
+        auto_detect_games: false,
+        default_udp_port: 12345,
+        default_sampling_rate: 'high',
+        session_auto_start: false,
+        coaching_style: 'analytical',
+        feedback_detail_level: 'brief',
+        training_plan_intensity: 'intense',
+        auto_sync_telemetry_data: false,
+        sync_interval: 'immediately',
+    };
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(User);
+        localStorage.removeItem(storageKey);
+    });
+
+    afterEach(() => localStorage.removeItem(storageKey));
+
+    it('should be created', () => {
+        expect(service).toBeTruthy();
+    });
+
+    it('should load valid settings from local storage', () => {
+        localStorage.setItem(storageKey, JSON.stringify(validSettings));
+
+        expect(service.getSettings()).toEqual(validSettings);
+    });
+
+    it('should create and persist default settings when none are stored', () => {
+        const settings = service.getSettings();
+
+        expect(settings).toEqual({
+            launch_on_system_startup: true,
+            launch_in_background_on_system_startup: true,
+            minimize_to_system_tray: true,
+            unit: 'metric',
+            language: 'english',
+            theme: 'dark',
+            accent_color: 'red',
+            font_size: 18,
+            show_animations: true,
+            auto_detect_games: true,
+            default_udp_port: 20777,
+            default_sampling_rate: 'medium',
+            session_auto_start: false,
+            coaching_style: 'balanced',
+            feedback_detail_level: 'balanced',
+            training_plan_intensity: 'medium',
+            auto_sync_telemetry_data: true,
+            sync_interval: 'immediately',
+        });
+        expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
+            settings,
+        );
+    });
+
+    it('should repair malformed, incomplete, and invalid settings', () => {
+        localStorage.setItem(
+            storageKey,
+            JSON.stringify({
+                unit: 'unsupported',
+                theme: 'dark',
+                font_size: 25,
+                show_animations: false,
+            }),
+        );
+
+        const settings = service.getSettings();
+
+        expect(settings.unit).toBe('metric');
+        expect(settings.theme).toBe('dark');
+        expect(settings.font_size).toBe(18);
+        expect(settings.show_animations).toBeFalse();
+        expect(settings.default_udp_port).toBe(20777);
+        expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
+            settings,
+        );
+
+        localStorage.setItem(storageKey, '{invalid json');
+        expect(service.getSettings().unit).toBe('metric');
+    });
+
+    it('should reject non-integer font sizes', () => {
+        localStorage.setItem(
+            storageKey,
+            JSON.stringify({ ...validSettings, font_size: 18.5 }),
+        );
+
+        expect(service.getSettings().font_size).toBe(18);
+    });
+
+    it('should save a complete settings object', () => {
+        service.saveSettings(validSettings);
+
+        expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
+            validSettings,
+        );
+    });
+});

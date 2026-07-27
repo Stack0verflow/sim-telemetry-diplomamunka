@@ -9,4 +9,15 @@ export class Game {
     getAllGames(): Promise<GameInterface[]> {
         return invoke('get_all_games');
     }
+
+    updateGameLocation(
+        gameId: string,
+        location: string,
+    ): Promise<GameInterface> {
+        return invoke('update_game_location', { gameId, location });
+    }
+
+    selectGameFolder(defaultPath?: string): Promise<string | null> {
+        return invoke('select_game_folder', { defaultPath });
+    }
 }

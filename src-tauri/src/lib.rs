@@ -8,7 +8,7 @@ mod utils;
 
 use database::init_database;
 use query::cars::get_all_cars;
-use query::games::get_all_games;
+use query::games::{get_all_games, select_game_folder, update_game_location};
 use query::sessions::get_all_sessions;
 use query::setups::get_all_setups;
 use query::track_layouts::get_all_track_layouts;
@@ -27,6 +27,7 @@ use tracking::{track_installed_games, track_local_setups};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // initialize local SQLite database
             let conn = init_database(app.handle())?;
@@ -61,6 +62,8 @@ pub fn run() {
             load_lap_telemetry,
             get_all_cars,
             get_all_games,
+            select_game_folder,
+            update_game_location,
             get_all_tracks,
             get_all_track_layouts,
             get_all_sessions,

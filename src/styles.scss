@@ -48,6 +48,12 @@ app-root {
     height: 100%;
     display: flex;
     box-sizing: border-box;
+
+    --current-menu-width: #{style-definitions.$menu-width};
+
+    &:has(#menu.closed) {
+        --current-menu-width: #{style-definitions.$menu-closed-width};
+    }
 }
 
 img, nav {
@@ -98,6 +104,21 @@ table {
     ));
 }
 
+/* Material input styling */
+:root {
+    @include mat.form-field-overrides((
+        container-height: style-definitions.$input-height,
+        container-vertical-padding: style-definitions.$input-padding,
+        outlined-caret-color: style-definitions.$main-color,
+        outlined-container-shape: style-definitions.$standard-border-radius,
+        outlined-focus-outline-color: style-definitions.$main-color,
+        outlined-hover-outline-color: style-definitions.$light-gray,
+        outlined-input-text-color: style-definitions.$text-main-color,
+        outlined-input-text-placeholder-color: style-definitions.$text-secondary-color,
+        outlined-outline-color: style-definitions.$medium-gray,
+    ));
+}
+
 /* Checkbox styling */
 :root {
     @include mat.checkbox-overrides((
@@ -111,6 +132,40 @@ table {
         selected-checkmark-color: style-definitions.$text-main-color,
         selected-pressed-state-layer-color: style-definitions.$medium-gray,
         unselected-pressed-state-layer-color: style-definitions.$medium-gray
+    ));
+}
+
+/* Slide toggle styling */
+:root {
+    @include mat.slide-toggle-overrides((
+        selected-handle-color: style-definitions.$text-main-color,
+        selected-hover-handle-color: style-definitions.$text-main-color,
+        selected-focus-handle-color: style-definitions.$text-main-color,
+        selected-pressed-handle-color: style-definitions.$text-main-color,
+        selected-track-color: style-definitions.$main-color,
+        selected-hover-track-color: style-definitions.$main-color-hover,
+        selected-focus-track-color: style-definitions.$main-color-hover,
+        selected-pressed-track-color: style-definitions.$main-color-hover,
+        selected-icon-color: style-definitions.$main-color,
+        selected-focus-state-layer-color: transparent,
+        selected-hover-state-layer-color: transparent,
+        selected-pressed-state-layer-color: transparent,
+        unselected-focus-state-layer-color: transparent,
+        unselected-hover-state-layer-color: transparent,
+        unselected-pressed-state-layer-color: transparent
+    ));
+}
+
+/* Slider styling */
+:root {
+    @include mat.slider-overrides((
+        active-track-color: style-definitions.$main-color,
+        inactive-track-color: style-definitions.$medium-gray,
+        handle-color: style-definitions.$text-main-color,
+        focus-handle-color: style-definitions.$text-secondary-color,
+        hover-handle-color: style-definitions.$text-secondary-color,
+        focus-state-layer-color: transparent,
+        hover-state-layer-color: transparent
     ));
 }
 
