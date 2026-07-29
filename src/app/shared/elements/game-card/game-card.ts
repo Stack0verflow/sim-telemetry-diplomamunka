@@ -58,11 +58,23 @@ export class GameCard implements OnInit {
     }
 
     async startGame(): Promise<void> {
-        await invoke('start_game', { gameId: this.game.id })
-            .then(() =>
-                this.commonService.openSnackBar('Starting game...', 'info'),
-            )
-            .catch((e) => this.commonService.openSnackBar(e, 'error'));
-        this.router.navigate(['/live-session']);
+        try {
+            // invoke the start_game command in the backend with the game id
+            await invoke('start_game', { gameId: this.game.id });
+
+            // if it is was successful then navigate to the live session page and start the session automatically
+            this.commonService.openSnackBar('Starting game...', 'info');
+            await this.router.navigate(['/live-session'], {
+                info: { autoStartSession: true },
+            });
+        } catch (error) {
+            const message =
+                typeof error === 'string'
+                    ? error
+                    : error instanceof Error
+                      ? error.message
+                      : 'Failed to start game';
+            this.commonService.openSnackBar(message, 'error');
+        }
     }
 }

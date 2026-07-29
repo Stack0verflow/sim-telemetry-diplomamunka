@@ -27,6 +27,7 @@ import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { Router } from '@angular/router';
 
 @Component({
     selector: 'app-live-session',
@@ -49,6 +50,7 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     sessionStarted: boolean = false;
     unlistenTelemetry: UnlistenFn | null = null;
     unlistenLaps: UnlistenFn | null = null;
+    unlistenConnectionError: UnlistenFn | null = null;
 
     @ViewChild('trackPath')
     trackPath?: ElementRef<SVGPathElement>;
@@ -72,16 +74,29 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
 
     currentTelemetry: Telemetry | null = null;
     laps: Lap[] = [];
+    shouldAutoStartSession: boolean;
 
     constructor(
         private cdr: ChangeDetectorRef,
         private commonService: Common,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
-    ) {}
+        private router: Router,
+    ) {
+        // check if the current navigation should start the session automatically
+        const navigationInfo = this.router.currentNavigation()?.extras.info as
+            | { autoStartSession?: boolean }
+            | undefined;
+        this.shouldAutoStartSession = navigationInfo?.autoStartSession === true;
+    }
 
-    ngOnInit(): void {
-        this.loadInitialData();
+    async ngOnInit(): Promise<void> {
+        await this.loadInitialData();
+
+        // if shouldAutoStartSession is true then start the session automatically
+        if (this.shouldAutoStartSession) {
+            await this.startSession();
+        }
     }
 
     async loadInitialData(): Promise<void> {
@@ -186,7 +201,6 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
 
     // starts listening to telemetry data
     async startSession(): Promise<void> {
-        await invoke('start_session');
         let isFirstTelemetry = true;
 
         this.unlistenTelemetry = await listen('telemetry', async (event) => {
@@ -217,15 +231,35 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
             }
         });
 
+        // listen for telemetry connection errors and stop the session if it fails
+        this.unlistenConnectionError = await listen<string>(
+            'telemetry_connection_failed',
+            async (event) => {
+                try {
+                    await invoke('stop_session');
+                } finally {
+                    this.resetSessionState();
+                    this.commonService.openSnackBar(event.payload, 'error');
+                }
+            },
+        );
+
+        await invoke('start_session');
+
         this.sessionStarted = true;
 
         this.commonService.openSnackBar('Session started', 'success');
     }
 
     async stopSession(): Promise<void> {
-        console.log(this.currentTelemetry);
         await invoke('stop_session');
 
+        this.resetSessionState();
+
+        this.commonService.openSnackBar('Session saved', 'success');
+    }
+
+    resetSessionState(): void {
         if (this.unlistenTelemetry) {
             this.unlistenTelemetry();
             this.unlistenTelemetry = null;
@@ -236,10 +270,15 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
             this.unlistenLaps = null;
         }
 
+        if (this.unlistenConnectionError) {
+            this.unlistenConnectionError();
+            this.unlistenConnectionError = null;
+        }
+
         this.sessionStarted = false;
         this.currentTelemetry = null;
-
-        this.commonService.openSnackBar('Session saved', 'success');
+        this.laps = [];
+        this.cdr.detectChanges();
     }
 
     getSessionStatus(): string {

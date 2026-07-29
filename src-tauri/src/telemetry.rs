@@ -24,6 +24,9 @@ use utils::{
     convert_acc_telemetry_data_to_cleaned_telemetry_data, convert_raw_acc_data_to_telemetry_data,
 };
 
+const ACC_SHARED_MEMORY_RETRY_INTERVAL: Duration = Duration::from_secs(1);
+const ACC_SHARED_MEMORY_CONNECTION_TIMEOUT: Duration = Duration::from_secs(120);
+
 #[tauri::command]
 pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
     let game = {
@@ -283,11 +286,33 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
     println!("Starting ACC Shared Memory listener...");
 
     let handle = tauri::async_runtime::spawn(async move {
-        let mut acc = match ACCSharedMemory::new() {
-            Ok(acc) => acc,
-            Err(e) => {
-                eprintln!("Failed to connect to ACC Shared Memory: {}", e);
-                return;
+        // try to connect to the ACC Shared Memory with a timeout of 2 minutes, retrying every 1 second
+        let connection_deadline =
+            tokio::time::Instant::now() + ACC_SHARED_MEMORY_CONNECTION_TIMEOUT;
+
+        let mut acc = loop {
+            match ACCSharedMemory::new() {
+                // if the connection is successful then break the loop and return the ACCSharedMemory instance
+                Ok(acc) => break acc,
+                Err(error) => {
+                    // if the connection fails then check if the timeout has been reached
+                    let now = tokio::time::Instant::now();
+
+                    // if reached the timeout then emit an event to the frontend and return
+                    if now >= connection_deadline {
+                        let message = format!("Failed to connect to ACC Shared Memory: {}", error);
+                        eprintln!("{}", message);
+                        let _ = app_handle.emit("telemetry_connection_failed", message);
+                        return;
+                    }
+
+                    // if not then wait for 1 second and retry
+                    tokio::time::sleep(std::cmp::min(
+                        ACC_SHARED_MEMORY_RETRY_INTERVAL,
+                        connection_deadline - now,
+                    ))
+                    .await;
+                }
             }
         };
 
