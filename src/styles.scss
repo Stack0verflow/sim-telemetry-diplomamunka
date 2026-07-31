@@ -44,6 +44,19 @@ html, body {
     letter-spacing: 1px;
 }
 
+html.animations-disabled {
+    scroll-behavior: auto !important;
+
+    *, *::before, *::after {
+        animation-delay: 0ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-delay: 0ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
 app-root {
     height: 100%;
     display: flex;

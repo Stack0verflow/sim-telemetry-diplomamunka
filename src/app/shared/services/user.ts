@@ -48,6 +48,15 @@ export class User {
 
     saveSettings(settings: UserSettings): void {
         localStorage.setItem(this.userSettingsKey, JSON.stringify(settings));
+        this.applyAnimationPreference(settings.show_animations);
+    }
+
+    // applies the user's animation preference by adding or removing a CSS class on the document's root element
+    applyAnimationPreference(showAnimations: boolean): void {
+        document.documentElement.classList.toggle(
+            'animations-disabled',
+            !showAnimations,
+        );
     }
 
     getGuestUsername(): string {
