@@ -4,12 +4,13 @@ use chrono::Utc;
 
 use rusqlite::{params, Connection};
 use serde_json::Value;
+use tauri::State;
 
 use crate::seed;
 use seed::games::GAMES;
 
 use crate::structs;
-use structs::{Game, SeedGame, Setup, SetupValueWithoutId};
+use structs::{AppState, Game, SeedGame, Setup, SetupValueWithoutId};
 
 use crate::query;
 use query::setups::{is_setup_in_database, save_setup};
@@ -26,7 +27,27 @@ struct LocalSetup {
     values_hash: String
 }
 
-pub fn track_installed_games(conn: &Connection) -> Result<Vec<Game>, String> {
+#[tauri::command]
+pub fn initialize_game_tracking(
+    state: State<'_, AppState>,
+    auto_detect_games: bool,
+) -> Result<(), String> {
+    let conn = state.db_connection.lock().map_err(|e| e.to_string())?;
+    let detected_games = track_installed_games(&conn, auto_detect_games)?;
+
+    track_local_setups(&conn, detected_games)
+}
+
+pub fn track_installed_games(
+    conn: &Connection,
+    auto_detect_games: bool,
+) -> Result<Vec<Game>, String> {
+    // if auto-detect is disabled, return an empty vector
+    if !auto_detect_games {
+        println!("Auto-detect is disabled, skipping game detection");
+        return Ok(Vec::new());
+    }
+
     let mut detected_games: Vec<Game> = Vec::new();
 
     // this can be expanded in the future to detect games from other sources

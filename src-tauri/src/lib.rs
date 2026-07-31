@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use structs::AppState;
 use tauri::Manager;
 use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
-use tracking::{track_installed_games, track_local_setups};
+use tracking::initialize_game_tracking;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -31,14 +31,6 @@ pub fn run() {
         .setup(|app| {
             // initialize local SQLite database
             let conn = init_database(app.handle())?;
-
-            // track installed games
-            let detected_games = track_installed_games(&conn).unwrap_or(vec![]);
-
-            // track local setups
-            if let Err(error) = track_local_setups(&conn, detected_games) {
-                eprintln!("Failed to track local setups: {}", error);
-            }
 
             // set the app state
             app.manage(AppState {
@@ -59,6 +51,7 @@ pub fn run() {
             start_game,
             start_session,
             stop_session,
+            initialize_game_tracking,
             load_lap_telemetry,
             get_all_cars,
             get_all_games,

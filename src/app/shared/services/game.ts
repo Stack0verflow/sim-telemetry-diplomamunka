@@ -6,6 +6,10 @@ import { Game as GameInterface } from '../../shared/interfaces/Game';
     providedIn: 'root',
 })
 export class Game {
+    initializeGameTracking(autoDetectGames: boolean): Promise<void> {
+        return invoke('initialize_game_tracking', { autoDetectGames });
+    }
+
     getAllGames(): Promise<GameInterface[]> {
         return invoke('get_all_games');
     }
