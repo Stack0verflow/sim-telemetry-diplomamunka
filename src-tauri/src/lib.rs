@@ -6,6 +6,9 @@ mod telemetry;
 mod tracking;
 mod utils;
 
+#[cfg(desktop)]
+mod system_tray;
+
 use database::init_database;
 use query::cars::get_all_cars;
 use query::games::{get_all_games, select_game_folder, update_game_location};
@@ -23,12 +26,18 @@ use tauri::Manager;
 use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
 use tracking::initialize_game_tracking;
 
+#[cfg(desktop)]
+use system_tray::create_system_tray;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(desktop)]
+            create_system_tray(app.handle())?;
+
             // initialize local SQLite database
             let conn = init_database(app.handle())?;
 
