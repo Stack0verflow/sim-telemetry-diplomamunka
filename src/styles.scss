@@ -14,12 +14,54 @@ html {
   ));
 }
 
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: dark;
+:root,
+:root[data-theme='dark'] {
+    @include style-definitions.theme-levels(style-definitions.$dark-theme-levels);
+    color-scheme: dark;
+}
 
+:root[data-theme='light'] {
+    @include style-definitions.theme-levels(style-definitions.$light-theme-levels);
+    color-scheme: light;
+}
+
+:root,
+:root[data-accent-color='red'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$red,
+        style-definitions.$darker-red
+    );
+}
+
+:root[data-accent-color='orange'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$orange,
+        style-definitions.$darker-orange
+    );
+}
+
+:root[data-accent-color='green'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$green,
+        style-definitions.$darker-green
+    );
+}
+
+:root[data-accent-color='blue'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$blue,
+        style-definitions.$darker-blue
+    );
+}
+
+:root[data-accent-color='purple'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$purple,
+        style-definitions.$darker-purple
+    );
+}
+
+body {
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these
   // variables at https://material.angular.dev/guide/system-variables
@@ -142,7 +184,7 @@ table {
         unselected-hover-state-layer-color: style-definitions.$medium-gray,
         selected-focus-state-layer-color: style-definitions.$medium-gray,
         unselected-focus-state-layer-color: style-definitions.$medium-gray,
-        selected-checkmark-color: style-definitions.$text-main-color,
+        selected-checkmark-color: style-definitions.$text-on-accent-color,
         selected-pressed-state-layer-color: style-definitions.$medium-gray,
         unselected-pressed-state-layer-color: style-definitions.$medium-gray
     ));
@@ -151,10 +193,10 @@ table {
 /* Slide toggle styling */
 :root {
     @include mat.slide-toggle-overrides((
-        selected-handle-color: style-definitions.$text-main-color,
-        selected-hover-handle-color: style-definitions.$text-main-color,
-        selected-focus-handle-color: style-definitions.$text-main-color,
-        selected-pressed-handle-color: style-definitions.$text-main-color,
+        selected-handle-color: style-definitions.$text-on-accent-color,
+        selected-hover-handle-color: style-definitions.$text-on-accent-color,
+        selected-focus-handle-color: style-definitions.$text-on-accent-color,
+        selected-pressed-handle-color: style-definitions.$text-on-accent-color,
         selected-track-color: style-definitions.$main-color,
         selected-hover-track-color: style-definitions.$main-color-hover,
         selected-focus-track-color: style-definitions.$main-color-hover,
@@ -185,36 +227,36 @@ table {
 /* Snackbar styling */
 .snackbar-info {
     background-color: style-definitions.$secondary-color !important;
-    color: style-definitions.$text-main-color !important;
+    color: style-definitions.$text-on-accent-color !important;
     border-radius: 10px;
 
     .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
         background-color: style-definitions.$secondary-color !important;
-        color: style-definitions.$text-main-color !important;
+        color: style-definitions.$text-on-accent-color !important;
         border-radius: 10px;
     }
 }
 
 .snackbar-success {
     background-color: style-definitions.$green !important;
-    color: style-definitions.$text-main-color !important;
+    color: style-definitions.$text-on-accent-color !important;
     border-radius: 10px;
 
     .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
         background-color: style-definitions.$green !important;
-        color: style-definitions.$text-main-color !important;
+        color: style-definitions.$text-on-accent-color !important;
         border-radius: 10px;
     }
 }
 
 .snackbar-error {
     background-color: style-definitions.$dark-red !important;
-    color: style-definitions.$text-main-color !important;
+    color: style-definitions.$text-on-accent-color !important;
     border-radius: 10px;
 
     .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
         background-color: style-definitions.$dark-red !important;
-        color: style-definitions.$text-main-color !important;
+        color: style-definitions.$text-on-accent-color !important;
         border-radius: 10px;
     }
 }
@@ -372,6 +414,10 @@ table {
 
 .text-accent {
     color: style-definitions.$text-accent-color;
+}
+
+.text-on-accent {
+    color: style-definitions.$text-on-accent-color;
 }
 
 /* Font sizes */

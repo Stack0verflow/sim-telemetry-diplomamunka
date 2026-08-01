@@ -77,6 +77,7 @@
 
             &.selected {
                 background-color: style-definitions.$main-color;
+                color: style-definitions.$text-on-accent-color;
 
                 &:hover {
                 background-color: style-definitions.$main-color-hover;

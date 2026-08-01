@@ -9,6 +9,7 @@ import { Game as GameService } from '../../shared/services/game';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
+import { User as UserService } from '../../shared/services/user';
 import { Common } from '../../shared/services/common';
 import { Lap } from '../../shared/interfaces/Lap';
 import { TrackLayoutSVG } from '../../shared/interfaces/TrackLayoutSVG';
@@ -84,6 +85,7 @@ export class LapComparison implements OnInit {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private sessionService: SessionService,
+        private userService: UserService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -579,6 +581,10 @@ export class LapComparison implements OnInit {
         lap2SeriesName: string = 'Lap B',
         xAxisLabel: string = 'Minisector',
     ): ChartOptions {
+        const theme = this.userService.getSettings().theme;
+        const chartBackground = this.getThemeLevel(2, '#18181b');
+        const secondaryText = this.getThemeLevel(7, '#888888');
+
         return {
             series: [
                 {
@@ -595,7 +601,7 @@ export class LapComparison implements OnInit {
             chart: {
                 type: 'line',
                 height: 350,
-                background: '#18181b',
+                background: chartBackground,
             },
             stroke: {
                 curve: 'smooth',
@@ -609,7 +615,7 @@ export class LapComparison implements OnInit {
                 title: {
                     text: xAxisLabel,
                     style: {
-                        color: '#888888',
+                        color: secondaryText,
                         fontSize: '17px',
                         fontWeight: '400',
                     },
@@ -618,7 +624,7 @@ export class LapComparison implements OnInit {
                     rotate: -75,
                     rotateAlways: false,
                     style: {
-                        colors: '#888888',
+                        colors: secondaryText,
                         fontSize: '15px',
                     },
                 },
@@ -627,14 +633,14 @@ export class LapComparison implements OnInit {
                 title: {
                     text: yAxisLabel,
                     style: {
-                        color: '#888888',
+                        color: secondaryText,
                         fontSize: '17px',
                         fontWeight: '400',
                     },
                 },
                 labels: {
                     style: {
-                        colors: '#888888',
+                        colors: secondaryText,
                         fontSize: '15px',
                     },
                     formatter: (val) => yAxisFormatterFn(val),
@@ -644,12 +650,21 @@ export class LapComparison implements OnInit {
                 y: {
                     formatter: (val) => LabelFormatterFn(val),
                 },
-                theme: 'dark',
+                theme,
             },
             legend: {
                 show: false,
             },
         };
+    }
+
+    // get the theme level color from the CSS variables, or use a fallback color if not found
+    getThemeLevel(level: number, fallback: string): string {
+        return (
+            getComputedStyle(document.documentElement)
+                .getPropertyValue(`--theme-level-${level}`)
+                .trim() || fallback
+        );
     }
 
     updateDeltaTimeChartOptions(): void {

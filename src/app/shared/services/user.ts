@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
+    AccentColor,
     ACCENT_COLORS,
     COACHING_STYLES,
     DEFAULT_USER_SETTINGS,
@@ -9,6 +10,7 @@ import {
     LANGUAGES,
     SAMPLING_RATES,
     SYNC_INTERVALS,
+    Theme,
     THEMES,
     TRAINING_INTENSITIES,
     UNITS,
@@ -49,6 +51,8 @@ export class User {
     saveSettings(settings: UserSettings): void {
         localStorage.setItem(this.userSettingsKey, JSON.stringify(settings));
         this.applyAnimationPreference(settings.show_animations);
+        this.applyThemePreference(settings.theme);
+        this.applyAccentColorPreference(settings.accent_color);
     }
 
     // applies the user's animation preference by adding or removing a CSS class on the document's root element
@@ -57,6 +61,17 @@ export class User {
             'animations-disabled',
             !showAnimations,
         );
+    }
+
+    // applies the user's theme preference to the document root
+    applyThemePreference(theme: Theme): void {
+        document.documentElement.dataset['theme'] = theme;
+        document.documentElement.style.colorScheme = theme;
+    }
+
+    // applies the user's accent color preference to the document root
+    applyAccentColorPreference(accentColor: AccentColor): void {
+        document.documentElement.dataset['accentColor'] = accentColor;
     }
 
     getGuestUsername(): string {

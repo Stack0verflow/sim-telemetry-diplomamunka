@@ -4,15 +4,16 @@ import { Common } from '../../shared/services/common';
 import { Setup } from '../../shared/interfaces/Setup';
 import { SetupCard } from '../../shared/elements/setup-card/setup-card';
 import { Game } from '../../shared/interfaces/Game';
-import { environment } from '../../../environments/environment';
 import { Car } from '../../shared/interfaces/Car';
 import { Track } from '../../shared/interfaces/Track';
 import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { Setup as SetupService } from '../../shared/services/setup';
+import { User as UserService } from '../../shared/services/user';
 import { Card } from '../../shared/elements/card/card';
 import { Selector } from '../../shared/elements/selector/selector';
+import { AccentColor } from '../../shared/interfaces/User';
 
 @Component({
     selector: 'app-setup-comparison',
@@ -30,6 +31,7 @@ export class SetupComparison implements OnInit {
     favoriteSetups: string[] = [];
 
     showDifferencesOnly: boolean = false;
+    accentColor: AccentColor;
 
     constructor(
         private commonService: Common,
@@ -37,7 +39,10 @@ export class SetupComparison implements OnInit {
         private carService: CarService,
         private trackService: TrackService,
         private setupService: SetupService,
-    ) {}
+        private userService: UserService,
+    ) {
+        this.accentColor = this.userService.getSettings().accent_color;
+    }
 
     async ngOnInit(): Promise<void> {
         await this.loadInitialData();

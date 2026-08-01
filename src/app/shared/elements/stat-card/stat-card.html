@@ -7,7 +7,7 @@
         <p class="font-h2 text-no-margin text-accent">{{ statValue + statUnit }}</p>
         @if (previousStatValue) {
             <div class="improvement {{ getStatImprovementClass() }}">
-                <p class="font-label text-no-margin">{{ getStatImprovement() }}</p>
+                <p class="font-label text-no-margin text-on-accent">{{ getStatImprovement() }}</p>
             </div>
         }
     </div>

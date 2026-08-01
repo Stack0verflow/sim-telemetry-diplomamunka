@@ -86,7 +86,7 @@
         }
 
         &.theme-preview-dark {
-            background-color: style-definitions.$dark-gray-1;
+            background-color: style-definitions.$dark-gray;
         }
     }
 }
@@ -210,7 +210,7 @@
     }
 
     .add-selected-game-button {
-        color: style-definitions.$text-main-color;
+        color: style-definitions.$text-on-accent-color;
         background-color: style-definitions.$main-color;
 
         &:not(:disabled):hover {
@@ -258,7 +258,7 @@
 
     button {
         background-color: style-definitions.$main-color;
-        color: style-definitions.$text-main-color;
+        color: style-definitions.$text-on-accent-color;
         border-radius: style-definitions.$standard-border-radius;
 
         &:hover {

@@ -11,6 +11,7 @@ import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
+import { User as UserService } from '../../shared/services/user';
 import { Card } from '../../shared/elements/card/card';
 import { MatIconModule } from '@angular/material/icon';
 import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
@@ -79,6 +80,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private sessionService: SessionService,
+        private userService: UserService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -133,6 +135,10 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
             this.session?.laps.flatMap((l) => l.lap_time) || [];
 
         const fastestLapIndex = lapTimes.indexOf(Math.min(...lapTimes));
+        const theme = this.userService.getSettings().theme;
+        const chartBackground = this.getThemeLevel(2, '#18181b');
+        const primaryText = this.getThemeLevel(8, '#f9f9f9');
+        const secondaryText = this.getThemeLevel(7, '#888888');
 
         this.chartOptions = {
             series: [
@@ -145,7 +151,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
             chart: {
                 type: 'line',
                 height: 350,
-                background: '#18181b',
+                background: chartBackground,
             },
             stroke: {
                 curve: 'smooth',
@@ -159,7 +165,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
                         seriesIndex: 0,
                         dataPointIndex: fastestLapIndex,
                         fillColor: '#9c47ec',
-                        strokeColor: '#f9f9f9',
+                        strokeColor: primaryText,
                         size: 8,
                     },
                 ],
@@ -169,14 +175,14 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
                 title: {
                     text: 'Lap',
                     style: {
-                        color: '#888888',
+                        color: secondaryText,
                         fontSize: '17px',
                         fontWeight: '400',
                     },
                 },
                 labels: {
                     style: {
-                        colors: '#888888',
+                        colors: secondaryText,
                         fontSize: '15px',
                     },
                 },
@@ -184,7 +190,7 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
             yaxis: {
                 labels: {
                     style: {
-                        colors: '#888888',
+                        colors: secondaryText,
                         fontSize: '15px',
                     },
                     formatter: (val) =>
@@ -196,12 +202,21 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
                     formatter: (val) =>
                         this.commonService.formatMillisecondsToLapTime(val),
                 },
-                theme: 'dark',
+                theme,
             },
             legend: {
                 show: true,
             },
         };
+    }
+
+    // get the theme level color from the CSS variables, or use a fallback color if not found
+    getThemeLevel(level: number, fallback: string): string {
+        return (
+            getComputedStyle(document.documentElement)
+                .getPropertyValue(`--theme-level-${level}`)
+                .trim() || fallback
+        );
     }
 
     getSessionById(sessionId: string): void {

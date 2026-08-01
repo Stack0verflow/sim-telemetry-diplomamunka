@@ -8,7 +8,7 @@
 
 .clear-session-button {
     background-color: style-definitions.$main-color !important;
-    color: style-definitions.$text-main-color !important;
+    color: style-definitions.$text-on-accent-color !important;
     border-radius: style-definitions.$standard-border-radius;
 
     &:hover {
@@ -101,7 +101,7 @@
 }
 
 :host ::ng-deep .apexcharts-menu-item {
-    color: #e2e8f0 !important;
+    color: style-definitions.$text-main-color !important;
 }
 
 :host ::ng-deep .apexcharts-menu-item:hover {
