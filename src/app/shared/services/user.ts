@@ -13,6 +13,7 @@ import {
     Theme,
     THEMES,
     TRAINING_INTENSITIES,
+    Unit,
     UNITS,
     UserSettings,
 } from '../interfaces/User';
@@ -23,6 +24,7 @@ import {
 export class User {
     userSettingsKey = 'userSettings';
     guestUsernameKey = 'guestUsername';
+    unitPreference: Unit = DEFAULT_USER_SETTINGS.unit;
 
     getSettings(): UserSettings {
         const storedSettings = localStorage.getItem(this.userSettingsKey);
@@ -50,6 +52,7 @@ export class User {
 
     saveSettings(settings: UserSettings): void {
         localStorage.setItem(this.userSettingsKey, JSON.stringify(settings));
+        this.unitPreference = settings.unit;
         this.applyAnimationPreference(settings.show_animations);
         this.applyThemePreference(settings.theme);
         this.applyAccentColorPreference(settings.accent_color);
@@ -72,6 +75,10 @@ export class User {
     // applies the user's accent color preference to the document root
     applyAccentColorPreference(accentColor: AccentColor): void {
         document.documentElement.dataset['accentColor'] = accentColor;
+    }
+
+    getUnitPreference(): Unit {
+        return this.unitPreference;
     }
 
     getGuestUsername(): string {

@@ -265,7 +265,7 @@
                             <div class="tyre" [style.background-color]="getTyreColor(tyre.temp)"></div>
                             <div class="data">
                                 <p class="font-small text-no-margin text-secondary">{{ tyre.position }}</p>
-                                <p class="font-h3 margin-0 margin-top-10">{{ tyre.temp | number:'1.1-1' }} °C</p>
+                                <p class="font-h3 margin-0 margin-top-10">{{ getTemperatureText(tyre.temp) }}</p>
                             </div>
                         </div>
                     }

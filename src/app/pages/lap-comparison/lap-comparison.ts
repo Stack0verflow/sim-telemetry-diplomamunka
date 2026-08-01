@@ -20,6 +20,8 @@ import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { NgApexchartsModule } from 'ng-apexcharts';
 import { ChartOptions } from '../../shared/types/ChartOptions';
+import { UnitConversion } from '../../shared/services/unit-conversion';
+import { UnitType } from '../../shared/types/UnitConversion';
 import {
     TelemetryCheckpoint,
     TrackComparisonSegment,
@@ -86,6 +88,7 @@ export class LapComparison implements OnInit {
         private trackLayoutService: TrackLayoutService,
         private sessionService: SessionService,
         private userService: UserService,
+        private unitConversionService: UnitConversion,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -761,27 +764,35 @@ export class LapComparison implements OnInit {
         );
 
         // create an array of speed values for each lap by interpolating the speed at each minisector
-        const speedDataA = categories.map((segmentNumber) =>
-            this.interpolateValueAtPosition(
+        const speedDataA = categories.map((segmentNumber) => {
+            const speed = this.interpolateValueAtPosition(
                 checkpointsA,
                 segmentNumber / sectionCount,
-            ),
-        );
-        const speedDataB = categories.map((segmentNumber) =>
-            this.interpolateValueAtPosition(
+            );
+            return this.unitConversionService.convert(speed, UnitType.SPEED)
+                .value;
+        });
+        const speedDataB = categories.map((segmentNumber) => {
+            const speed = this.interpolateValueAtPosition(
                 checkpointsB,
                 segmentNumber / sectionCount,
-            ),
-        );
+            );
+            return this.unitConversionService.convert(speed, UnitType.SPEED)
+                .value;
+        });
+        const speedUnit = this.unitConversionService.convert(
+            0,
+            UnitType.SPEED,
+        ).unit;
 
         // set up the chart options for the speed chart
         this.speedChartOptions = this.setChartOptions(
             speedDataA,
             speedDataB,
             categories,
-            'Speed (km/h)',
+            `Speed (${speedUnit})`,
             (val) => this.formatSpeed(val),
-            (val) => `${this.formatSpeed(val)} km/h`,
+            (val) => `${this.formatSpeed(val)} ${speedUnit}`,
         );
     }
 

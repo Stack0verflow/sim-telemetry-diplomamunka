@@ -30,6 +30,8 @@ import { TrainingWeek } from '../../shared/interfaces/TrainingWeek';
 import { Workout } from '../../shared/interfaces/Workout';
 import { TrainingCard } from '../../shared/elements/training-card/training-card';
 import { TrainingProgress } from '../../shared/interfaces/TrainingProgress';
+import { UnitConversion } from '../../shared/services/unit-conversion';
+import { UnitType } from '../../shared/types/UnitConversion';
 
 @Component({
     selector: 'app-dashboard',
@@ -76,6 +78,7 @@ export class Dashboard implements OnInit {
         private setupService: SetupService,
         private sessionService: SessionService,
         private trainingService: TrainingService,
+        private unitConversionService: UnitConversion,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -175,10 +178,11 @@ export class Dashboard implements OnInit {
     }
 
     getSessionTemperature(): string {
-        return (
-            Number(this.sessions[0].average_temperature.toFixed(1)).toString() +
-            '°C'
+        const temperature = this.unitConversionService.convert(
+            this.sessions[0].average_temperature,
+            UnitType.TEMPERATURE,
         );
+        return `${temperature.value.toFixed(1)}${temperature.unit}`;
     }
 
     getTotalLapCount(): number {

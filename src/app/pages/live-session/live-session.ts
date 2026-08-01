@@ -18,7 +18,7 @@ import { Common } from '../../shared/services/common';
 import { DataCard } from '../../shared/elements/data-card/data-card';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
-import { DecimalPipe, LowerCasePipe, TitleCasePipe } from '@angular/common';
+import { LowerCasePipe, TitleCasePipe } from '@angular/common';
 import { Lap } from '../../shared/interfaces/Lap';
 import { TrackLayoutSVG } from '../../shared/interfaces/TrackLayoutSVG';
 import { ReplaceSpecialCharactersPipe } from '../../shared/pipes/replace-special-characters-pipe';
@@ -28,6 +28,8 @@ import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Router } from '@angular/router';
+import { UnitConversion } from '../../shared/services/unit-conversion';
+import { UnitType } from '../../shared/types/UnitConversion';
 
 @Component({
     selector: 'app-live-session',
@@ -41,7 +43,6 @@ import { Router } from '@angular/router';
         LowerCasePipe,
         TitleCasePipe,
         ReplaceSpecialCharactersPipe,
-        DecimalPipe,
     ],
     templateUrl: './live-session.html',
     styleUrl: './live-session.scss',
@@ -82,6 +83,7 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private router: Router,
+        private unitConversionService: UnitConversion,
     ) {
         // check if the current navigation should start the session automatically
         const navigationInfo = this.router.currentNavigation()?.extras.info as
@@ -369,11 +371,19 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     }
 
     getSessionAirTemperature(): string {
-        return `${this.currentTelemetry?.physics.air_temp.toFixed(1) ?? 0} °C`;
+        const temperature = this.unitConversionService.convert(
+            this.currentTelemetry?.physics.air_temp ?? 0,
+            UnitType.TEMPERATURE,
+        );
+        return `${temperature.value.toFixed(1)} ${temperature.unit}`;
     }
 
     getSessionWindSpeed(): string {
-        return `${this.currentTelemetry?.session.wind_speed.toFixed(2) ?? 0} m/s`;
+        const wind = this.unitConversionService.convert(
+            this.currentTelemetry?.session.wind_speed ?? 0,
+            UnitType.WIND,
+        );
+        return `${wind.value.toFixed(2)} ${wind.unit}`;
     }
 
     getSessionTimeRemaining(): string {
@@ -422,9 +432,15 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     }
 
     getSpeedText(): string {
-        return this.currentTelemetry?.physics.is_engine_running
-            ? `<span class="font-xxl">${Math.round(this.currentTelemetry?.physics.speed)}</span><br/><span class="font-h2">kph</span>`
-            : 'ENGINE<br/>OFF';
+        if (!this.currentTelemetry?.physics.is_engine_running) {
+            return 'ENGINE<br/>OFF';
+        }
+
+        const speed = this.unitConversionService.convert(
+            this.currentTelemetry.physics.speed,
+            UnitType.SPEED,
+        );
+        return `<span class="font-xxl">${Math.round(speed.value)}</span><br/><span class="font-h2">${speed.unit}</span>`;
     }
 
     getAbsValue(): number {
@@ -507,7 +523,11 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     }
 
     getFuelAmountText(): string {
-        return `${this.getFuelAmount().toFixed(2)} kg`;
+        const fuel = this.unitConversionService.convert(
+            this.getFuelAmount(),
+            UnitType.FUEL,
+        );
+        return `${fuel.value.toFixed(2)} ${fuel.unit}`;
     }
 
     getEstimatedLaps(): number {
@@ -538,6 +558,14 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
                 temp: this.currentTelemetry?.physics.tyre_temps.rear_right ?? 0,
             },
         ];
+    }
+
+    getTemperatureText(temperature: number): string {
+        const convertedTemperature = this.unitConversionService.convert(
+            temperature,
+            UnitType.TEMPERATURE,
+        );
+        return `${convertedTemperature.value.toFixed(1)} ${convertedTemperature.unit}`;
     }
 
     getTyreColor(temperature: number): string {

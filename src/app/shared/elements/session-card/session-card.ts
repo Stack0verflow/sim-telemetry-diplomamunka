@@ -7,6 +7,8 @@ import { LapTimeFormatPipe } from '../../pipes/lap-time-format-pipe';
 import { DatePipe } from '@angular/common';
 import { Common } from '../../services/common';
 import { CapitalizePipe } from '../../pipes/capitalize-pipe';
+import { UnitConversion } from '../../services/unit-conversion';
+import { UnitType } from '../../types/UnitConversion';
 
 @Component({
     selector: 'app-session-card',
@@ -29,7 +31,10 @@ export class SessionCard {
     @Input() showNavButton?: boolean = true;
     @Input() showBestLap?: boolean = true;
 
-    constructor(private commonService: Common) {}
+    constructor(
+        private commonService: Common,
+        private unitConversionService: UnitConversion,
+    ) {}
 
     getBestLapTime(): number {
         return this.session.laps.sort((a, b) => a.lap_time - b.lap_time)[0]
@@ -42,7 +47,11 @@ export class SessionCard {
         );
     }
 
-    getSessionAverageTemperature(): number {
-        return Number(this.session.average_temperature.toFixed(1));
+    getSessionAverageTemperature(): string {
+        const temperature = this.unitConversionService.convert(
+            this.session.average_temperature,
+            UnitType.TEMPERATURE,
+        );
+        return `${temperature.value.toFixed(1)} ${temperature.unit}`;
     }
 }
