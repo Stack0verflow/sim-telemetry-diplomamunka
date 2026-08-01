@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "sim-telemetry",
+  "productName": "Sim Telemetry",
   "version": "0.1.1",
   "identifier": "com.lengyel.sim-telemetry",
   "build": {
