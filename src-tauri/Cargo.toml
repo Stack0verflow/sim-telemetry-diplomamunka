@@ -29,3 +29,6 @@ uuid = { version = "1.23.2", features = ["v4", "serde"] }
 chrono = "0.4.45"
 flate2 = "1.1.9"
 rusqlite = {version = "0.40.1", features = ["bundled"] }
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-autostart = "2"

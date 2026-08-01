@@ -35,6 +35,7 @@ import { User as UserService } from '../../shared/services/user';
 import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
 import { Game } from '../../shared/interfaces/Game';
 import { Common } from '../../shared/services/common';
+import { Startup } from '../../shared/services/startup';
 
 @Component({
     selector: 'app-settings',
@@ -84,6 +85,7 @@ export class Settings implements OnInit {
     constructor(
         private commonService: Common,
         private gameService: GameService,
+        private startupService: Startup,
         private userService: UserService,
     ) {
         const settings = this.userService.getSettings();
@@ -290,7 +292,31 @@ export class Settings implements OnInit {
         }
     }
 
-    saveSettings(): void {
+    // saves the current settings
+    async saveSettings(): Promise<void> {
+        // check if the launch on system startup setting has changed
+        const launchOnStartupChanged =
+            this.settings.launch_on_system_startup !==
+            this.savedSettings.launch_on_system_startup;
+
+        // if it has changed, update the operating system setting for launching on startup
+        if (launchOnStartupChanged) {
+            try {
+                await this.startupService.setLaunchOnSystemStartup(
+                    this.settings.launch_on_system_startup,
+                );
+            } catch (error) {
+                const message =
+                    typeof error === 'string'
+                        ? error
+                        : 'Failed to update launch on system startup setting';
+
+                this.commonService.openSnackBar(message, 'error');
+                return;
+            }
+        }
+
+        // if there were no errors, save the settings
         this.userService.saveSettings(this.settings);
         this.savedSettings = { ...this.settings };
         this.hasUnsavedChanges = false;

@@ -37,6 +37,7 @@
                 <mat-slide-toggle
                     aria-label="Launch in the background on system startup"
                     [checked]="settings.launch_in_background_on_system_startup"
+                    [disabled]="!settings.launch_on_system_startup"
                     (change)="updateSetting('launch_in_background_on_system_startup', $event.checked)"
                 ></mat-slide-toggle>
             </div>

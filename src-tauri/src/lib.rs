@@ -5,6 +5,7 @@ mod structs;
 mod telemetry;
 mod tracking;
 mod utils;
+mod startup;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -25,6 +26,7 @@ use structs::AppState;
 use tauri::Manager;
 use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
 use tracking::initialize_game_tracking;
+use startup::{initialize_startup_window, set_launch_on_system_startup};
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -35,6 +37,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(desktop)]
+            // we have to set the startup mechanism explicitly for macOS,
+            // and LaunchAgent is the recommended way to do this
+            app.handle().plugin(tauri_plugin_autostart::init(
+                tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+                Some(vec!["--autostart"]),
+            ))?;
+
             #[cfg(desktop)]
             create_system_tray(app.handle())?;
 
@@ -60,6 +70,8 @@ pub fn run() {
             start_game,
             start_session,
             stop_session,
+            initialize_startup_window,
+            set_launch_on_system_startup,
             initialize_game_tracking,
             load_lap_telemetry,
             get_all_cars,
