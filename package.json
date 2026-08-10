@@ -5,6 +5,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:analyzer": "powershell -ExecutionPolicy Bypass -File src-tauri/analysis/build.ps1",
+    "tauri:bundle": "pnpm build:analyzer && pnpm tauri build",
     "watch": "ng build --watch --configuration development",
     "tauri": "tauri"
   },

@@ -13,6 +13,9 @@ use uuid::Uuid;
 use crate::structs;
 use structs::{ActiveTelemetryLap, AppState, CleanedTelemetryData, Game, Lap, Session, TrackLayout};
 
+use crate::analysis;
+use analysis::spawn_session_analysis;
+
 use crate::query;
 use query::games::{get_game_by_id, get_game_by_state};
 use query::sessions::save_session;
@@ -84,6 +87,9 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) ->
             ended_at: "".to_string(),
             conditions: "".to_string(),
             average_temperature: 0.0,
+            analysis_status: "not_started".to_string(),
+            analysis_generated_at: None,
+            reference_lap_id: None,
             analysis_metrics: vec![],
             analysis_feedback: vec![],
             laps: vec![],
@@ -99,7 +105,7 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) ->
 }
 
 #[tauri::command]
-pub async fn stop_session(state: State<'_, AppState>) -> Result<(), String> {
+pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
     // will be updated in the future to handle multiple listeners,
     // for now it only calls the ACC shared memory listener
     stop_shared_memory_listener(&state).await?;
@@ -118,6 +124,7 @@ pub async fn stop_session(state: State<'_, AppState>) -> Result<(), String> {
             .ok();
     }
 
+    let mut session_to_analyze = None;
     {
         let mut current_session = state.session.lock().unwrap();
         let db_connection = state.db_connection.lock().unwrap();
@@ -189,16 +196,28 @@ pub async fn stop_session(state: State<'_, AppState>) -> Result<(), String> {
 
                 ses.conditions = average_conditions;
                 ses.average_temperature = average_temperature;
+                ses.analysis_status = "queued".to_string();
 
                 println!("Session ended");
                 println!("Session details: {:#?}", ses);
 
                 // save the session to the database
                 save_session(&db_connection, ses.clone())
-                    .map_err(|e| eprintln!("Failed to save session: {}", e))
-                    .ok();
+                    .map_err(|error| {
+                        eprintln!("Failed to save session: {error}");
+                        error
+                    })?;
+
+                // if saving the session was successful then
+                // set the session to analyze to the current session
+                session_to_analyze = Some(ses.clone());
             }
         }
+    }
+
+    // if there is a session to analyze, spawn the session analysis task
+    if let Some(session) = session_to_analyze {
+        spawn_session_analysis(app_handle, state.db_connection.clone(), session);
     }
 
     Ok(())
@@ -599,7 +618,7 @@ fn get_lap_telemetry_path(
     dir
 }
 
-fn find_timed_lap_telemetry_path(app_handle: &AppHandle, lap_id: &str) -> Result<Option<path::PathBuf>, String> {
+pub(crate) fn find_timed_lap_telemetry_path(app_handle: &AppHandle, lap_id: &str) -> Result<Option<path::PathBuf>, String> {
     let mut dir = app_handle
         .path()
         .app_data_dir()

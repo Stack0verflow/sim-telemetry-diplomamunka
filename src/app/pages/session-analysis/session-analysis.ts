@@ -1,4 +1,10 @@
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
+import {
+    AfterViewInit,
+    Component,
+    OnDestroy,
+    OnInit,
+    ViewChild,
+} from '@angular/core';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Session } from '../../shared/interfaces/Session';
@@ -25,6 +31,8 @@ import { TitleCasePipe } from '@angular/common';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Lap } from '../../shared/interfaces/Lap';
 import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatButtonModule } from '@angular/material/button';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
 
 @Component({
     selector: 'app-session-analysis',
@@ -39,11 +47,12 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
         CapitalizePipe,
         MatTableModule,
         MatSortModule,
+        MatButtonModule,
     ],
     templateUrl: './session-analysis.html',
     styleUrl: './session-analysis.scss',
 })
-export class SessionAnalysis implements OnInit, AfterViewInit {
+export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
     @ViewChild(MatSort) sort!: MatSort;
     chartOptions!: ChartOptions;
 
@@ -58,8 +67,9 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     timeLossFeedbacks: AnalysisFeedback[] = [];
     tipFeedbacks: AnalysisFeedback[] = [];
 
-    overallSkillScore: number = 87;
-    overallConsistencyScore: number = 76;
+    overallSkillScore: number = 0;
+    overallConsistencyScore: number = 0;
+    analysisUnlisten: UnlistenFn | null = null;
 
     displayedColumns: string[] = [
         'lapNumber',
@@ -84,6 +94,15 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     ) {}
 
     async ngOnInit(): Promise<void> {
+        // listen for analysis status changes and reload the session if the status changes
+        this.analysisUnlisten = await listen<{
+            session_id: string;
+            status: Session['analysis_status'];
+        }>('analysis_status_changed', async (event) => {
+            if (event.payload.session_id === this.session?.id) {
+                await this.reloadSession(event.payload.session_id);
+            }
+        });
         this.route.queryParamMap.subscribe(async (params) => {
             const id = params.get('id');
 
@@ -95,6 +114,10 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
                 this.setChartOptions();
             }
         });
+    }
+
+    ngOnDestroy(): void {
+        this.analysisUnlisten?.();
     }
 
     async loadInitialData(): Promise<void> {
@@ -222,6 +245,47 @@ export class SessionAnalysis implements OnInit, AfterViewInit {
     getSessionById(sessionId: string): void {
         this.session = this.sessions.find((s) => s.id === sessionId)!;
         this.sortFeedbacks();
+        this.updateOverallScores();
+    }
+
+    updateOverallScores(): void {
+        const metrics = this.session?.analysis_metrics ?? [];
+        this.overallSkillScore = metrics.length
+            ? Math.round(
+                  metrics.reduce((sum, item) => sum + item.value, 0) /
+                      metrics.length,
+              )
+            : 0;
+        this.overallConsistencyScore =
+            metrics.find((item) => item.metrics_type === 'pace consistency')
+                ?.value ?? 0;
+    }
+
+    async reloadSession(sessionId: string): Promise<void> {
+        this.sessions = await this.sessionService.getAllSessions();
+        this.getSessionById(sessionId);
+        this.setChartOptions();
+    }
+
+    async reanalyze(): Promise<void> {
+        if (!this.session) {
+            return;
+        }
+
+        await this.sessionService.reanalyzeSession(this.session.id);
+        await this.reloadSession(this.session.id);
+    }
+
+    getReferenceLapNumber(): number | null {
+        return (
+            this.session?.laps.find(
+                (lap) => lap.id === this.session?.reference_lap_id,
+            )?.lap_number ?? null
+        );
+    }
+
+    getConfidence(confidence: number): string {
+        return `${Math.round(confidence * 100)}% confidence`;
     }
 
     sortFeedbacks(): void {

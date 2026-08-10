@@ -14,4 +14,8 @@ export class Session {
     loadLapTelemetry(lapId: string): Promise<CleanedTelemetry[]> {
         return invoke('load_lap_telemetry', { lapId });
     }
+
+    reanalyzeSession(sessionId: string): Promise<void> {
+        return invoke('reanalyze_session', { sessionId });
+    }
 }

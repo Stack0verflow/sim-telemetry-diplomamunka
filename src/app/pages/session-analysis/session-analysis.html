@@ -15,6 +15,24 @@
         [showBestLap]="false"
     ></app-session-card>
 
+    @if (session.analysis_status === 'queued' || session.analysis_status === 'running') {
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">pending</mat-icon>
+                <h2 class="font-main text-no-margin">Analysis in progress</h2>
+            </ng-container>
+            <p class="font-small text-secondary margin-top-20">Telemetry analysis is running locally in the background.</p>
+        </app-card>
+    } @else if (session.analysis_status === 'failed') {
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">error_outline</mat-icon>
+                <h2 class="font-main text-no-margin">Analysis could not be generated</h2>
+            </ng-container>
+            <button id="retry-analysis-button" class="margin-top-20" mat-raised-button (click)="reanalyze()">Retry analysis</button>
+        </app-card>
+    }
+
     <section class="grid-5-cols">
         <app-card>
             <ng-container card-header>
@@ -93,33 +111,44 @@
                 <p class="font-xl text-no-margin text-bold text-accent">{{ overallSkillScore }}</p>
                 <h3 class="font-small text-normal text-secondary">Overall Skill Score</h3>
             </div>
+            @if (getReferenceLapNumber(); as referenceLap) {
+                <div class="score">
+                    <p class="font-xl text-no-margin text-bold text-accent">Lap {{ referenceLap }}</p>
+                    <h3 class="font-small text-normal text-secondary">Reference Lap</h3>
+                </div>
+            }
             <div class="score">
                 <p class="font-xl text-no-margin text-bold text-accent">{{ overallConsistencyScore }}%</p>
                 <h3 class="font-small text-normal text-secondary">Overall Consistency</h3>
             </div>
         </div>
-        <div class="grid-{{ session.analysis_metrics.length }}-cols">
+        <div class="metrics-grid grid-{{ session.analysis_metrics.length }}-cols">
             @for (metrics of session.analysis_metrics; track $index) {
-                <app-card customClassList="bg-3">
+                <app-card class="metrics-card" customClassList="bg-3">
                     <ng-container card-header>
                         <mat-icon fontSet="material-icons-outlined">signal_cellular_alt</mat-icon>
                         <h3 class="font-main text-no-margin">{{ metrics.metrics_type | titlecase }}</h3>
                     </ng-container>
 
-                    <p class="font-h2 margin-10 margin-top-20 text-center text-bold text-accent">{{ metrics.value }}</p>
+                    <p class="font-h1 margin-10 margin-top-20 text-center text-bold text-accent">{{ metrics.value }}</p>
+                    <p class="font-small text-center text-secondary">
+                        {{ metrics.raw_value }} {{ metrics.unit }}
+                        <br/>
+                        {{ getConfidence(metrics.confidence) }}
+                    </p>
                 </app-card>
             }
         </div>
     </app-card>
 
-    <app-card>
+    <app-card class="feedback-grid">
         <ng-container card-header>
             <mat-icon fontSet="material-icons-outlined">insights</mat-icon>
             <h2 class="font-main text-no-margin">AI Insights</h2>
         </ng-container>
 
         <div class="grid-2-cols">
-            <app-card customClassList="bg-3 icon-green">
+            <app-card class="grid-col-1 feedback-card" customClassList="bg-3 icon-green">
                 <ng-container card-header>
                     <mat-icon fontSet="material-icons-outlined">fitness_center</mat-icon>
                     <h3 class="font-main text-no-margin">Strengths</h3>
@@ -130,6 +159,7 @@
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
                             <span matListItemTitle>{{ s.message | capitalize }}</span>
+                            <span matListItemLine>{{ s.evidence }} ({{ getConfidence(s.confidence) }})</span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -139,7 +169,7 @@
                 }
             </app-card>
 
-            <app-card customClassList="bg-3 icon-red">
+            <app-card class="grid-col-1 feedback-card" customClassList="bg-3 icon-red">
                 <ng-container card-header>
                     <mat-icon fontSet="material-icons-outlined">thumb_down</mat-icon>
                     <h3 class="font-main text-no-margin">Weaknesses</h3>
@@ -149,7 +179,8 @@
                     @for (w of weaknessFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <span class="font-small">{{ w.message | capitalize }}</span>
+                            <span matListItemTitle>{{ w.message | capitalize }}</span>
+                            <span matListItemLine>{{ w.evidence }} ({{ getConfidence(w.confidence) }})</span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -159,7 +190,7 @@
                 }
             </app-card>
 
-            <app-card customClassList="bg-3 icon-orange">
+            <app-card class="grid-col-1 feedback-card" customClassList="bg-3 icon-orange">
                 <ng-container card-header>
                     <mat-icon fontSet="material-icons-outlined">warning_amber</mat-icon>
                     <h3 class="font-main text-no-margin">Time Loss Areas</h3>
@@ -169,10 +200,8 @@
                     @for (tl of timeLossFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <div>
-                                <span class="font-small">Turn {{ tl.corner }}</span>
-                                <span class="font-small text-accent">{{ tl.message | capitalize }}</span>
-                            </div>
+                            <span matListItemTitle>{{ tl.message | capitalize }}</span>
+                            <span matListItemLine>{{ tl.evidence }} ({{ getConfidence(tl.confidence) }})</span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -182,7 +211,7 @@
                 }
             </app-card>
 
-            <app-card customClassList="bg-3 icon-blue">
+            <app-card class="grid-col-1 feedback-card" customClassList="bg-3 icon-blue">
                 <ng-container card-header>
                     <mat-icon fontSet="material-icons-outlined">lightbulb</mat-icon>
                     <h3 class="font-main text-no-margin">Recommendations</h3>
@@ -192,7 +221,8 @@
                     @for (t of tipFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <span class="font-small">{{ t.message | capitalize }}</span>
+                            <span matListItemTitle>{{ t.message | capitalize }}</span>
+                            <span matListItemLine>{{ t.evidence }} ({{ getConfidence(t.confidence) }})</span>
                         </mat-list-item>
                     }
                 </mat-list>

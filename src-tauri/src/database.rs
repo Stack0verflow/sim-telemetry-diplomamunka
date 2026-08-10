@@ -129,6 +129,9 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             ended_at TEXT NOT NULL,
             conditions TEXT NOT NULL,
             average_temperature REAL NOT NULL,
+            analysis_status TEXT NOT NULL,
+            analysis_generated_at TEXT,
+            reference_lap_id BLOB,
             analysis_metrics TEXT NOT NULL,
             analysis_feedback TEXT NOT NULL,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -225,13 +228,13 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
         conn.execute(
             "INSERT OR IGNORE INTO games (id, name, abbreviation)
                 VALUES (?1, ?2, ?3)",
-                (
-                    game.id,
-                    game.name,
-                    game.abbreviation,
-                )
+            (
+                game.id,
+                game.name,
+                game.abbreviation,
+            )
         )
-            .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?;
     }
 
     // insert seed tracks into the database if they don't already exist
@@ -246,7 +249,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
                 i32::from(track.is_clockwise),
             )
         )
-            .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?;
     }
 
     // insert seed track layouts into the database if they don't already exist
@@ -254,15 +257,15 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
         conn.execute(
             "INSERT OR IGNORE INTO track_layouts (id, track_id, name, length, turns)
                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                (
-                    layout.id,
-                    layout.track_id,
-                    layout.name,
-                    layout.length,
-                    layout.turns,
-                )
+            (
+                layout.id,
+                layout.track_id,
+                layout.name,
+                layout.length,
+                layout.turns,
+            )
         )
-            .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?;
     }
 
     // insert seed cars into the database if they don't already exist
@@ -270,13 +273,13 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
         conn.execute(
             "INSERT OR IGNORE INTO cars (id, name, class)
                 VALUES (?1, ?2, ?3)",
-                (
-                    car.id,
-                    car.name,
-                    car.class,
-                )
+            (
+                car.id,
+                car.name,
+                car.class,
+            )
         )
-            .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?;
     }
 
     Ok(())

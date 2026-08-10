@@ -8,6 +8,7 @@
 
 # Node
 /node_modules
+src-tauri/analysis/session_analyzer.exe
 npm-debug.log
 yarn-error.log
 

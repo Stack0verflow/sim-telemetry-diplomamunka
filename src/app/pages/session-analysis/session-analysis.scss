@@ -13,6 +13,12 @@
     }
 }
 
+#retry-analysis-button {
+    background-color: style-definitions.$main-color;
+    color: style-definitions.$text-on-accent-color;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
 #lap-times-chart {
     apx-chart {
         border-radius: style-definitions.$standard-border-radius;
@@ -45,7 +51,17 @@
     }
 }
 
+.metrics-grid, .feedback-grid {
+    grid-auto-rows: 1fr;
+
+    .metrics-card, .feedback-card {
+        display: grid;
+    }
+}
+
 mat-list-item {
+    height: auto !important;
+
     mat-icon {
         scale: 0.7;
         margin-left: 0;
@@ -53,7 +69,22 @@ mat-list-item {
 
     div {
         display: flex;
-        justify-content: space-between;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    [matListItemTitle],
+    [matListItemLine] {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: anywhere;
+    }
+
+    [matListItemLine] {
+        font-size: var(--font-small);
+        color: style-definitions.$secondary-color;
+        margin-top: calc(style-definitions.$small-card-padding / 4);
     }
 }
 

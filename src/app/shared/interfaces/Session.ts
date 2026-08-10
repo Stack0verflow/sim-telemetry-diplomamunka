@@ -16,6 +16,14 @@ export interface Session {
     ended_at: string;
     conditions: string;
     average_temperature: number;
+    analysis_status:
+        | 'not_started'
+        | 'queued'
+        | 'running'
+        | 'completed'
+        | 'failed';
+    analysis_generated_at: string | null;
+    reference_lap_id: string | null;
     analysis_metrics: AnalysisMetrics[];
     analysis_feedback: AnalysisFeedback[];
 

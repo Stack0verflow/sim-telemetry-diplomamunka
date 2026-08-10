@@ -163,6 +163,10 @@ pub struct CleanedStaticData {
 pub struct AnalysisMetrics {
     pub metrics_type: String,
     pub value: i32,
+    pub raw_value: Option<f64>,
+    pub unit: Option<String>,
+    pub confidence: f32,
+    pub sample_count: i32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -171,6 +175,12 @@ pub struct AnalysisFeedback {
     pub message: String,
     pub corner: Option<i32>,
     pub severity: Option<String>,
+    pub confidence: f32,
+    pub estimated_time_loss: Option<i32>, // milliseconds
+    pub evidence: Option<String>,
+    pub supporting_lap_ids: Vec<String>,
+    pub track_position_start: Option<f32>,
+    pub track_position_end: Option<f32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -188,6 +198,9 @@ pub struct Session {
     pub ended_at: String,
     pub conditions: String,
     pub average_temperature: f32,
+    pub analysis_status: String,
+    pub analysis_generated_at: Option<String>,
+    pub reference_lap_id: Option<String>,
     pub analysis_metrics: Vec<AnalysisMetrics>,
     pub analysis_feedback: Vec<AnalysisFeedback>,
     pub laps: Vec<Lap>,
@@ -370,4 +383,38 @@ pub struct SeedCar {
     pub id: &'static str,
     pub name: &'static str,
     pub class: &'static str,
+}
+
+/* analysis */
+#[derive(Serialize)]
+pub struct AnalysisLapInput {
+    pub id: String,
+    pub lap_number: i32,
+    pub lap_time: i32,
+    pub is_valid: bool,
+    pub track_conditions: String,
+    pub telemetry_path: String,
+}
+
+#[derive(Serialize)]
+pub struct AnalysisInput {
+    pub session_id: String,
+    pub layout_id: String,
+    pub layout_length: i32,
+    pub conditions: String,
+    pub corner_map_path: Option<String>,
+    pub laps: Vec<AnalysisLapInput>,
+}
+
+#[derive(Deserialize)]
+pub struct AnalysisOutput {
+    pub reference_lap_id: Option<String>,
+    pub metrics: Vec<AnalysisMetrics>,
+    pub feedback: Vec<AnalysisFeedback>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct AnalysisStatusEvent {
+    pub session_id: String,
+    pub status: String,
 }

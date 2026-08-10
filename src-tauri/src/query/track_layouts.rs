@@ -52,3 +52,23 @@ pub fn get_track_layout_by_state(conn: &Connection, track_abbreviation: &String,
 
     Ok(layout)
 }
+
+pub fn get_track_layout_by_id(conn: &Connection, layout_id: &str) -> Result<TrackLayout, String> {
+    let mut statement = conn
+        .prepare("SELECT id, track_id, name, length, turns FROM track_layouts WHERE id = ?1")
+        .map_err(|e| e.to_string())?;
+
+    let layout = statement
+        .query_row([layout_id], |row| {
+            Ok(TrackLayout {
+                id: row.get(0)?,
+                track_id: row.get(1)?,
+                name: row.get(2)?,
+                length: row.get(3)?,
+                turns: row.get(4)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    Ok(layout)
+}

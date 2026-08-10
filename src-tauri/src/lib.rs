@@ -6,6 +6,7 @@ mod telemetry;
 mod tracking;
 mod utils;
 mod startup;
+mod analysis;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -27,6 +28,7 @@ use tauri::Manager;
 use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
 use tracking::initialize_game_tracking;
 use startup::{initialize_startup_window, set_launch_on_system_startup};
+use analysis::reanalyze_session;
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -86,7 +88,8 @@ pub fn run() {
             get_all_training_weeks,
             get_all_workouts,
             get_all_daily_challenges,
-            get_overall_feedbacks
+            get_overall_feedbacks,
+            reanalyze_session
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
