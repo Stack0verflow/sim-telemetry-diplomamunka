@@ -1,6 +1,19 @@
+use rusqlite::Connection;
 use tauri::State;
+use std::collections::{HashMap, HashSet};
 
-use crate::structs::{AnalysisFeedbackGroup, AppState, DailyChallenge, TrainingPlan, TrainingWeek, Workout};
+use crate::structs;
+use structs::{
+    AnalysisFeedback, AnalysisFeedbackGroup, AppState,
+    RecentSessionMetrics, AggregatedMetric, MetricAccumulator,
+    DailyChallenge, TrainingPlan, TrainingWeek, Workout,
+};
+
+const OVERALL_FEEDBACK_SESSION_LIMIT: usize = 50; // maximum number of sessions (the latest ones) to be considered for overall feedback
+const MINIMUM_SESSION_COUNT: usize = 3; // minimum number of sessions required to create overall feedback
+const RECENCY_DECAY: f64 = 0.98; // decay factor applied to the weight of each session based on its age (older sessions have less influence)
+const STRENGTH_THRESHOLD: i32 = 80; // minimum score for a metric to be considered a strength
+const WEAKNESS_THRESHOLD: i32 = 60; // maximum score for a metric to be considered a weakness
 
 #[tauri::command]
 pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<TrainingPlan>, String> {
@@ -121,13 +134,247 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
 }
 
 #[tauri::command]
-pub fn get_overall_feedbacks(state: State<'_, AppState>) -> Result<AnalysisFeedbackGroup, String> {
-    // TODO: update this functionality in the future after the session analysis is calculated
-    let feedbacks = AnalysisFeedbackGroup {
+pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String) -> Result<AnalysisFeedbackGroup, String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    let sessions = get_recent_session_metrics(&conn, &game_id)?;
+
+    Ok(aggregate_overall_feedback(&sessions))
+}
+
+// returns an empty feedback group (no feedback)
+fn empty_feedback_group() -> AnalysisFeedbackGroup {
+    AnalysisFeedbackGroup {
         strengths: vec![],
         weaknesses: vec![],
         tips: vec![],
-    };
+    }
+}
 
-    Ok(feedbacks)
+// returns all available metrics for the most recent sessions
+fn get_recent_session_metrics(conn: &Connection, game_id: &str) -> Result<Vec<RecentSessionMetrics>, String> {
+    let mut statement = conn
+        .prepare("SELECT id, analysis_metrics FROM sessions WHERE game_id = ?1 AND analysis_status = 'completed' ORDER BY ended_at DESC LIMIT ?2")
+        .map_err(|e| e.to_string())?;
+
+    // get the id and analysis metrics for every recent session
+    let stored_sessions = statement
+        .query_map((game_id, OVERALL_FEEDBACK_SESSION_LIMIT as i64), |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    // return the converted metrics
+    stored_sessions
+        .into_iter()
+        .map(|(session_id, metrics_json)| {
+            let metrics = serde_json::from_str(&metrics_json).map_err(|error| {
+                format!("Invalid analysis metrics for session '{session_id}': {error}")
+            })?;
+
+            Ok(RecentSessionMetrics { metrics })
+        })
+        .collect()
+}
+
+// create and return the overall feedback in a grouped structure
+fn aggregate_overall_feedback(sessions: &[RecentSessionMetrics]) -> AnalysisFeedbackGroup {
+    // if there is not enough sessions to create overall feedback then return empty feedback
+    if sessions.len() < MINIMUM_SESSION_COUNT {
+        return empty_feedback_group();
+    }
+
+    // get the aggregated metrics
+    let metrics = aggregate_metrics(sessions);
+
+    // filter strengths (score >= STRENGTH_THRESHOLD) and sort them by score descending, then by name ascending
+    let mut strengths: Vec<&AggregatedMetric> = metrics
+        .iter()
+        .filter(|metric| metric.score >= STRENGTH_THRESHOLD)
+        .collect();
+    strengths.sort_by(|left, right| {
+        right
+            .score
+            .cmp(&left.score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+
+    // filter weaknesses (score <= WEAKNESS_THRESHOLD) and sort them by score ascending, then by name ascending
+    let mut weaknesses: Vec<&AggregatedMetric> = metrics
+        .iter()
+        .filter(|metric| metric.score <= WEAKNESS_THRESHOLD)
+        .collect();
+    weaknesses.sort_by(|left, right| {
+        left.score
+            .cmp(&right.score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+
+    // filter improvable metrics (score < STRENGTH_THRESHOLD) and sort them by score ascending, then by name ascending
+    let mut improvable: Vec<&AggregatedMetric> = metrics
+        .iter()
+        .filter(|metric| metric.score < STRENGTH_THRESHOLD)
+        .collect();
+    improvable.sort_by(|left, right| {
+        left.score
+            .cmp(&right.score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+
+    // take the the highest 3 feedbacks from every category and provide feedback messages for them,
+    // then return them as a feedback group
+    AnalysisFeedbackGroup {
+        strengths: strengths
+            .into_iter()
+            .take(3)
+            .map(|metric| create_feedback_from_metric(metric, "strength", create_strength_message(metric)))
+            .collect(),
+        weaknesses: weaknesses
+            .into_iter()
+            .take(3)
+            .map(|metric| create_feedback_from_metric(metric, "weakness", create_weakness_message(metric)))
+            .collect(),
+        tips: improvable
+            .into_iter()
+            .take(3)
+            .map(|metric| create_feedback_from_metric(metric, "tip", create_tip_message(&metric.name)))
+            .collect(),
+    }
+}
+
+// return the aggregated metrics for the given sessions
+fn aggregate_metrics(sessions: &[RecentSessionMetrics]) -> Vec<AggregatedMetric> {
+    // create a map to accumulate the weighted scores, confidence, and recency weights for each metric
+    let mut accumulators: HashMap<String, MetricAccumulator> = HashMap::new();
+
+    // session_age is the index of the current session in the vector, where 0 is the most recent session
+    for (session_age, session) in sessions.iter().enumerate() {
+        let recency_weight = RECENCY_DECAY.powi(session_age as i32);
+        let mut metrics_seen_in_session = HashSet::new();
+
+        for metric in &session.metrics {
+            // if the metric has already been seen in this session, skip it to avoid double-counting
+            if !metrics_seen_in_session.insert(metric.metrics_type.clone()) {
+                continue;
+            }
+
+            let confidence = f64::from(metric.confidence.clamp(0.0, 1.0));
+            let score_weight = recency_weight * confidence;
+
+            // create or update the accumulator for this metric type
+            let accumulator = accumulators.entry(metric.metrics_type.clone()).or_default();
+            accumulator.weighted_score_sum += f64::from(metric.value) * score_weight;
+            accumulator.score_weight_sum += score_weight;
+            accumulator.confidence_sum += confidence * recency_weight;
+            accumulator.recency_weight_sum += recency_weight;
+            accumulator.session_count += 1;
+        }
+    }
+
+    accumulators
+        .into_iter()
+        .filter_map(|(name, accumulator)| {
+            // if the metric does not meet the minimum session count or has no valid scores, skip it
+            if accumulator.session_count < MINIMUM_SESSION_COUNT
+                || accumulator.score_weight_sum <= 0.0
+                || accumulator.recency_weight_sum <= 0.0
+            {
+                return None;
+            }
+
+            Some(AggregatedMetric {
+                name,
+                score: ((accumulator.weighted_score_sum / accumulator.score_weight_sum).round()
+                    as i32)
+                    .clamp(0, 100),
+                confidence: (accumulator.confidence_sum / accumulator.recency_weight_sum) as f32,
+                session_count: accumulator.session_count,
+            })
+        })
+        .collect()
+}
+
+// create and return a feedback object based on the metric and the type of the feedback
+fn create_feedback_from_metric(metric: &AggregatedMetric, feedback_type: &str, message: String) -> AnalysisFeedback {
+    AnalysisFeedback {
+        feedback_type: feedback_type.to_string(),
+        message,
+        corner: None,
+        severity: match feedback_type {
+            // if the score is lower than or equal to 40 then it is considered a high severity weakness
+            "weakness" if metric.score <= 40 => Some("high".to_string()),
+            "weakness" => Some("medium".to_string()),
+            _ => Some("low".to_string()),
+        },
+        confidence: metric.confidence,
+        estimated_time_loss: None,
+        evidence: Some(format!(
+            "Recency-weighted average across {} recent sessions.",
+            metric.session_count
+        )),
+        supporting_lap_ids: vec![],
+        track_position_start: None,
+        track_position_end: None,
+    }
+}
+
+// return a feedback message for a metric considered a strength
+fn create_strength_message(metric: &AggregatedMetric) -> String {
+    format!(
+        "{} is a recurring strength, averaging {}/100 across {} recent sessions.",
+        display_metric_name(&metric.name),
+        metric.score,
+        metric.session_count
+    )
+}
+
+// return a feedback message for a metric considered a weakness
+fn create_weakness_message(metric: &AggregatedMetric) -> String {
+    format!(
+        "{} is a recurring weakness, averaging {}/100 across {} recent sessions.",
+        display_metric_name(&metric.name),
+        metric.score,
+        metric.session_count
+    )
+}
+
+// return a feedback message for a metric considered a tip
+fn create_tip_message(metric_name: &str) -> String {
+    match metric_name {
+        "steering smoothness" => {
+            "Focus on making one smooth, deliberate steering input and reducing mid-corner corrections."
+                .to_string()
+        }
+        "throttle smoothness" => {
+            "Apply the throttle progressively and avoid unnecessary lifts once acceleration begins."
+                .to_string()
+        }
+        "pace consistency" => {
+            "Prioritize repeatable braking and corner exits before pushing for another fastest lap."
+                .to_string()
+        }
+        "braking consistency" => {
+            "Use stable trackside references and aim to begin braking at the same point each lap."
+                .to_string()
+        }
+        "racing line consistency" => {
+            "Use repeatable turn-in, apex, and exit references to reduce racing-line variation."
+                .to_string()
+        }
+        _ => format!(
+            "Focus your next sessions on improving {} with repeatable inputs and reference points.",
+            metric_name
+        ),
+    }
+}
+
+// returns the metric name with the first letter capitalized for display purposes
+fn display_metric_name(metric_name: &str) -> String {
+    let mut characters = metric_name.chars();
+    match characters.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
+        None => String::new(),
+    }
 }

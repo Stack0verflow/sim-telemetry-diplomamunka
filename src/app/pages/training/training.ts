@@ -49,6 +49,7 @@ export class Training implements OnInit {
     dailyChallenges: DailyChallenge[] = [];
 
     selectedGame: string = '';
+    feedbackRequestId: number = 0;
 
     constructor(
         private commonService: Common,
@@ -60,7 +61,7 @@ export class Training implements OnInit {
     async ngOnInit(): Promise<void> {
         await this.loadInitialData();
         this.selectedGame = this.getFavoriteGame();
-        this.updateFeedbacks();
+        await this.updateFeedbacks();
     }
 
     async loadInitialData(): Promise<void> {
@@ -110,16 +111,39 @@ export class Training implements OnInit {
 
     updateSelectedGame(selectedGame: string): void {
         this.selectedGame = selectedGame;
-        this.updateFeedbacks();
+        void this.updateFeedbacks();
     }
 
     async updateFeedbacks(): Promise<void> {
+        const requestId = ++this.feedbackRequestId;
+        const selectedGameId = this.games.find(
+            (game) => game.name === this.selectedGame,
+        )?.id;
+
+        this.clearFeedbacks();
+
+        if (!selectedGameId) {
+            return;
+        }
+
         const feedbacks: AnalysisFeedbackGroup =
-            await this.trainingService.getOverallFeedbacks();
+            await this.trainingService.getOverallFeedbacks(selectedGameId);
+
+        // ensure that the feedbacks correspond to the latest request,
+        // and only update the feedbacks if the requestId matches the current feedbackRequestId
+        if (requestId !== this.feedbackRequestId) {
+            return;
+        }
 
         this.strengthFeedbacks = feedbacks.strengths;
         this.weaknessFeedbacks = feedbacks.weaknesses;
         this.tipsFeedbacks = feedbacks.tips;
+    }
+
+    clearFeedbacks(): void {
+        this.strengthFeedbacks = [];
+        this.weaknessFeedbacks = [];
+        this.tipsFeedbacks = [];
     }
 
     getCurrentTrainingProgress(): TrainingProgress {

@@ -418,3 +418,26 @@ pub struct AnalysisStatusEvent {
     pub session_id: String,
     pub status: String,
 }
+
+/* analysis overall feedback */
+#[derive(Debug)]
+pub struct RecentSessionMetrics {
+    pub metrics: Vec<AnalysisMetrics>,
+}
+
+#[derive(Debug)]
+pub struct AggregatedMetric {
+    pub name: String,
+    pub score: i32,
+    pub confidence: f32,
+    pub session_count: usize,
+}
+
+#[derive(Default)]
+pub struct MetricAccumulator {
+    pub weighted_score_sum: f64,
+    pub score_weight_sum: f64,
+    pub confidence_sum: f64,
+    pub recency_weight_sum: f64,
+    pub session_count: usize,
+}

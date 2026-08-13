@@ -27,7 +27,7 @@ export class Training {
     }
 
     // returns overall feedbacks to display the current training profile
-    getOverallFeedbacks(): Promise<AnalysisFeedbackGroup> {
-        return invoke('get_overall_feedbacks');
+    getOverallFeedbacks(gameId: string): Promise<AnalysisFeedbackGroup> {
+        return invoke('get_overall_feedbacks', { gameId });
     }
 }
