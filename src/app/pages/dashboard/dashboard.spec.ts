@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Dashboard } from './dashboard';
+import { provideRouter } from '@angular/router';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
@@ -92,6 +93,7 @@ describe('Dashboard', () => {
         await TestBed.configureTestingModule({
             imports: [Dashboard],
             providers: [
+                provideRouter([]),
                 {
                     provide: Common,
                     useValue: { formatMsToHoursMinutesAndSeconds: () => '0s' },
