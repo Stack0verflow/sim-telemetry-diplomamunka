@@ -32,6 +32,7 @@ import { TrainingCard } from '../../shared/elements/training-card/training-card'
 import { TrainingProgress } from '../../shared/interfaces/TrainingProgress';
 import { UnitConversion } from '../../shared/services/unit-conversion';
 import { UnitType } from '../../shared/types/UnitConversion';
+import { OverallScores } from '../../shared/interfaces/OverallScores';
 
 @Component({
     selector: 'app-dashboard',
@@ -68,6 +69,11 @@ export class Dashboard implements OnInit {
 
     selectedGameForStats: string = '';
     selectedGameForTraining: string = '';
+    currentSkillScore: number | null = null;
+    previousSkillScore: number | null = null;
+    currentConsistencyScore: number | null = null;
+    previousConsistencyScore: number | null = null;
+    scoresRequestId: number = 0;
 
     constructor(
         private commonService: Common,
@@ -85,6 +91,7 @@ export class Dashboard implements OnInit {
         await this.loadInitialData();
         this.selectedGameForStats = this.getFavoriteGame(false);
         this.selectedGameForTraining = this.getFavoriteGame(false);
+        await this.updateOverallScores();
     }
 
     async loadInitialData(): Promise<void> {
@@ -243,6 +250,7 @@ export class Dashboard implements OnInit {
 
     updateSelectedGameForGameStats(selectedGameForStats: string): void {
         this.selectedGameForStats = selectedGameForStats;
+        void this.updateOverallScores();
     }
 
     updateSelectedGameForTraining(selectedGameForTraining: string): void {
@@ -269,56 +277,48 @@ export class Dashboard implements OnInit {
         return laps.sort((a, b) => a.lap_time - b.lap_time)[0];
     }
 
-    getCurrentSkillScore(): number {
-        switch (this.selectedGameForStats) {
-            case 'Assetto Corsa Competizione':
-                return 1638;
-            case 'Le Mans Ultimate':
-                return 1499;
-            case 'F1 2020':
-                return 1000;
+    async updateOverallScores(): Promise<void> {
+        const requestId = ++this.scoresRequestId;
+        const selectedGameId = this.games.find(
+            (game) => game.name === this.selectedGameForStats,
+        )?.id;
+
+        this.clearOverallScores();
+
+        if (!selectedGameId) {
+            return;
         }
 
-        return 0;
+        let scores: OverallScores;
+        try {
+            scores =
+                await this.trainingService.getOverallScores(selectedGameId);
+        } catch (error) {
+            // ensure that the error corresponds to the latest request,
+            // and only log the error if the requestId matches the current scoresRequestId
+            if (requestId === this.scoresRequestId) {
+                console.error('Failed to load overall scores:', error);
+            }
+            return;
+        }
+
+        // ensure that the scores correspond to the latest request,
+        // and only update the scores if the requestId matches the current scoresRequestId
+        if (requestId !== this.scoresRequestId) {
+            return;
+        }
+
+        this.currentSkillScore = scores.current_skill_score;
+        this.previousSkillScore = scores.previous_skill_score;
+        this.currentConsistencyScore = scores.current_consistency_score;
+        this.previousConsistencyScore = scores.previous_consistency_score;
     }
 
-    getPreviousSkillScore(): number {
-        switch (this.selectedGameForStats) {
-            case 'Assetto Corsa Competizione':
-                return 1635;
-            case 'Le Mans Ultimate':
-                return 1498;
-            case 'F1 2020':
-                return 1000;
-        }
-
-        return 0;
-    }
-
-    getCurrentConsistency(): number {
-        switch (this.selectedGameForStats) {
-            case 'Assetto Corsa Competizione':
-                return 91;
-            case 'Le Mans Ultimate':
-                return 92;
-            case 'F1 2020':
-                return 85;
-        }
-
-        return 0;
-    }
-
-    getPreviousConsistency(): number {
-        switch (this.selectedGameForStats) {
-            case 'Assetto Corsa Competizione':
-                return 90;
-            case 'Le Mans Ultimate':
-                return 93;
-            case 'F1 2020':
-                return 85;
-        }
-
-        return 0;
+    clearOverallScores(): void {
+        this.currentSkillScore = null;
+        this.previousSkillScore = null;
+        this.currentConsistencyScore = null;
+        this.previousConsistencyScore = null;
     }
 
     getCurrentTrainingProgress(): TrainingProgress {

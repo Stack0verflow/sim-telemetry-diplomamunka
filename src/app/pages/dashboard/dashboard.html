@@ -137,8 +137,19 @@
                 }
             </app-card>
             <div id="stat-cards" class="grid-col-2">
-                <app-stat-card titleIcon="workspace_premium" titleText="Skill Score" [statValue]="getCurrentSkillScore()" [previousStatValue]="getPreviousSkillScore()"></app-stat-card>
-                <app-stat-card titleIcon="stacked_line_chart" titleText="Consistency" [statValue]="getCurrentConsistency()" statUnit="%" [previousStatValue]="getPreviousConsistency()"></app-stat-card>
+                <app-stat-card
+                    titleIcon="workspace_premium"
+                    titleText="Skill Score"
+                    [statValue]="currentSkillScore"
+                    [previousStatValue]="previousSkillScore"
+                ></app-stat-card>
+                <app-stat-card
+                    titleIcon="stacked_line_chart"
+                    titleText="Consistency"
+                    [statValue]="currentConsistencyScore"
+                    statUnit="%"
+                    [previousStatValue]="previousConsistencyScore"
+                ></app-stat-card>
             </div>
         </div>
     </app-card>

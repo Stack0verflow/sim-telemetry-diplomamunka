@@ -1,11 +1,12 @@
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use tauri::State;
 use std::collections::{HashMap, HashSet};
+use chrono::{Duration, Utc};
 
 use crate::structs;
 use structs::{
     AnalysisFeedback, AnalysisFeedbackGroup, AppState,
-    RecentSessionMetrics, AggregatedMetric, MetricAccumulator,
+    RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
     DailyChallenge, TrainingPlan, TrainingWeek, Workout,
 };
 
@@ -14,6 +15,13 @@ const MINIMUM_SESSION_COUNT: usize = 3; // minimum number of sessions required t
 const RECENCY_DECAY: f64 = 0.98; // decay factor applied to the weight of each session based on its age (older sessions have less influence)
 const STRENGTH_THRESHOLD: i32 = 80; // minimum score for a metric to be considered a strength
 const WEAKNESS_THRESHOLD: i32 = 60; // maximum score for a metric to be considered a weakness
+const BASE_OVERALL_SCORE: f64 = 500.0; // base score for the overall skill score calculation
+const SKILL_SCORE_MULTIPLIER: f64 = 15.0; // multiplier for the confidence-weighted score in the overall skill score calculation
+const CONSISTENCY_METRICS: [&str; 3] = [
+    "pace consistency",
+    "braking consistency",
+    "racing line consistency",
+];
 
 #[tauri::command]
 pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<TrainingPlan>, String> {
@@ -137,9 +145,31 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
 pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
-    let sessions = get_recent_session_metrics(&conn, &game_id)?;
+    let sessions = get_recent_session_metrics(&conn, &game_id, None)?;
 
     Ok(aggregate_overall_feedback(&sessions))
+}
+
+#[tauri::command]
+pub fn get_overall_scores(state: State<'_, AppState>, game_id: String) -> Result<OverallScores, String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+
+    // cutoff point is 7 days (1 week) ago
+    let cutoff = (Utc::now() - Duration::days(7)).to_rfc3339();
+
+    // calculate the overall scores for the current date and for the cutoff date as well
+    let current_sessions = get_recent_session_metrics(&conn, &game_id, None)?;
+    let previous_sessions = get_recent_session_metrics(&conn, &game_id, Some(&cutoff))?;
+    let (current_skill_score, current_consistency_score) = calculate_profile_scores(&current_sessions);
+    let (previous_skill_score, previous_consistency_score) = calculate_profile_scores(&previous_sessions);
+
+    Ok(OverallScores {
+        current_skill_score,
+        previous_skill_score,
+        current_consistency_score,
+        previous_consistency_score,
+    })
 }
 
 // returns an empty feedback group (no feedback)
@@ -152,14 +182,14 @@ fn empty_feedback_group() -> AnalysisFeedbackGroup {
 }
 
 // returns all available metrics for the most recent sessions
-fn get_recent_session_metrics(conn: &Connection, game_id: &str) -> Result<Vec<RecentSessionMetrics>, String> {
+fn get_recent_session_metrics(conn: &Connection, game_id: &str, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
     let mut statement = conn
-        .prepare("SELECT id, analysis_metrics FROM sessions WHERE game_id = ?1 AND analysis_status = 'completed' ORDER BY ended_at DESC LIMIT ?2")
+        .prepare("SELECT id, analysis_metrics FROM sessions WHERE game_id = ?1 AND analysis_status = 'completed' AND (?2 IS NULL OR ended_at < ?2) ORDER BY ended_at DESC LIMIT ?3")
         .map_err(|e| e.to_string())?;
 
     // get the id and analysis metrics for every recent session
     let stored_sessions = statement
-        .query_map((game_id, OVERALL_FEEDBACK_SESSION_LIMIT as i64), |row| {
+        .query_map(params![game_id, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .map_err(|e| e.to_string())?
@@ -177,6 +207,50 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str) -> Result<Vec<Re
             Ok(RecentSessionMetrics { metrics })
         })
         .collect()
+}
+
+fn calculate_profile_scores(sessions: &[RecentSessionMetrics]) -> (Option<i32>, Option<i32>) {
+    // if there is not enough sessions to create overall scores then return empty scores
+    if sessions.len() < MINIMUM_SESSION_COUNT {
+        return (None, None);
+    }
+
+    // get the aggregated metrics
+    let metrics = aggregate_metrics(sessions);
+
+    // calculate the skill score and consistency score using the confidence-weighted score
+    // skill score is the base score + 15 times the confidence-weighted score of all metrics
+    // consistency score is the confidence-weighted score of only the metrics that are considered consistency metrics
+    let skill_percentage = confidence_weighted_score(metrics.iter());
+    let skill_score = skill_percentage.map(|score| (BASE_OVERALL_SCORE + SKILL_SCORE_MULTIPLIER * score).round() as i32);
+    let consistency_score = confidence_weighted_score(
+        metrics
+            .iter()
+            .filter(|metric| CONSISTENCY_METRICS.contains(&metric.name.as_str())),
+    )
+    .map(|score| score.round() as i32);
+
+    (skill_score, consistency_score)
+}
+
+// calculate and return the confidence-weighted score for a set of metrics
+// `impl Iterator<Item = &'a AggregatedMetric>` means that the function accepts any iterator that yields references to AggregatedMetric,
+// allowing for flexibility in how the metrics are provided (e.g., from a vector, slice, or other collection)
+fn confidence_weighted_score<'a>(metrics: impl Iterator<Item = &'a AggregatedMetric>) -> Option<f64> {
+    let (weighted_sum, weight_sum) = metrics.fold((0.0, 0.0), |totals, metric| {
+        let confidence = f64::from(metric.confidence.clamp(0.0, 1.0));
+        // accumulate the weighted score and the total weight
+        (
+            totals.0 + f64::from(metric.score) * confidence,
+            totals.1 + confidence,
+        )
+    });
+
+    if weight_sum > 0.0 {
+        Some(weighted_sum / weight_sum)
+    } else {
+        None
+    }
 }
 
 // create and return the overall feedback in a grouped structure

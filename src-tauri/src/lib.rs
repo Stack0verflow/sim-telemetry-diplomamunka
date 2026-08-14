@@ -20,7 +20,7 @@ use query::track_layouts::get_all_track_layouts;
 use query::tracks::get_all_tracks;
 use query::training::{
     get_all_daily_challenges, get_all_training_plans, get_all_training_weeks, get_all_workouts,
-    get_overall_feedbacks,
+    get_overall_feedbacks, get_overall_scores,
 };
 use std::sync::{Arc, Mutex};
 use structs::AppState;
@@ -89,6 +89,7 @@ pub fn run() {
             get_all_workouts,
             get_all_daily_challenges,
             get_overall_feedbacks,
+            get_overall_scores,
             reanalyze_session
         ])
         .run(tauri::generate_context!())

@@ -441,3 +441,11 @@ pub struct MetricAccumulator {
     pub recency_weight_sum: f64,
     pub session_count: usize,
 }
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct OverallScores {
+    pub current_skill_score: Option<i32>,
+    pub previous_skill_score: Option<i32>,
+    pub current_consistency_score: Option<i32>,
+    pub previous_consistency_score: Option<i32>,
+}

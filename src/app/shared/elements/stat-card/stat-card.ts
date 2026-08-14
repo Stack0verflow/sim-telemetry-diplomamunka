@@ -10,30 +10,41 @@ import { MatIconModule } from '@angular/material/icon';
 export class StatCard {
     @Input() titleIcon!: string;
     @Input() titleText!: string;
-    @Input() statValue!: number;
+    @Input() statValue: number | null = null;
     @Input() statUnit: string = '';
-    @Input() previousStatValue?: number;
+    @Input() previousStatValue: number | null = null;
 
     improvementClass: 'positive' | 'neutral' | 'negative' = 'neutral';
 
+    getStatText(): string {
+        return this.statValue === null
+            ? '—'
+            : `${this.statValue}${this.statUnit}`;
+    }
+
+    // checks if both current and previous values are present
+    hasComparison(): boolean {
+        return this.statValue !== null && this.previousStatValue !== null;
+    }
+
     getStatImprovement(): string {
-        if (!this.previousStatValue) {
+        if (!this.hasComparison()) {
             return '';
         }
 
-        const improvement: number = this.statValue - this.previousStatValue;
+        const improvement: number = this.statValue! - this.previousStatValue!;
         const improvementText: string =
             improvement >= 0 ? `+${improvement}` : improvement.toString();
 
-        return `${improvementText}${this.statUnit} Since Last Week`;
+        return `${improvementText}${this.statUnit} in past 7 days`;
     }
 
     getStatImprovementClass(): string {
-        if (!this.previousStatValue) {
+        if (!this.hasComparison()) {
             return 'neutral';
         }
 
-        const improvement: number = this.statValue - this.previousStatValue;
+        const improvement: number = this.statValue! - this.previousStatValue!;
         this.improvementClass =
             improvement > 0
                 ? 'positive'
