@@ -19,6 +19,26 @@
     border-radius: style-definitions.$standard-border-radius;
 }
 
+.confidence-reveal {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px dotted currentColor;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &.confidence-visible {
+        border-bottom-color: transparent;
+    }
+
+    &:focus-visible {
+        border-radius: 2px;
+        outline: 2px solid style-definitions.$main-color;
+        outline-offset: 2px;
+    }
+}
+
 #lap-times-chart {
     apx-chart {
         border-radius: style-definitions.$standard-border-radius;

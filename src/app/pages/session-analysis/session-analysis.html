@@ -5,6 +5,29 @@
     </div>
 </section>
 
+<ng-template #confidence let-key="key" let-value="value" let-label="label">
+    @if (showConfidenceByDefault) {
+        <span class="confidence-value">{{ getConfidence(value) }}</span>
+    } @else {
+        <button
+            class="confidence-reveal"
+            [class.confidence-visible]="isConfidenceVisible(key)"
+            [attr.aria-pressed]="isConfidencePinned(key)"
+            (mouseenter)="setConfidenceHovered(key, true)"
+            (mouseleave)="setConfidenceHovered(key, false)"
+            (focus)="setConfidenceFocused(key, true)"
+            (blur)="setConfidenceFocused(key, false)"
+            (click)="toggleConfidencePinned(key, $event)"
+        >
+            @if (isConfidenceVisible(key)) {
+                {{ getConfidence(value) }}
+            } @else {
+                Show confidence
+            }
+        </button>
+    }
+</ng-template>
+
 @if (session) {
     <app-session-card
         [session]="session"
@@ -134,7 +157,14 @@
                     <p class="font-small text-center text-secondary">
                         {{ metrics.raw_value }} {{ metrics.unit }}
                         <br/>
-                        {{ getConfidence(metrics.confidence) }}
+                        <ng-container
+                            [ngTemplateOutlet]="confidence"
+                            [ngTemplateOutletContext]="{
+                                key: 'metric:' + $index,
+                                value: metrics.confidence,
+                                label: (metrics.metrics_type | titlecase) + ' metric'
+                            }"
+                        ></ng-container>
                     </p>
                 </app-card>
             }
@@ -159,7 +189,17 @@
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
                             <span matListItemTitle>{{ s.message | capitalize }}</span>
-                            <span matListItemLine>{{ s.evidence }} ({{ getConfidence(s.confidence) }})</span>
+                            <span matListItemLine>
+                                {{ s.evidence }}
+                                (<ng-container
+                                    [ngTemplateOutlet]="confidence"
+                                    [ngTemplateOutletContext]="{
+                                        key: 'feedback:strength:' + $index,
+                                        value: s.confidence,
+                                        label: 'strength insight ' + ($index + 1)
+                                    }"
+                                ></ng-container>)
+                            </span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -180,7 +220,17 @@
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
                             <span matListItemTitle>{{ w.message | capitalize }}</span>
-                            <span matListItemLine>{{ w.evidence }} ({{ getConfidence(w.confidence) }})</span>
+                            <span matListItemLine>
+                                {{ w.evidence }}
+                                (<ng-container
+                                    [ngTemplateOutlet]="confidence"
+                                    [ngTemplateOutletContext]="{
+                                        key: 'feedback:weakness:' + $index,
+                                        value: w.confidence,
+                                        label: 'weakness insight ' + ($index + 1)
+                                    }"
+                                ></ng-container>)
+                            </span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -201,7 +251,17 @@
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
                             <span matListItemTitle>{{ tl.message | capitalize }}</span>
-                            <span matListItemLine>{{ tl.evidence }} ({{ getConfidence(tl.confidence) }})</span>
+                            <span matListItemLine>
+                                {{ tl.evidence }}
+                                (<ng-container
+                                    [ngTemplateOutlet]="confidence"
+                                    [ngTemplateOutletContext]="{
+                                        key: 'feedback:time-loss:' + $index,
+                                        value: tl.confidence,
+                                        label: 'time loss insight ' + ($index + 1)
+                                    }"
+                                ></ng-container>)
+                            </span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -222,7 +282,17 @@
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
                             <span matListItemTitle>{{ t.message | capitalize }}</span>
-                            <span matListItemLine>{{ t.evidence }} ({{ getConfidence(t.confidence) }})</span>
+                            <span matListItemLine>
+                                {{ t.evidence }}
+                                (<ng-container
+                                    [ngTemplateOutlet]="confidence"
+                                    [ngTemplateOutletContext]="{
+                                        key: 'feedback:tip:' + $index,
+                                        value: t.confidence,
+                                        label: 'recommendation ' + ($index + 1)
+                                    }"
+                                ></ng-container>)
+                            </span>
                         </mat-list-item>
                     }
                 </mat-list>

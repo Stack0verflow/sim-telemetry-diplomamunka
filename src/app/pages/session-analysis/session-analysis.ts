@@ -27,7 +27,7 @@ import { ChartOptions } from '../../shared/types/ChartOptions';
 import { Common } from '../../shared/services/common';
 import { AnalysisFeedback } from '../../shared/interfaces/AnalysisFeedback';
 import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
-import { TitleCasePipe } from '@angular/common';
+import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { Lap } from '../../shared/interfaces/Lap';
 import { MatSort, MatSortModule } from '@angular/material/sort';
@@ -48,6 +48,7 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
         MatTableModule,
         MatSortModule,
         MatButtonModule,
+        NgTemplateOutlet,
     ],
     templateUrl: './session-analysis.html',
     styleUrl: './session-analysis.scss',
@@ -71,6 +72,11 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
     overallConsistencyScore: number = 0;
     analysisUnlisten: UnlistenFn | null = null;
 
+    showConfidenceByDefault: boolean;
+    hoveredConfidenceKeys = new Set<string>();
+    focusedConfidenceKeys = new Set<string>();
+    pinnedConfidenceKeys = new Set<string>();
+
     displayedColumns: string[] = [
         'lapNumber',
         'sector1',
@@ -91,7 +97,10 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
         private trackLayoutService: TrackLayoutService,
         private sessionService: SessionService,
         private userService: UserService,
-    ) {}
+    ) {
+        this.showConfidenceByDefault =
+            this.userService.getSettings().show_confidence_on_analysis;
+    }
 
     async ngOnInit(): Promise<void> {
         // listen for analysis status changes and reload the session if the status changes
@@ -286,6 +295,56 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
 
     getConfidence(confidence: number): string {
         return `${Math.round(confidence * 100)}% confidence`;
+    }
+
+    isConfidenceVisible(key: string): boolean {
+        return (
+            this.showConfidenceByDefault ||
+            this.hoveredConfidenceKeys.has(key) ||
+            this.focusedConfidenceKeys.has(key) ||
+            this.pinnedConfidenceKeys.has(key)
+        );
+    }
+
+    isConfidencePinned(key: string): boolean {
+        return this.pinnedConfidenceKeys.has(key);
+    }
+
+    setConfidenceHovered(key: string, isHovered: boolean): void {
+        this.updateConfidenceKey(this.hoveredConfidenceKeys, key, isHovered);
+    }
+
+    setConfidenceFocused(key: string, isFocused: boolean): void {
+        this.updateConfidenceKey(this.focusedConfidenceKeys, key, isFocused);
+    }
+
+    toggleConfidencePinned(key: string, event?: Event): void {
+        const wasPinned = this.pinnedConfidenceKeys.has(key);
+        this.updateConfidenceKey(this.pinnedConfidenceKeys, key, !wasPinned);
+
+        // if the confidence was pinned and is now unpinned,
+        // remove it from the hovered and focused sets and blur the element
+        if (wasPinned) {
+            this.hoveredConfidenceKeys.delete(key);
+            this.focusedConfidenceKeys.delete(key);
+
+            const target = event?.currentTarget;
+            if (target instanceof HTMLElement) {
+                target.blur();
+            }
+        }
+    }
+
+    private updateConfidenceKey(
+        keys: Set<string>,
+        key: string,
+        isActive: boolean,
+    ): void {
+        if (isActive) {
+            keys.add(key);
+        } else {
+            keys.delete(key);
+        }
     }
 
     sortFeedbacks(): void {
