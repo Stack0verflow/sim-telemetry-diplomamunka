@@ -56,6 +56,20 @@
                 ></mat-slide-toggle>
             </div>
 
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Enable sound effects</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Enable sound effects for notifications and alerts
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    aria-label="Enable sound effects"
+                    [checked]="settings.enable_sound_effects"
+                    (change)="updateSetting('enable_sound_effects', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
             <div class="grid-2-cols">
                 <div>
                     <h3 class="font-small text-no-margin">Unit system</h3>
@@ -152,6 +166,19 @@
                 <mat-slide-toggle
                     [checked]="settings.show_animations"
                     (change)="updateSetting('show_animations', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Show confidence on analysis</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Display confidence levels for analysis results
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    [checked]="settings.show_confidence_on_analysis"
+                    (change)="updateSetting('show_confidence_on_analysis', $event.checked)"
                 ></mat-slide-toggle>
             </div>
         </div>
@@ -323,20 +350,20 @@
 
         <div class="settings margin-top-20">
             <div>
-                <h3 class="font-small text-no-margin">Coaching style</h3>
-                <app-selector
-                    [options]="coachingStyleOptions"
-                    [selectedOption]="settings.coaching_style"
-                    (selectedChange)="updateCoachingStyle($event)"
-                ></app-selector>
-            </div>
-
-            <div>
                 <h3 class="font-small text-no-margin">Feedback detail level</h3>
                 <app-selector
                     [options]="feedbackDetailOptions"
                     [selectedOption]="settings.feedback_detail_level"
                     (selectedChange)="updateFeedbackDetail($event)"
+                ></app-selector>
+            </div>
+
+            <div>
+                <h3 class="font-small text-no-margin">Coaching style</h3>
+                <app-selector
+                    [options]="coachingStyleOptions"
+                    [selectedOption]="settings.coaching_style"
+                    (selectedChange)="updateCoachingStyle($event)"
                 ></app-selector>
             </div>
 

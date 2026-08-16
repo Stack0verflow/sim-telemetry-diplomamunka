@@ -106,6 +106,10 @@ export class User {
                 settings['minimize_to_system_tray'],
                 DEFAULT_USER_SETTINGS.minimize_to_system_tray,
             ),
+            enable_sound_effects: this.booleanOrDefault(
+                settings['enable_sound_effects'],
+                DEFAULT_USER_SETTINGS.enable_sound_effects,
+            ),
             unit: this.fixedValueOrDefault(
                 settings['unit'],
                 UNITS,
@@ -136,6 +140,10 @@ export class User {
                 settings['show_animations'],
                 DEFAULT_USER_SETTINGS.show_animations,
             ),
+            show_confidence_on_analysis: this.booleanOrDefault(
+                settings['show_confidence_on_analysis'],
+                DEFAULT_USER_SETTINGS.show_confidence_on_analysis,
+            ),
             auto_detect_games: this.booleanOrDefault(
                 settings['auto_detect_games'],
                 DEFAULT_USER_SETTINGS.auto_detect_games,
@@ -153,15 +161,15 @@ export class User {
                 settings['session_auto_start'],
                 DEFAULT_USER_SETTINGS.session_auto_start,
             ),
-            coaching_style: this.fixedValueOrDefault(
-                settings['coaching_style'],
-                COACHING_STYLES,
-                DEFAULT_USER_SETTINGS.coaching_style,
-            ),
             feedback_detail_level: this.fixedValueOrDefault(
                 settings['feedback_detail_level'],
                 FEEDBACK_DETAILS,
                 DEFAULT_USER_SETTINGS.feedback_detail_level,
+            ),
+            coaching_style: this.fixedValueOrDefault(
+                settings['coaching_style'],
+                COACHING_STYLES,
+                DEFAULT_USER_SETTINGS.coaching_style,
             ),
             training_plan_intensity: this.fixedValueOrDefault(
                 settings['training_plan_intensity'],

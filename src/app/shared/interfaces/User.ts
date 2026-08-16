@@ -22,15 +22,15 @@ export const FONT_SIZE_MAX = 24;
 export const SAMPLING_RATES = ['low', 'medium', 'high'] as const;
 export type SamplingRate = (typeof SAMPLING_RATES)[number];
 
+export const FEEDBACK_DETAILS = ['detailed', 'balanced', 'brief'] as const;
+export type FeedbackDetail = (typeof FEEDBACK_DETAILS)[number];
+
 export const COACHING_STYLES = [
     'motivational',
     'balanced',
     'analytical',
 ] as const;
 export type CoachingStyle = (typeof COACHING_STYLES)[number];
-
-export const FEEDBACK_DETAILS = ['detailed', 'balanced', 'brief'] as const;
-export type FeedbackDetail = (typeof FEEDBACK_DETAILS)[number];
 
 export const TRAINING_INTENSITIES = ['light', 'medium', 'intense'] as const;
 export type TrainingIntensity = (typeof TRAINING_INTENSITIES)[number];
@@ -42,39 +42,43 @@ export interface UserSettings {
     launch_on_system_startup: boolean;
     launch_in_background_on_system_startup: boolean;
     minimize_to_system_tray: boolean;
+    enable_sound_effects: boolean;
     unit: Unit;
     language: Language;
     theme: Theme;
     accent_color: AccentColor;
     font_size: number;
     show_animations: boolean;
+    show_confidence_on_analysis: boolean;
     auto_detect_games: boolean;
     default_udp_port: number;
     default_sampling_rate: SamplingRate;
     session_auto_start: boolean;
-    coaching_style: CoachingStyle;
     feedback_detail_level: FeedbackDetail;
+    coaching_style: CoachingStyle;
     training_plan_intensity: TrainingIntensity;
     auto_sync_telemetry_data: boolean;
     sync_interval: SyncInterval;
 }
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
-    launch_on_system_startup: true,
-    launch_in_background_on_system_startup: true,
+    launch_on_system_startup: false,
+    launch_in_background_on_system_startup: false,
     minimize_to_system_tray: true,
+    enable_sound_effects: true,
     unit: 'metric',
     language: 'english',
     theme: 'dark',
     accent_color: 'red',
     font_size: 18,
     show_animations: true,
+    show_confidence_on_analysis: true,
     auto_detect_games: true,
     default_udp_port: 20777,
     default_sampling_rate: 'medium',
     session_auto_start: false,
-    coaching_style: 'balanced',
     feedback_detail_level: 'balanced',
+    coaching_style: 'balanced',
     training_plan_intensity: 'medium',
     auto_sync_telemetry_data: true,
     sync_interval: 'immediately',
