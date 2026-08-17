@@ -29,6 +29,8 @@ import {
     TRAINING_INTENSITIES,
     SyncInterval,
     SYNC_INTERVALS,
+    SamplingRateText,
+    SAMPLING_RATE_DISPLAY_TEXTS,
 } from '../../shared/interfaces/User';
 import { Game as GameService } from '../../shared/services/game';
 import { User as UserService } from '../../shared/services/user';
@@ -68,6 +70,9 @@ export class Settings implements OnInit {
     fontSizeMin = FONT_SIZE_MIN;
     fontSizeMax = FONT_SIZE_MAX;
     samplingRateOptions: SamplingRate[] = [...SAMPLING_RATES];
+    samplingRateOptionTexts: SamplingRateText[] = [
+        ...SAMPLING_RATE_DISPLAY_TEXTS,
+    ];
     coachingStyleOptions: CoachingStyle[] = [...COACHING_STYLES];
     feedbackDetailOptions: FeedbackDetail[] = [...FEEDBACK_DETAILS];
     trainingPlanIntensityOptions: TrainingIntensity[] = [
@@ -241,6 +246,17 @@ export class Settings implements OnInit {
         this.commonService.openSnackBar(message, 'error');
     }
 
+    getSamplingRateOptionTexts(): string[] {
+        return this.samplingRateOptionTexts;
+    }
+
+    getDefaultSamplingRateText(): string {
+        const samplingRateIndex: number = this.samplingRateOptions.findIndex(
+            (o) => o === this.settings.default_sampling_rate,
+        );
+        return this.samplingRateOptionTexts.at(samplingRateIndex) ?? '';
+    }
+
     // updates a setting in the settings object by key and value
     updateSetting<K extends keyof UserSettings>(
         setting: K,
@@ -263,8 +279,12 @@ export class Settings implements OnInit {
     }
 
     updateSamplingRate(value: string): void {
-        if (this.isSamplingRate(value)) {
-            this.updateSetting('default_sampling_rate', value);
+        const samplingRateIndex: number =
+            this.samplingRateOptionTexts.findIndex((o) => o === value);
+        const selectedSamplingRate =
+            this.samplingRateOptions.at(samplingRateIndex) ?? '';
+        if (this.isSamplingRate(selectedSamplingRate)) {
+            this.updateSetting('default_sampling_rate', selectedSamplingRate);
         }
     }
 

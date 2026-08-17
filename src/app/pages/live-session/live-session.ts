@@ -30,6 +30,7 @@ import { TrackLayout as TrackLayoutService } from '../../shared/services/track-l
 import { Router } from '@angular/router';
 import { UnitConversion } from '../../shared/services/unit-conversion';
 import { UnitType } from '../../shared/types/UnitConversion';
+import { User } from '../../shared/services/user';
 
 @Component({
     selector: 'app-live-session',
@@ -84,6 +85,7 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
         private trackLayoutService: TrackLayoutService,
         private router: Router,
         private unitConversionService: UnitConversion,
+        private userService: User,
     ) {
         // check if the current navigation should start the session automatically
         const navigationInfo = this.router.currentNavigation()?.extras.info as
@@ -246,7 +248,10 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
             },
         );
 
-        await invoke('start_session');
+        // pass the desired sampling rate for the telemetry
+        const samplingRate =
+            this.userService.getSettings().default_sampling_rate;
+        await invoke('start_session', { samplingRate });
 
         this.sessionStarted = true;
 

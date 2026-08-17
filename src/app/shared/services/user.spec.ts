@@ -108,6 +108,7 @@ describe('User', () => {
                 accent_color: 'unsupported',
                 font_size: 25,
                 show_animations: false,
+                default_sampling_rate: 'unsupported',
             }),
         );
 
@@ -122,6 +123,7 @@ describe('User', () => {
         expect(settings.font_size).toBe(18);
         expect(settings.show_animations).toBeFalse();
         expect(settings.default_udp_port).toBe(20777);
+        expect(settings.default_sampling_rate).toBe('medium');
         expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
             settings,
         );

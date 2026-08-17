@@ -22,6 +22,12 @@ export const FONT_SIZE_MAX = 24;
 export const SAMPLING_RATES = ['low', 'medium', 'high'] as const;
 export type SamplingRate = (typeof SAMPLING_RATES)[number];
 
+export const SAMPLING_RATE_DISPLAY_TEXTS = [
+    'Low (40 Hz)',
+    'Medium (100 Hz)',
+    'High (200 Hz)',
+] as const;
+export type SamplingRateText = (typeof SAMPLING_RATE_DISPLAY_TEXTS)[number];
 export const FEEDBACK_DETAILS = ['detailed', 'balanced', 'brief'] as const;
 export type FeedbackDetail = (typeof FEEDBACK_DETAILS)[number];
 

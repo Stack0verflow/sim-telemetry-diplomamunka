@@ -8,6 +8,7 @@ use std::process::Command;
 use std::time::Duration;
 use std::{fs, path};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::time::MissedTickBehavior;
 use uuid::Uuid;
 
 use crate::structs;
@@ -29,6 +30,101 @@ use utils::{
 
 const ACC_SHARED_MEMORY_RETRY_INTERVAL: Duration = Duration::from_secs(1);
 const ACC_SHARED_MEMORY_CONNECTION_TIMEOUT: Duration = Duration::from_secs(120);
+
+#[cfg(windows)]
+// the Windows timer resolution is set to 1 ms to improve the accuracy of the telemetry sampling rate
+const WINDOWS_TIMER_RESOLUTION_MS: u32 = 1;
+
+#[cfg(windows)]
+struct WindowsTimerResolution;
+
+#[cfg(windows)]
+// Windows timer resolution implementation, as the tokio time limit is around 62-64 Hz
+impl WindowsTimerResolution {
+    fn request() -> Result<Self, u32> {
+        // timeBeginPeriod accepts any u32 period and does not retain pointers
+        // a successful request is paired with timeEndPeriod in this guard's Drop implementation
+        let result = unsafe {
+            windows_sys::Win32::Media::timeBeginPeriod(WINDOWS_TIMER_RESOLUTION_MS)
+        };
+
+        if result == windows_sys::Win32::Media::TIMERR_NOERROR {
+            Ok(Self)
+        } else {
+            Err(result)
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for WindowsTimerResolution {
+    fn drop(&mut self) {
+        // this guard is only created after a successful timeBeginPeriod call,
+        // and uses the same period to release that request exactly once
+        let result = unsafe {
+            windows_sys::Win32::Media::timeEndPeriod(WINDOWS_TIMER_RESOLUTION_MS)
+        };
+
+        if result != windows_sys::Win32::Media::TIMERR_NOERROR {
+            eprintln!(
+                "Failed to restore the Windows timer resolution (error code {})",
+                result
+            );
+        }
+    }
+}
+
+// sampling rates for the telemetry listener
+// low: 25ms, medium: 10ms, high: 5ms
+// `#[serde(rename_all = "lowercase")]` means that the enum variants will be serialized and deserialized as lowercase strings
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SamplingRate {
+    Low,
+    Medium,
+    High,
+}
+
+impl SamplingRate {
+    fn interval(self) -> Duration {
+        match self {
+            Self::Low => Duration::from_millis(25),
+            Self::Medium => Duration::from_millis(10),
+            Self::High => Duration::from_millis(5),
+        }
+    }
+
+    #[cfg(windows)]
+    // low sampling rate is below the Windows limit so it's not affected
+    fn requires_high_resolution_timer(self) -> bool {
+        matches!(self, Self::Medium | Self::High)
+    }
+}
+
+#[cfg(windows)]
+fn request_high_resolution_timer(sampling_rate: SamplingRate) -> Option<WindowsTimerResolution> {
+    if !sampling_rate.requires_high_resolution_timer() {
+        return None;
+    }
+
+    match WindowsTimerResolution::request() {
+        Ok(guard) => {
+            println!(
+                "Requested {} ms Windows timer resolution",
+                WINDOWS_TIMER_RESOLUTION_MS
+            );
+            Some(guard)
+        }
+        Err(error) => {
+            eprintln!(
+                "Failed to request {} ms Windows timer resolution (error code {}); continuing with the system default",
+                WINDOWS_TIMER_RESOLUTION_MS,
+                error
+            );
+            None
+        }
+    }
+}
 
 #[tauri::command]
 pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), String> {
@@ -68,7 +164,7 @@ pub fn start_game(state: State<'_, AppState>, game_id: String) -> Result<(), Str
 }
 
 #[tauri::command]
-pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle, sampling_rate: SamplingRate) -> Result<(), String> {
     {
         let mut current_session = state.session.lock().unwrap();
 
@@ -101,7 +197,7 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle) ->
 
     // will be updated in the future to handle multiple listeners,
     // for now it only calls the ACC shared memory listener
-    start_shared_memory_listener(state, app_handle).await
+    start_shared_memory_listener(state, app_handle, sampling_rate).await
 }
 
 #[tauri::command]
@@ -285,7 +381,7 @@ impl ActiveTelemetryLap {
     }
 }
 
-async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: AppHandle, sampling_rate: SamplingRate) -> Result<(), String> {
     let mut listener = state.listener.lock().unwrap();
     let session = state.session.clone();
     let active_telemetry_file = state.active_telemetry_file.clone();
@@ -302,7 +398,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
     }
 
     // else start listening
-    println!("Starting ACC Shared Memory listener...");
+    println!("Starting ACC Shared Memory listener with {} ms sampling rate...", sampling_rate.interval().as_millis());
 
     let handle = tauri::async_runtime::spawn(async move {
         // try to connect to the ACC Shared Memory with a timeout of 2 minutes, retrying every 1 second
@@ -361,7 +457,20 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
         let mut previous_lap_time: Option<i32> = None;
         let mut is_first_timed_lap_started: bool = false;
 
+        // keep the Windows timer-resolution request alive only while medium/high sampling is active
+        // dropping or aborting this listener task automatically restores the previous resolution
+        #[cfg(windows)]
+        let _timer_resolution_guard = request_high_resolution_timer(sampling_rate);
+
+        let mut sampling_interval = tokio::time::interval(sampling_rate.interval());
+        // sets the behavior of the interval to skip ticks if the task is not ready to run, instead of delaying the next tick
+        // this prevents the overhead of the listener trying to catch up with the interval if the task takes longer than the interval duration
+        sampling_interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+
         loop {
+            // wait for the next tick of the sampling interval based on the selected sampling rate
+            sampling_interval.tick().await;
+
             match acc.read_shared_memory() {
                 Ok(Some(raw)) => {
                     let telemetry = convert_raw_acc_data_to_telemetry_data(raw.clone());
@@ -542,8 +651,7 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                     }
                 }
                 Ok(None) => {
-                    // if there's no session active
-                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    // no telemetry is available yet
                     continue;
                 }
                 Err(e) => {
@@ -551,9 +659,6 @@ async fn start_shared_memory_listener(state: State<'_, AppState>, app_handle: Ap
                     tokio::time::sleep(Duration::from_millis(200)).await;
                 }
             }
-
-            // polling rate
-            tokio::time::sleep(Duration::from_millis(5)).await;
         }
     });
 
