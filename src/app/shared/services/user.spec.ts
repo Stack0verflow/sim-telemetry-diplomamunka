@@ -6,6 +6,16 @@ import { UserSettings } from '../interfaces/User';
 describe('User', () => {
     let service: User;
     const storageKey = 'userSettings';
+    const fontTokens = [
+        'xxl',
+        'xl',
+        'h1',
+        'h2',
+        'h3',
+        'main',
+        'small',
+        'label',
+    ];
 
     const validSettings: UserSettings = {
         launch_on_system_startup: false,
@@ -42,6 +52,9 @@ describe('User', () => {
         delete document.documentElement.dataset['theme'];
         delete document.documentElement.dataset['accentColor'];
         document.documentElement.style.removeProperty('color-scheme');
+        fontTokens.forEach((token) =>
+            document.documentElement.style.removeProperty(`--font-${token}`),
+        );
     });
 
     it('should be created', () => {
@@ -97,6 +110,72 @@ describe('User', () => {
             settings,
         );
         expect(document.documentElement.dataset['accentColor']).toBe('red');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xxl'),
+        ).toBe('clamp(46px, calc(1.7rem + 2.4vw), 56px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xl'),
+        ).toBe('clamp(36px, calc(1.6rem + 2.2vw), 46px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-h1'),
+        ).toBe('clamp(26px, calc(1.5rem + 2vw), 36px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-h2'),
+        ).toBe('clamp(22px, calc(1.3rem + 1.5vw), 26px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-h3'),
+        ).toBe('clamp(20px, calc(1.2rem + 1vw), 23px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-main'),
+        ).toBe('clamp(18px, calc(1rem + 0.8vw), 20px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-small'),
+        ).toBe('clamp(15px, calc(0.9rem + 0.5vw), 17px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-label'),
+        ).toBe('clamp(14px, calc(0.8rem + 0.3vw), 15px)');
+    });
+
+    it('should proportionally scale font tokens at the minimum setting', () => {
+        service.saveSettings({ ...validSettings, font_size: 12 });
+
+        expect(
+            document.documentElement.style.getPropertyValue('--font-main'),
+        ).toBe('clamp(12px, calc(0.6667rem + 0.5333vw), 14px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-label'),
+        ).toBe('clamp(9.3333px, calc(0.5333rem + 0.2vw), 10.5px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xl'),
+        ).toBe('clamp(24px, calc(1.0667rem + 1.4667vw), 32.2px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xxl'),
+        ).toBe('clamp(30.6667px, calc(1.1333rem + 1.6vw), 39.2px)');
+    });
+
+    it('should cap large font tokens at the maximum setting', () => {
+        service.saveSettings({ ...validSettings, font_size: 24 });
+
+        expect(
+            document.documentElement.style.getPropertyValue('--font-main'),
+        ).toBe('clamp(24px, calc(1.3333rem + 1.0667vw), 26px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-label'),
+        ).toBe('clamp(18.6667px, calc(1.0667rem + 0.4vw), 19.5px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xl'),
+        ).toBe('clamp(48px, calc(2.1333rem + 2.9333vw), 54px)');
+        expect(
+            document.documentElement.style.getPropertyValue('--font-xxl'),
+        ).toBe('clamp(61.3333px, calc(2.2667rem + 3.2vw), 64px)');
+    });
+
+    it('should enforce the label font floor', () => {
+        service.applyFontSizePreference(8);
+
+        expect(
+            document.documentElement.style.getPropertyValue('--font-label'),
+        ).toBe('clamp(8px, calc(0.3556rem + 0.1333vw), 8px)');
     });
 
     it('should repair malformed, incomplete, and invalid settings', () => {

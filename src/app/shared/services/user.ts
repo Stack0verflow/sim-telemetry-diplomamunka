@@ -7,6 +7,7 @@ import {
     FEEDBACK_DETAILS,
     FONT_SIZE_MIN,
     FONT_SIZE_MAX,
+    FONT_SIZE_DEFINITIONS,
     LANGUAGES,
     SAMPLING_RATES,
     SYNC_INTERVALS,
@@ -56,6 +57,7 @@ export class User {
         this.applyAnimationPreference(settings.show_animations);
         this.applyThemePreference(settings.theme);
         this.applyAccentColorPreference(settings.accent_color);
+        this.applyFontSizePreference(settings.font_size);
     }
 
     // applies the user's animation preference by adding or removing a CSS class on the document's root element
@@ -75,6 +77,37 @@ export class User {
     // applies the user's accent color preference to the document root
     applyAccentColorPreference(accentColor: AccentColor): void {
         document.documentElement.dataset['accentColor'] = accentColor;
+    }
+
+    // scales the application typography tokens relative to the default setting
+    applyFontSizePreference(fontSize: number): void {
+        const defaultFontSize = DEFAULT_USER_SETTINGS.font_size;
+        const defaultFontSizeMax = defaultFontSize + 2;
+        const scale = fontSize / defaultFontSize;
+
+        Object.entries(FONT_SIZE_DEFINITIONS).forEach(([name, definition]) => {
+            const min = Math.max(
+                definition.minFloor ?? 0,
+                fontSize * (definition.min / defaultFontSize),
+            );
+
+            const scaledMax = Math.min(
+                definition.maxCap ?? Number.POSITIVE_INFINITY,
+                (fontSize + 2) * (definition.max / defaultFontSizeMax),
+            );
+
+            const max = Math.max(min, scaledMax);
+            const rem = definition.rem * scale;
+            const vw = definition.vw * scale;
+            const clamp = `clamp(${this.formatFontSize(min)}px, calc(${this.formatFontSize(rem)}rem + ${this.formatFontSize(vw)}vw), ${this.formatFontSize(max)}px)`;
+
+            document.documentElement.style.setProperty(`--font-${name}`, clamp);
+        });
+    }
+
+    // limits generated values to four decimal places while keeping whole values readable
+    formatFontSize(value: number): string {
+        return Number(value.toFixed(4)).toString();
     }
 
     getUnitPreference(): Unit {

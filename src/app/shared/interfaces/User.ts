@@ -19,6 +19,26 @@ export type AccentColor = (typeof ACCENT_COLORS)[number];
 export const FONT_SIZE_MIN = 12;
 export const FONT_SIZE_MAX = 24;
 
+export interface FontSizeDefinition {
+    min: number;
+    rem: number;
+    vw: number;
+    max: number;
+    minFloor?: number;
+    maxCap?: number;
+}
+
+export const FONT_SIZE_DEFINITIONS: Record<string, FontSizeDefinition> = {
+    xxl: { min: 46, rem: 1.7, vw: 2.4, max: 56, maxCap: 64 },
+    xl: { min: 36, rem: 1.6, vw: 2.2, max: 46, maxCap: 54 },
+    h1: { min: 26, rem: 1.5, vw: 2, max: 36 },
+    h2: { min: 22, rem: 1.3, vw: 1.5, max: 26 },
+    h3: { min: 20, rem: 1.2, vw: 1, max: 23 },
+    main: { min: 18, rem: 1, vw: 0.8, max: 20 },
+    small: { min: 15, rem: 0.9, vw: 0.5, max: 17 },
+    label: { min: 14, rem: 0.8, vw: 0.3, max: 15, minFloor: 8 },
+};
+
 export const SAMPLING_RATES = ['low', 'medium', 'high'] as const;
 export type SamplingRate = (typeof SAMPLING_RATES)[number];
 
@@ -28,6 +48,7 @@ export const SAMPLING_RATE_DISPLAY_TEXTS = [
     'High (200 Hz)',
 ] as const;
 export type SamplingRateText = (typeof SAMPLING_RATE_DISPLAY_TEXTS)[number];
+
 export const FEEDBACK_DETAILS = ['detailed', 'balanced', 'brief'] as const;
 export type FeedbackDetail = (typeof FEEDBACK_DETAILS)[number];
 

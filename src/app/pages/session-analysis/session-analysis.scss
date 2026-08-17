@@ -95,6 +95,7 @@ mat-list-item {
 
     [matListItemTitle],
     [matListItemLine] {
+        font-size: var(--font-small);
         white-space: normal !important;
         overflow: visible !important;
         text-overflow: unset !important;
@@ -102,7 +103,6 @@ mat-list-item {
     }
 
     [matListItemLine] {
-        font-size: var(--font-small);
         color: style-definitions.$secondary-color;
         margin-top: calc(style-definitions.$small-card-padding / 4);
     }

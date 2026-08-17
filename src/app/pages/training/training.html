@@ -31,7 +31,7 @@
                     @for (strength of strengthFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <span class="message">{{ strength.message | capitalize }}</span>
+                            <span class="message font-small">{{ strength.message | capitalize }}</span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -51,7 +51,7 @@
                     @for (weakness of weaknessFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <span class="message">{{ weakness.message | capitalize }}</span>
+                            <span class="message font-small">{{ weakness.message | capitalize }}</span>
                         </mat-list-item>
                     }
                 </mat-list>
@@ -71,7 +71,7 @@
                     @for (tip of tipsFeedbacks; track $index) {
                         <mat-list-item class="font-small">
                             <mat-icon matListItemIcon>fiber_manual_record</mat-icon>
-                            <span class="message">{{ tip.message | capitalize }}</span>
+                            <span class="message font-small">{{ tip.message | capitalize }}</span>
                         </mat-list-item>
                     }
                 </mat-list>
