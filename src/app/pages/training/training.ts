@@ -21,6 +21,8 @@ import { TrainingWeek } from '../../shared/interfaces/TrainingWeek';
 import { Workout } from '../../shared/interfaces/Workout';
 import { DailyChallenge } from '../../shared/interfaces/DailyChallenge';
 import { ChallengeCard } from '../../shared/elements/challenge-card/challenge-card';
+import { User as UserService } from '../../shared/services/user';
+import { FeedbackDetail } from '../../shared/interfaces/User';
 
 @Component({
     selector: 'app-training',
@@ -50,13 +52,18 @@ export class Training implements OnInit {
 
     selectedGame: string = '';
     feedbackRequestId: number = 0;
+    feedbackDetailLevel: FeedbackDetail;
 
     constructor(
         private commonService: Common,
         private gameService: GameService,
         private sessionService: SessionService,
         private trainingService: TrainingService,
-    ) {}
+        private userService: UserService,
+    ) {
+        this.feedbackDetailLevel =
+            this.userService.getSettings().feedback_detail_level;
+    }
 
     async ngOnInit(): Promise<void> {
         await this.loadInitialData();
@@ -127,7 +134,10 @@ export class Training implements OnInit {
         }
 
         const feedbacks: AnalysisFeedbackGroup =
-            await this.trainingService.getOverallFeedbacks(selectedGameId);
+            await this.trainingService.getOverallFeedbacks(
+                selectedGameId,
+                this.feedbackDetailLevel,
+            );
 
         // ensure that the feedbacks correspond to the latest request,
         // and only update the feedbacks if the requestId matches the current feedbackRequestId

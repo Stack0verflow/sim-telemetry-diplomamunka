@@ -23,6 +23,14 @@ const CONSISTENCY_METRICS: [&str; 3] = [
     "racing line consistency",
 ];
 
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FeedbackDetailLevel {
+    Brief,
+    Balanced,
+    Detailed,
+}
+
 #[tauri::command]
 pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<TrainingPlan>, String> {
     let conn = state.db_connection.lock().unwrap();
@@ -142,12 +150,12 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
 }
 
 #[tauri::command]
-pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String) -> Result<AnalysisFeedbackGroup, String> {
+pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
     let sessions = get_recent_session_metrics(&conn, &game_id, None)?;
 
-    Ok(aggregate_overall_feedback(&sessions))
+    Ok(aggregate_overall_feedback(&sessions, feedback_detail_level))
 }
 
 #[tauri::command]
@@ -254,7 +262,7 @@ fn confidence_weighted_score<'a>(metrics: impl Iterator<Item = &'a AggregatedMet
 }
 
 // create and return the overall feedback in a grouped structure
-fn aggregate_overall_feedback(sessions: &[RecentSessionMetrics]) -> AnalysisFeedbackGroup {
+fn aggregate_overall_feedback(sessions: &[RecentSessionMetrics], feedback_detail_level: FeedbackDetailLevel) -> AnalysisFeedbackGroup {
     // if there is not enough sessions to create overall feedback then return empty feedback
     if sessions.len() < MINIMUM_SESSION_COUNT {
         return empty_feedback_group();
@@ -297,23 +305,45 @@ fn aggregate_overall_feedback(sessions: &[RecentSessionMetrics]) -> AnalysisFeed
             .then_with(|| left.name.cmp(&right.name))
     });
 
-    // take the the highest 3 feedbacks from every category and provide feedback messages for them,
-    // then return them as a feedback group
+    let feedback_limit = match feedback_detail_level {
+        FeedbackDetailLevel::Detailed => 5,
+        FeedbackDetailLevel::Brief | FeedbackDetailLevel::Balanced => 3,
+    };
+
+    // take the highest-ranked feedbacks from every category and provide messages at the requested detail level
     AnalysisFeedbackGroup {
         strengths: strengths
             .into_iter()
-            .take(3)
-            .map(|metric| create_feedback_from_metric(metric, "strength", create_strength_message(metric)))
+            .take(feedback_limit)
+            .map(|metric| {
+                create_feedback_from_metric(
+                    metric,
+                    "strength",
+                    create_strength_message(metric, feedback_detail_level),
+                )
+            })
             .collect(),
         weaknesses: weaknesses
             .into_iter()
-            .take(3)
-            .map(|metric| create_feedback_from_metric(metric, "weakness", create_weakness_message(metric)))
+            .take(feedback_limit)
+            .map(|metric| {
+                create_feedback_from_metric(
+                    metric,
+                    "weakness",
+                    create_weakness_message(metric, feedback_detail_level),
+                )
+            })
             .collect(),
         tips: improvable
             .into_iter()
-            .take(3)
-            .map(|metric| create_feedback_from_metric(metric, "tip", create_tip_message(&metric.name)))
+            .take(feedback_limit)
+            .map(|metric| {
+                create_feedback_from_metric(
+                    metric,
+                    "tip",
+                    create_tip_message(metric, feedback_detail_level),
+                )
+            })
             .collect(),
     }
 }
@@ -395,52 +425,100 @@ fn create_feedback_from_metric(metric: &AggregatedMetric, feedback_type: &str, m
 }
 
 // return a feedback message for a metric considered a strength
-fn create_strength_message(metric: &AggregatedMetric) -> String {
-    format!(
-        "{} is a recurring strength, averaging {}/100 across {} recent sessions.",
-        display_metric_name(&metric.name),
-        metric.score,
-        metric.session_count
-    )
+fn create_strength_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+    let metric_name = display_metric_name(&metric.name);
+
+    match feedback_detail_level {
+        FeedbackDetailLevel::Brief => {
+            format!("{metric_name}: recurring strength ({}/100).", metric.score)
+        }
+        FeedbackDetailLevel::Balanced => format!(
+            "{} is a recurring strength, averaging {}/100 across {} recent sessions.",
+            metric_name, metric.score, metric.session_count
+        ),
+        FeedbackDetailLevel::Detailed => format!(
+            "{} is a well-established strength, with a recency-weighted average of {}/100 across {} recent sessions. {}",
+            metric_name,
+            metric.score,
+            metric.session_count,
+            create_coaching_action(&metric.name, true)
+        ),
+    }
 }
 
 // return a feedback message for a metric considered a weakness
-fn create_weakness_message(metric: &AggregatedMetric) -> String {
-    format!(
-        "{} is a recurring weakness, averaging {}/100 across {} recent sessions.",
-        display_metric_name(&metric.name),
-        metric.score,
-        metric.session_count
-    )
+fn create_weakness_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+    let metric_name = display_metric_name(&metric.name);
+
+    match feedback_detail_level {
+        FeedbackDetailLevel::Brief => {
+            format!("{metric_name}: recurring weakness ({}/100).", metric.score)
+        }
+        FeedbackDetailLevel::Balanced => format!(
+            "{} is a recurring weakness, averaging {}/100 across {} recent sessions.",
+            metric_name, metric.score, metric.session_count
+        ),
+        FeedbackDetailLevel::Detailed => format!(
+            "{} remains a priority for improvement, with a recency-weighted average of {}/100 across {} recent sessions. {}",
+            metric_name,
+            metric.score,
+            metric.session_count,
+            create_coaching_action(&metric.name, false)
+        ),
+    }
 }
 
 // return a feedback message for a metric considered a tip
-fn create_tip_message(metric_name: &str) -> String {
-    match metric_name {
-        "steering smoothness" => {
-            "Focus on making one smooth, deliberate steering input and reducing mid-corner corrections."
-                .to_string()
-        }
-        "throttle smoothness" => {
-            "Apply the throttle progressively and avoid unnecessary lifts once acceleration begins."
-                .to_string()
-        }
-        "pace consistency" => {
-            "Prioritize repeatable braking and corner exits before pushing for another fastest lap."
-                .to_string()
-        }
-        "braking consistency" => {
-            "Use stable trackside references and aim to begin braking at the same point each lap."
-                .to_string()
-        }
-        "racing line consistency" => {
-            "Use repeatable turn-in, apex, and exit references to reduce racing-line variation."
-                .to_string()
-        }
-        _ => format!(
-            "Focus your next sessions on improving {} with repeatable inputs and reference points.",
-            metric_name
+fn create_tip_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+    match feedback_detail_level {
+        FeedbackDetailLevel::Brief => create_brief_tip_message(&metric.name),
+        FeedbackDetailLevel::Balanced => create_balanced_tip_message(&metric.name),
+        FeedbackDetailLevel::Detailed => format!(
+            "{} currently has a recency-weighted average of {}/100 across {} recent sessions, leaving clear room for improvement. {}",
+            display_metric_name(&metric.name),
+            metric.score,
+            metric.session_count,
+            create_coaching_action(&metric.name, false)
         ),
+    }
+}
+
+fn create_brief_tip_message(metric_name: &str) -> String {
+    match metric_name {
+        "steering smoothness" => "Use smoother steering inputs.".to_string(),
+        "throttle smoothness" => "Apply the throttle more progressively.".to_string(),
+        "pace consistency" => "Focus on repeatable lap times.".to_string(),
+        "braking consistency" => "Use consistent braking points.".to_string(),
+        "racing line consistency" => "Use consistent turn-in, apex and exit points.".to_string(),
+        _ => format!("Improve {metric_name}."),
+    }
+}
+
+fn create_balanced_tip_message(metric_name: &str) -> String {
+    match metric_name {
+        "steering smoothness" => "Focus on making one smooth, deliberate steering input and reducing mid-corner corrections.".to_string(),
+        "throttle smoothness" => "Apply the throttle progressively and avoid unnecessary lifts once acceleration begins.".to_string(),
+        "pace consistency" => "Prioritize repeatable braking and corner exits before pushing for another fast lap.".to_string(),
+        "braking consistency" => "Use stable trackside references and aim to begin braking at the same point each lap.".to_string(),
+        "racing line consistency" => "Use repeatable turn-in, apex and exit references to reduce racing-line variation.".to_string(),
+        _ => format!("Focus your next sessions on improving {metric_name}."),
+    }
+}
+
+fn create_coaching_action(metric_name: &str, reinforce: bool) -> String {
+    match (metric_name, reinforce) {
+        ("steering smoothness", true) => "Preserve it by committing to one smooth turn-in input and minimizing mid-corner corrections.".to_string(),
+        ("steering smoothness", false) => "Practice making one deliberate turn-in input and reducing mid-corner corrections.".to_string(),
+        ("throttle smoothness", true) => "Reinforce it by applying the throttle progressively and avoiding unnecessary lifts once acceleration begins.".to_string(),
+        ("throttle smoothness", false) => "Apply the throttle progressively and avoid unnecessary lifts once acceleration begins.".to_string(),
+        ("pace consistency", true) => "Maintain it by using the same braking and corner-exit references before pushing for more pace.".to_string(),
+        ("pace consistency", false) => "Prioritize repeatable braking and corner exits before pushing for another fast lap.".to_string(),
+        ("braking consistency", true) => "Keep using stable trackside references so each braking phase begins at the same point.".to_string(),
+        ("braking consistency", false) => "Choose stable trackside references and begin braking at the same point each lap.".to_string(),
+        ("racing line consistency", true) => "Preserve it by repeating the same turn-in, apex and exit references each lap.".to_string(),
+        ("racing line consistency", false) => "Use repeatable turn-in, apex and exit references to reduce racing-line variation.".to_string(),
+        (_, true) => format!("Keep reinforcing {metric_name} through repeatable inputs and reference points."),
+        (_, false) => format!("Focus your next sessions on improving {metric_name}."),
     }
 }
 

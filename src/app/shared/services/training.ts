@@ -6,6 +6,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { DailyChallenge } from '../interfaces/DailyChallenge';
 import { AnalysisFeedbackGroup } from '../interfaces/AnalysisFeedback';
 import { OverallScores } from '../interfaces/OverallScores';
+import { FeedbackDetail } from '../interfaces/User';
 
 @Injectable({
     providedIn: 'root',
@@ -28,8 +29,14 @@ export class Training {
     }
 
     // returns overall feedbacks to display the current training profile
-    getOverallFeedbacks(gameId: string): Promise<AnalysisFeedbackGroup> {
-        return invoke('get_overall_feedbacks', { gameId });
+    getOverallFeedbacks(
+        gameId: string,
+        feedbackDetailLevel: FeedbackDetail,
+    ): Promise<AnalysisFeedbackGroup> {
+        return invoke('get_overall_feedbacks', {
+            gameId,
+            feedbackDetailLevel,
+        });
     }
 
     // returns overall scores to display the skill and consistency scores

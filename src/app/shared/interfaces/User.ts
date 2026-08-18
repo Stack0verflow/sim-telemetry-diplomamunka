@@ -49,7 +49,7 @@ export const SAMPLING_RATE_DISPLAY_TEXTS = [
 ] as const;
 export type SamplingRateText = (typeof SAMPLING_RATE_DISPLAY_TEXTS)[number];
 
-export const FEEDBACK_DETAILS = ['detailed', 'balanced', 'brief'] as const;
+export const FEEDBACK_DETAILS = ['brief', 'balanced', 'detailed'] as const;
 export type FeedbackDetail = (typeof FEEDBACK_DETAILS)[number];
 
 export const COACHING_STYLES = [

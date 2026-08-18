@@ -6,11 +6,17 @@ import { Session as SessionService } from '../../shared/services/session';
 import { Training as TrainingService } from '../../shared/services/training';
 import { Common } from '../../shared/services/common';
 import { AnalysisFeedbackGroup } from '../../shared/interfaces/AnalysisFeedback';
+import { User } from '../../shared/services/user';
+import {
+    DEFAULT_USER_SETTINGS,
+    UserSettings,
+} from '../../shared/interfaces/User';
 
 describe('Training', () => {
     let component: Training;
     let fixture: ComponentFixture<Training>;
     let trainingService: jasmine.SpyObj<TrainingService>;
+    let settings: UserSettings;
 
     const emptyFeedback: AnalysisFeedbackGroup = {
         strengths: [],
@@ -32,6 +38,9 @@ describe('Training', () => {
             'getAllDailyChallenges',
             'getOverallFeedbacks',
         ]);
+        settings = { ...DEFAULT_USER_SETTINGS };
+        const userService = jasmine.createSpyObj<User>('User', ['getSettings']);
+        userService.getSettings.and.callFake(() => settings);
 
         gameService.getAllGames.and.resolveTo([
             {
@@ -69,6 +78,7 @@ describe('Training', () => {
                 { provide: SessionService, useValue: sessionService },
                 { provide: TrainingService, useValue: trainingService },
                 { provide: Common, useValue: {} },
+                { provide: User, useValue: userService },
             ],
         }).compileComponents();
 
@@ -83,6 +93,35 @@ describe('Training', () => {
         expect(component.selectedGame).toBe('Game A');
         expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
             'game-a',
+            'balanced',
+        );
+    });
+
+    it('loads feedback using the saved brief detail level', async () => {
+        settings.feedback_detail_level = 'brief';
+        fixture = TestBed.createComponent(Training);
+        component = fixture.componentInstance;
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
+            'game-a',
+            'brief',
+        );
+    });
+
+    it('loads feedback using the saved detailed detail level', async () => {
+        settings.feedback_detail_level = 'detailed';
+        fixture = TestBed.createComponent(Training);
+        component = fixture.componentInstance;
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
+            'game-a',
+            'detailed',
         );
     });
 
@@ -94,6 +133,7 @@ describe('Training', () => {
 
         expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
             'game-b',
+            'balanced',
         );
     });
 
