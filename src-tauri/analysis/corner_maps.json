@@ -1,1 +1,512 @@
-{}
+{
+  "040ba5b2-3715-4378-ba78-e1515e2d0ce7": [
+    {
+      "number": 1,
+      "name": "Niki Lauda",
+      "start": 0.0717,
+      "end": 0.1183
+    },
+    {
+      "number": 2,
+      "name": "Turn 2",
+      "start": 0.2383,
+      "end": 0.2733
+    },
+    {
+      "number": 3,
+      "name": "Remus",
+      "start": 0.2867,
+      "end": 0.3383
+    },
+    {
+      "number": 4,
+      "name": "Schlossgold",
+      "start": 0.475,
+      "end": 0.5267
+    },
+    {
+      "number": 5,
+      "name": "Turn 5",
+      "start": 0.545,
+      "end": 0.58
+    },
+    {
+      "number": 6,
+      "name": "Rauch",
+      "start": 0.6017,
+      "end": 0.645
+    },
+    {
+      "number": 7,
+      "name": "Würth",
+      "start": 0.6783,
+      "end": 0.7167
+    },
+    {
+      "number": 8,
+      "name": "Turn 8",
+      "start": 0.7333,
+      "end": 0.775
+    },
+    {
+      "number": 9,
+      "name": "Rindt",
+      "start": 0.8433,
+      "end": 0.8867
+    },
+    {
+      "number": 10,
+      "name": "Red Bull Mobile",
+      "start": 0.9067,
+      "end": 0.9433
+    }
+  ],
+  "6d4923d1-cf2b-48c9-9025-819297271f35": [
+    {
+      "number": 1,
+      "name": "Turn 1",
+      "start": 0.0833,
+      "end": 0.1333
+    },
+    {
+      "number": 2,
+      "name": "Turn 2",
+      "start": 0.1533,
+      "end": 0.173
+    },
+    {
+      "number": 3,
+      "name": "Turn 3",
+      "start": 0.208,
+      "end": 0.2183
+    },
+    {
+      "number": 4,
+      "name": "Turn 4",
+      "start": 0.2184,
+      "end": 0.235
+    },
+    {
+      "number": 5,
+      "name": "Turn 5",
+      "start": 0.24,
+      "end": 0.255
+    },
+    {
+      "number": 6,
+      "name": "Turn 6",
+      "start": 0.26,
+      "end": 0.29
+    },
+    {
+      "number": 7,
+      "name": "Turn 7",
+      "start": 0.298,
+      "end": 0.315
+    },
+    {
+      "number": 8,
+      "name": "Turn 8",
+      "start": 0.33,
+      "end": 0.345
+    },
+    {
+      "number": 9,
+      "name": "Turn 9",
+      "start": 0.349,
+      "end": 0.362
+    },
+    {
+      "number": 10,
+      "name": "Turn 10",
+      "start": 0.383,
+      "end": 0.4
+    },
+    {
+      "number": 11,
+      "name": "Turn 11",
+      "start": 0.4467,
+      "end": 0.48
+    },
+    {
+      "number": 12,
+      "name": "Turn 12",
+      "start": 0.655,
+      "end": 0.6973947895791583
+    },
+    {
+      "number": 13,
+      "name": "Turn 13",
+      "start": 0.715,
+      "end": 0.7327
+    },
+    {
+      "number": 14,
+      "name": "Turn 14",
+      "start": 0.738,
+      "end": 0.749
+    },
+    {
+      "number": 15,
+      "name": "Turn 15",
+      "start": 0.758,
+      "end": 0.767
+    },
+    {
+      "number": 16,
+      "name": "Turn 16",
+      "start": 0.768,
+      "end": 0.789
+    },
+    {
+      "number": 17,
+      "name": "Turn 17",
+      "start": 0.81,
+      "end": 0.8367
+    },
+    {
+      "number": 18,
+      "name": "Turn 18",
+      "start": 0.85,
+      "end": 0.877
+    },
+    {
+      "number": 19,
+      "name": "Turn 19",
+      "start": 0.8967,
+      "end": 0.925
+    },
+    {
+      "number": 20,
+      "name": "Turn 20",
+      "start": 0.9514,
+      "end": 0.9817
+    }
+  ],
+  "6dc49cc9-df54-4c36-a524-9bbd028fb821": [
+    {
+      "number": 1,
+      "name": "Elf",
+      "start": 0.14,
+      "end": 0.2017
+    },
+    {
+      "number": 2,
+      "name": "Turn 2",
+      "start": 0.2018,
+      "end": 0.225
+    },
+    {
+      "number": 3,
+      "name": "Renault",
+      "start": 0.238,
+      "end": 0.3017
+    },
+    {
+      "number": 4,
+      "name": "Repsol",
+      "start": 0.3483,
+      "end": 0.3983
+    },
+    {
+      "number": 5,
+      "name": "Seat",
+      "start": 0.4367,
+      "end": 0.485
+    },
+    {
+      "number": 6,
+      "name": "Turn 6",
+      "start": 0.5017,
+      "end": 0.5217
+    },
+    {
+      "number": 7,
+      "name": "Wurth",
+      "start": 0.5317,
+      "end": 0.5605
+    },
+    {
+      "number": 8,
+      "name": "Turn 8",
+      "start": 0.565,
+      "end": 0.58
+    },
+    {
+      "number": 9,
+      "name": "Campsa",
+      "start": 0.6083,
+      "end": 0.6483
+    },
+    {
+      "number": 10,
+      "name": "La Caixa",
+      "start": 0.725,
+      "end": 0.7717
+    },
+    {
+      "number": 11,
+      "name": "Turn 11",
+      "start": 0.78,
+      "end": 0.7881
+    },
+    {
+      "number": 12,
+      "name": "Banc Sabadell",
+      "start": 0.793,
+      "end": 0.8317
+    },
+    {
+      "number": 13,
+      "name": "Europcar",
+      "start": 0.8537074148296593,
+      "end": 0.8783
+    },
+    {
+      "number": 14,
+      "name": "Turn 14",
+      "start": 0.8877755511022044,
+      "end": 0.9033
+    },
+    {
+      "number": 15,
+      "name": "Turn 15",
+      "start": 0.9034,
+      "end": 0.915
+    },
+    {
+      "number": 16,
+      "name": "Turn 16",
+      "start": 0.9333,
+      "end": 0.9593
+    }
+  ],
+  "6dcae99e-0666-47c5-8284-1624ccbfe598": [
+    {
+      "number": 1,
+      "name": "Rettifilo",
+      "start": 0.126,
+      "end": 0.169
+    },
+    {
+      "number": 2,
+      "name": "Rettifilo",
+      "start": 0.1691,
+      "end": 0.181
+    },
+    {
+      "number": 3,
+      "name": "Curva Grande",
+      "start": 0.237,
+      "end": 0.293
+    },
+    {
+      "number": 4,
+      "name": "Roggia",
+      "start": 0.34,
+      "end": 0.378
+    },
+    {
+      "number": 5,
+      "name": "Roggia",
+      "start": 0.3781,
+      "end": 0.394
+    },
+    {
+      "number": 6,
+      "name": "Lesmo 1",
+      "start": 0.428,
+      "end": 0.455
+    },
+    {
+      "number": 7,
+      "name": "Lesmo 2",
+      "start": 0.481,
+      "end": 0.514
+    },
+    {
+      "number": 8,
+      "name": "Ascari",
+      "start": 0.655,
+      "end": 0.7
+    },
+    {
+      "number": 9,
+      "name": "Ascari",
+      "start": 0.701,
+      "end": 0.71
+    },
+    {
+      "number": 10,
+      "name": "Ascari",
+      "start": 0.711,
+      "end": 0.73
+    },
+    {
+      "number": 11,
+      "name": "Parabolica",
+      "start": 0.86,
+      "end": 0.93
+    }
+  ],
+  "6f1bfae2-ddbc-4cc5-b28a-f2ff0ebccbd8": [
+    {
+      "number": 1,
+      "name": "Redgate",
+      "start": 0.0683,
+      "end": 0.13
+    },
+    {
+      "number": 2,
+      "name": "Turn 2",
+      "start": 0.16,
+      "end": 0.188
+    },
+    {
+      "number": 3,
+      "name": "Craner Curves",
+      "start": 0.211,
+      "end": 0.248
+    },
+    {
+      "number": 4,
+      "name": "Old Hairpin",
+      "start": 0.262,
+      "end": 0.312
+    },
+    {
+      "number": 5,
+      "name": "Turn 5",
+      "start": 0.344,
+      "end": 0.375
+    },
+    {
+      "number": 6,
+      "name": "Turn 6",
+      "start": 0.407,
+      "end": 0.428
+    },
+    {
+      "number": 7,
+      "name": "McLean's",
+      "start": 0.429,
+      "end": 0.473
+    },
+    {
+      "number": 8,
+      "name": "Coppice",
+      "start": 0.5183,
+      "end": 0.58
+    },
+    {
+      "number": 9,
+      "name": "Esses",
+      "start": 0.69,
+      "end": 0.7349
+    },
+    {
+      "number": 10,
+      "name": "Esses",
+      "start": 0.735,
+      "end": 0.748
+    },
+    {
+      "number": 11,
+      "name": "Melbourne Hairpin",
+      "start": 0.818,
+      "end": 0.87
+    },
+    {
+      "number": 12,
+      "name": "Goddards",
+      "start": 0.919,
+      "end": 0.973
+    }
+  ],
+  "88673aa8-5fca-492c-ad83-cbe1445a547f": [
+    {
+      "number": 1,
+      "name": "Piquet",
+      "start": 0.1083,
+      "end": 0.1623246492985972
+    },
+    {
+      "number": 2,
+      "name": "Hamilton",
+      "start": 0.2333,
+      "end": 0.28
+    },
+    {
+      "number": 3,
+      "name": "Forrás",
+      "start": 0.29,
+      "end": 0.313
+    },
+    {
+      "number": 4,
+      "name": "Mansell",
+      "start": 0.3967,
+      "end": 0.4288577154308617
+    },
+    {
+      "number": 5,
+      "name": "Mogyoród",
+      "start": 0.45,
+      "end": 0.4871
+    },
+    {
+      "number": 6,
+      "name": "Driving Center",
+      "start": 0.5267,
+      "end": 0.5517
+    },
+    {
+      "number": 7,
+      "name": "Driving Center",
+      "start": 0.5518,
+      "end": 0.564
+    },
+    {
+      "number": 8,
+      "name": "Buda",
+      "start": 0.58,
+      "end": 0.605
+    },
+    {
+      "number": 9,
+      "name": "Pest",
+      "start": 0.611,
+      "end": 0.634
+    },
+    {
+      "number": 10,
+      "name": "Duna",
+      "start": 0.659,
+      "end": 0.681
+    },
+    {
+      "number": 11,
+      "name": "Alesi",
+      "start": 0.69,
+      "end": 0.721
+    },
+    {
+      "number": 12,
+      "name": "Schumacher",
+      "start": 0.7835,
+      "end": 0.8217
+    },
+    {
+      "number": 13,
+      "name": "Senna",
+      "start": 0.847,
+      "end": 0.889
+    },
+    {
+      "number": 14,
+      "name": "Szisz",
+      "start": 0.91,
+      "end": 0.955
+    }
+  ]
+}
