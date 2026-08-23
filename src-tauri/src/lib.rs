@@ -7,6 +7,7 @@ mod tracking;
 mod utils;
 mod startup;
 mod analysis;
+mod corner_maps;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -29,6 +30,9 @@ use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
 use tracking::initialize_game_tracking;
 use startup::{initialize_startup_window, set_launch_on_system_startup};
 use analysis::reanalyze_session;
+use corner_maps::{
+    export_corner_map_record, import_corner_map_record, load_corner_map_record,
+};
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -90,7 +94,10 @@ pub fn run() {
             get_all_daily_challenges,
             get_overall_feedbacks,
             get_overall_scores,
-            reanalyze_session
+            reanalyze_session,
+            load_corner_map_record,
+            import_corner_map_record,
+            export_corner_map_record
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

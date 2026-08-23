@@ -1,4 +1,21 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
+
+const developerRoutes: Routes = environment.developerTools
+    ? [
+          {
+              path: 'corner-map-editor',
+              loadComponent: () =>
+                  import('./pages/corner-map-editor/corner-map-editor').then(
+                      (module) => module.CornerMapEditor,
+                  ),
+              canDeactivate: [
+                  (component: { canDeactivate: () => boolean }) =>
+                      component.canDeactivate(),
+              ],
+          },
+      ]
+    : [];
 
 export const routes: Routes = [
     {
@@ -54,6 +71,7 @@ export const routes: Routes = [
         loadComponent: () =>
             import('./pages/training/training').then((m) => m.Training),
     },
+    ...developerRoutes,
     {
         path: '',
         redirectTo: '/dashboard',

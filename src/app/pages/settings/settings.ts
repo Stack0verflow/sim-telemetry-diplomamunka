@@ -38,6 +38,8 @@ import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
 import { Game } from '../../shared/interfaces/Game';
 import { Common } from '../../shared/services/common';
 import { Startup } from '../../shared/services/startup';
+import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 
 @Component({
     selector: 'app-settings',
@@ -51,11 +53,13 @@ import { Startup } from '../../shared/services/startup';
         MatSliderModule,
         Selector,
         CapitalizePipe,
+        RouterLink,
     ],
     templateUrl: './settings.html',
     styleUrl: './settings.scss',
 })
 export class Settings implements OnInit {
+    developerToolsEnabled = environment.developerTools;
     currentUser = null;
     games: Game[] = [];
     showManualGameForm: boolean = false;

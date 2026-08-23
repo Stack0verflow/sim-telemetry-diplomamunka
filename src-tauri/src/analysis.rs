@@ -210,7 +210,7 @@ fn execute_analyzer(app_handle: &AppHandle, request_path: &Path) -> Result<Analy
 }
 
 // resolves the path to an analysis file, checking both the resource directory and the development directory
-fn resolve_analysis_file(app_handle: &AppHandle, file_name: &str) -> Option<PathBuf> {
+pub(crate) fn resolve_analysis_file(app_handle: &AppHandle, file_name: &str) -> Option<PathBuf> {
     // tries to find the file in the resource directory first
     let resource = app_handle
         .path()

@@ -1,4 +1,5 @@
 export const environment = {
+    developerTools: true,
     layoutOffsets: [
         {
             trackName: 'barcelona',

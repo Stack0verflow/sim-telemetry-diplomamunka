@@ -1,3 +1,5 @@
+import { Lap } from './Lap';
+
 export interface TyreTemperatures {
     front_left: number;
     front_right: number;
@@ -112,4 +114,16 @@ export interface CleanedTelemetry {
     session_id: string;
     lap_id: string;
     lap_type: 'out' | 'timed';
+}
+
+export interface LapTelemetryInput {
+    lap: Lap;
+    telemetry: CleanedTelemetry[];
+}
+
+export interface Sample {
+    position: number;
+    speed: number;
+    brake: number;
+    throttle: number;
 }

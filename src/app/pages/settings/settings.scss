@@ -240,6 +240,24 @@
     }
 }
 
+.developer-tool {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: style-definitions.$card-padding;
+
+    button {
+        flex: 0 0 auto;
+        color: style-definitions.$text-on-accent-color;
+        background-color: style-definitions.$main-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+    }
+}
+
 .unsaved-changes-popup {
     position: fixed;
     z-index: 1000;

@@ -13,7 +13,6 @@ import { User as UserService } from '../../shared/services/user';
 import { Common } from '../../shared/services/common';
 import { Lap } from '../../shared/interfaces/Lap';
 import { TrackLayoutSVG } from '../../shared/interfaces/TrackLayoutSVG';
-import { environment } from '../../../environments/environment';
 import { MatButtonModule } from '@angular/material/button';
 import { CleanedTelemetry } from '../../shared/interfaces/Telemetry';
 import { LapTimeFormatPipe } from '../../shared/pipes/lap-time-format-pipe';
@@ -28,6 +27,7 @@ import {
     TrackPathSegment,
     TrackUsageSegment,
 } from '../../shared/types/TrackLayoutDisplay';
+import { TrackMap as TrackMapService } from '../../shared/services/track-map';
 
 @Component({
     selector: 'app-lap-comparison',
@@ -89,6 +89,7 @@ export class LapComparison implements OnInit {
         private sessionService: SessionService,
         private userService: UserService,
         private unitConversionService: UnitConversion,
+        private trackMapService: TrackMapService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -160,10 +161,7 @@ export class LapComparison implements OnInit {
     }
 
     getTrackLayoutOffset(trackName: string): number {
-        return (
-            environment.layoutOffsets.find((o) => o.trackName === trackName)
-                ?.offset ?? 0
-        );
+        return this.trackMapService.getLayoutOffset(trackName);
     }
 
     getFilteredSessionStrings(isSelectorForLapA: boolean = false): string[] {
@@ -1262,27 +1260,24 @@ export class LapComparison implements OnInit {
 
     // converts a normalized segment into an actual track path length
     getSegmentDashArray(segment: TrackPathSegment): string {
-        const trackLength = this.trackPath?.nativeElement.getTotalLength() ?? 0;
-        const segmentLength = (segment.end - segment.start) * trackLength;
-
-        return `${segmentLength} ${trackLength}`;
+        return this.trackMapService.getSegmentDashArray(
+            this.trackPath?.nativeElement,
+            segment,
+        );
     }
 
     // moves the dashed overlay to the correct position on the track path
     getSegmentDashOffset(segment: TrackPathSegment): number {
-        const trackLength = this.trackPath?.nativeElement.getTotalLength() ?? 0;
-        const segmentStart = this.isTrackClockwise
-            ? 1 - segment.end
-            : segment.start;
-        const offsetStart = this.normalizeTrackPosition(
-            segmentStart + this.trackLayoutOffset,
+        return this.trackMapService.getSegmentDashOffset(
+            this.trackPath?.nativeElement,
+            segment,
+            this.isTrackClockwise,
+            this.trackLayoutOffset,
         );
-
-        return -(offsetStart * trackLength);
     }
 
     normalizeTrackPosition(position: number): number {
-        return ((position % 1) + 1) % 1;
+        return this.trackMapService.normalizePosition(position);
     }
 
     formatDeltaTime(deltaTimeInMillis: number): string {

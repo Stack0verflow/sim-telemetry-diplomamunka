@@ -2,8 +2,7 @@ use acc_shared_memory_rs::datatypes::{Vector3f, Wheels};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
+    collections::BTreeMap, path::PathBuf, sync::{Arc, Mutex},
 };
 use tauri::async_runtime::JoinHandle;
 
@@ -449,3 +448,14 @@ pub struct OverallScores {
     pub current_consistency_score: Option<i32>,
     pub previous_consistency_score: Option<i32>,
 }
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CornerDefinition {
+    pub number: u32,
+    pub name: String,
+    pub start: f64,
+    pub end: f64,
+}
+
+pub type CornerMapRecord = BTreeMap<String, Vec<CornerDefinition>>;

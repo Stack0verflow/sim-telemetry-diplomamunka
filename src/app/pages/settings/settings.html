@@ -428,6 +428,28 @@
             }
         </div>
     </app-card>
+
+    @if (developerToolsEnabled) {
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">code</mat-icon>
+                <h2 class="font-main text-no-margin">Developer Tools</h2>
+            </ng-container>
+
+            <div class="developer-tool margin-top-20">
+                <div>
+                    <h3 class="font-small text-no-margin">Corner Map Editor</h3>
+                    <p class="font-label text-secondary margin-0 margin-top-5">
+                        Generate, review and export corner regions from recorded telemetry
+                    </p>
+                </div>
+                <button mat-button routerLink="/corner-map-editor">
+                    <mat-icon>route</mat-icon>
+                    Open editor
+                </button>
+            </div>
+        </app-card>
+    }
 </section>
 
 @if (hasUnsavedChanges) {

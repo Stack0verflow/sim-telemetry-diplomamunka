@@ -28,8 +28,12 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(len(ANALYZER.moving_average([0, 1, 2, 3])), 4)
 
     def test_empty_corner_map_uses_fallback(self):
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json") as corner_map:
-            self.assertEqual(ANALYZER.load_corners(corner_map.name, "layout-1"), [])
+        # opening the file inside a temporary directory, because
+        # NamedTemporaryFile cannot be reopened while held on Windows
+        with tempfile.TemporaryDirectory() as directory:
+            corner_map = Path(directory) / "corner_maps.json"
+            corner_map.write_text("", encoding="utf-8")
+            self.assertEqual(ANALYZER.load_corners(str(corner_map), "layout-1"), [])
 
     # tests that the analyze function can process a complete session and returns a result with the expected structure
     def test_complete_session_contract(self):
