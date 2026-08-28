@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
-Deterministic, standard-library-only telemetry session analyzer | version 1
+Deterministic telemetry analysis with an optional local ML enhancement | version 2
 
-This module is invoked as a subprocess from Rust, and should not import any non-standard libraries.
-This analyzer is designed to be deterministic and reproducible, so that the same input always produces the same output.
-It is also designed to be robust against malformed or incomplete telemetry data, and will skip any laps that do not
-meet the minimum requirements for analysis.
+Version 1 remains standard-library-only and is always computed first.  Version 2
+imports its optional local dependencies only when a model is trained or loaded,
+any ML inference failure returns the complete deterministic result.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ import json
 import math
 import statistics
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -115,7 +115,7 @@ def value_at(sample: dict, key: str) -> float:
     return 0.0
 
 # reads a lap's telemetry data from a file, interpolates the values at the specified positions,
-# and returns a dictionary containing the lap's data and the interpolated values
+# and returns a dictionary containing the lap's data, the interpolated values and additional statistics
 def read_lap(lap: dict, positions: list[float]) -> dict | None:
     path = Path(lap["telemetry_path"])
 
@@ -126,6 +126,8 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
     # open the telemetry file, and read the samples
     opener = gzip.open if path.suffix == ".gz" else open
     samples: list[dict] = []
+    pit_samples = 0
+    flagged_samples = 0
     with opener(path, "rt", encoding="utf-8") as telemetry_file:
         for line in telemetry_file:
             try:
@@ -134,12 +136,26 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
                 speed = float(sample["physics"]["speed"])
                 if 0.0 <= position <= 1.0 and 0.0 <= speed <= 450.0:
                     samples.append(sample)
+                    session = sample.get("session", {})
+                    physics = sample.get("physics", {})
+
+                    if session.get("is_pitting") or session.get("is_in_pit_lane") or physics.get("is_pit_limiter_on"):
+                        pit_samples += 1
+
+                    flag = str(session.get("flag_type", "none")).strip().lower()
+                    if flag not in ("", "0", "none", "green", "no flag"):
+                        flagged_samples += 1
             except (ValueError, TypeError, KeyError, json.JSONDecodeError):
                 continue
 
     # if there are fewer than 100 samples, or if the samples do not cover at least 80% of the track, return None
     if len(samples) < 100:
         return None
+
+    # if there are pit samples or more than 5% of the samples are flagged, return None
+    if pit_samples > 0 or flagged_samples / len(samples) > 0.05:
+        return None
+
     covered = max(s["session"]["normalized_track_position"] for s in samples) - min(
         s["session"]["normalized_track_position"] for s in samples
     )
@@ -157,6 +173,7 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
         "brake": "physics.brake",
         "throttle": "physics.throttle",
         "speed": "physics.speed",
+        "gear": "physics.gear",
         "x": "session.car_coordinates.x",
         "z": "session.car_coordinates.z",
         "time": "elapsed_ms",
@@ -172,8 +189,34 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
     data["brake"] = moving_average(data["brake"])
     data["throttle"] = moving_average(data["throttle"])
 
-    # return a dictionary containing the lap's original data and the interpolated values
-    return {**lap, **data}
+    # nested helper function to find the most common value for a given key across all samples, with a fallback value if no valid values are found
+    # it is nested because this way it can directly access the samples variable
+    def most_common_value(key: str, fallback: str) -> str:
+        values = []
+        for sample in samples:
+            value: object = sample
+            # iterate the nested dictionary using the parts of the key, splitted by dots
+            for part in key.split("."):
+                value = value.get(part) if isinstance(value, dict) else None
+
+            if value not in (None, ""):
+                values.append(str(value))
+
+        return Counter(values).most_common(1)[0][0] if values else fallback
+
+    fuel_values = [value_at(sample, "physics.fuel") for sample in samples]
+    road_temperatures = [value_at(sample, "physics.road_temp") for sample in samples]
+
+    # return a dictionary containing the lap's original data, the interpolated values and additional statistics
+    return {
+        **lap,
+        **data,
+        "fuel": statistics.median(fuel_values) if fuel_values else 0.0,
+        "track_temperature": float(lap.get("track_temperature", statistics.median(road_temperatures) if road_temperatures else 0.0)),
+        "tyre_compound": most_common_value("session.tyre_compound", "unknown"),
+        "grip_level": str(lap.get("grip_level") or most_common_value("session.track_grip", "unknown")),
+        "rain_intensity": most_common_value("session.rain_intensity", "none"),
+    }
 
 # loads corner data from a JSON file
 # returns a list of corners for the specified layout_id,
@@ -520,12 +563,29 @@ def analyze(request: dict) -> dict:
         matching.sort(key=lambda item: (item["estimated_time_loss"] or 0, item["confidence"]), reverse=True)
         ranked.extend(matching[:3])
 
+    # if the request contains the required keys and corners are available, attempt to enhance the feedback using a local ML model
+    if all(request.get(key) for key in ("game_id", "car_id", "ended_at", "model_directory")) and corners:
+        try:
+            from ml_analyzer import enhance_feedback
+
+            ranked = enhance_feedback(request, corners, ranked, read_lap)
+        except Exception as error:
+            print(f"Feedback enhancement skipped: {error}", file=sys.stderr)
+
     return {"reference_lap_id": reference["id"], "metrics": metrics, "feedback": ranked}
+
+
+# trains local ML models
+def train(request: dict) -> dict:
+    from ml_analyzer import train as train_local_models
+
+    return train_local_models(request, read_lap, load_corners)
 
 # main function for command-line invocation
 # reads a JSON request from a file and writes the JSON result to stdout
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("analyze", "train"), default="analyze")
     parser.add_argument("--input", required=True)
     args = parser.parse_args()
     try:
@@ -537,7 +597,7 @@ def main() -> int:
                     f"Invalid analysis request file '{args.input}': {error}"
                 ) from error
 
-            result = analyze(request)
+            result = train(request) if args.mode == "train" else analyze(request)
         json.dump(result, sys.stdout, separators=(",", ":"))
         return 0
     # return an error to Rust if the analysis fails, so that the Rust code can handle it appropriately

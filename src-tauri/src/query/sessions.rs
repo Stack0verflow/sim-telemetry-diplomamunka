@@ -235,3 +235,53 @@ pub fn save_session(conn: &Connection, session: Session) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn has_newer_completed_session(conn: &Connection, game_id: &str, layout_id: &str, car_id: &str, ended_at: &str) -> Result<bool, String> {
+    // restrict the check to the exact game/layout/car model group
+    conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM sessions
+            WHERE game_id = ?1 AND layout_id = ?2 AND car_id = ?3
+            AND analysis_status = 'completed' AND ended_at > ?4
+        )",
+        params![game_id, layout_id, car_id, ended_at],
+        |row| row.get(0),
+    )
+    .map_err(|error| error.to_string())
+}
+
+pub fn get_training_session_headers(
+    conn: &Connection,
+    game_id: &str,
+    layout_id: &str,
+    car_id: &str,
+    ended_at: &str,
+    limit: i64
+) -> Result<Vec<(String, String, String)>, String> {
+    // return only completed sessions that existed by the target session's cutoff
+    let mut statement = conn
+        .prepare(
+            "SELECT id, ended_at, conditions FROM sessions
+            WHERE game_id = ?1 AND layout_id = ?2 AND car_id = ?3
+            AND analysis_status = 'completed' AND ended_at <= ?4
+            ORDER BY ended_at DESC LIMIT ?5",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let stored_sessions = statement
+        .query_map(
+            params![game_id, layout_id, car_id, ended_at, limit],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(stored_sessions)
+}

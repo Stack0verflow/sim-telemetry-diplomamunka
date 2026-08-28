@@ -385,23 +385,31 @@ pub struct SeedCar {
 }
 
 /* analysis */
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct AnalysisLapInput {
     pub id: String,
     pub lap_number: i32,
     pub lap_time: i32,
     pub is_valid: bool,
     pub track_conditions: String,
+    pub weather: String,
+    pub air_temperature: f32,
+    pub track_temperature: f32,
+    pub grip_level: String,
     pub telemetry_path: String,
 }
 
 #[derive(Serialize)]
 pub struct AnalysisInput {
     pub session_id: String,
+    pub game_id: String,
     pub layout_id: String,
+    pub car_id: String,
     pub layout_length: i32,
     pub conditions: String,
+    pub ended_at: String,
     pub corner_map_path: Option<String>,
+    pub model_directory: String,
     pub laps: Vec<AnalysisLapInput>,
 }
 
@@ -410,6 +418,31 @@ pub struct AnalysisOutput {
     pub reference_lap_id: Option<String>,
     pub metrics: Vec<AnalysisMetrics>,
     pub feedback: Vec<AnalysisFeedback>,
+}
+
+#[derive(Serialize)]
+pub struct AnalysisTrainingSessionInput {
+    pub session_id: String,
+    pub ended_at: String,
+    pub conditions: String,
+    pub laps: Vec<AnalysisLapInput>,
+}
+
+#[derive(Serialize)]
+pub struct AnalysisTrainingInput {
+    pub game_id: String,
+    pub layout_id: String,
+    pub car_id: String,
+    pub layout_length: i32,
+    pub corner_map_path: Option<String>,
+    pub model_directory: String,
+    pub sessions: Vec<AnalysisTrainingSessionInput>,
+}
+
+#[derive(Deserialize)]
+pub struct AnalysisTrainingOutput {
+    pub trained: bool,
+    pub reason: Option<String>,
 }
 
 #[derive(Serialize, Clone)]

@@ -9,6 +9,7 @@
 # Node
 /node_modules
 src-tauri/analysis/session_analyzer.exe
+src-tauri/analysis/__pycache__/
 npm-debug.log
 yarn-error.log
 
