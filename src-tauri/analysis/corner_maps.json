@@ -508,5 +508,121 @@
       "start": 0.91,
       "end": 0.955
     }
+  ],
+  "9f60d2da-229b-439d-b533-b98918ce9c52": [
+    {
+      "number": 1,
+      "name": "La Source",
+      "start": 0.0303,
+      "end": 0.0637
+    },
+    {
+      "number": 2,
+      "name": "Eau Rouge",
+      "start": 0.1387,
+      "end": 0.1503
+    },
+    {
+      "number": 3,
+      "name": "Raidillon",
+      "start": 0.1504,
+      "end": 0.168
+    },
+    {
+      "number": 4,
+      "name": "Raidillon",
+      "start": 0.1681,
+      "end": 0.185
+    },
+    {
+      "number": 5,
+      "name": "Les Combes",
+      "start": 0.317,
+      "end": 0.3487
+    },
+    {
+      "number": 6,
+      "name": "Les Combes",
+      "start": 0.3488,
+      "end": 0.36
+    },
+    {
+      "number": 7,
+      "name": "Malmedy",
+      "start": 0.366,
+      "end": 0.383
+    },
+    {
+      "number": 8,
+      "name": "Bruxelles",
+      "start": 0.4087,
+      "end": 0.448
+    },
+    {
+      "number": 9,
+      "name": "Speaker's",
+      "start": 0.459,
+      "end": 0.48
+    },
+    {
+      "number": 10,
+      "name": "Pouhon",
+      "start": 0.5253,
+      "end": 0.557
+    },
+    {
+      "number": 11,
+      "name": "Pouhon",
+      "start": 0.5571,
+      "end": 0.59
+    },
+    {
+      "number": 12,
+      "name": "Les Fagnes",
+      "start": 0.6187,
+      "end": 0.6503
+    },
+    {
+      "number": 13,
+      "name": "Les Fagnes",
+      "start": 0.6504,
+      "end": 0.672
+    },
+    {
+      "number": 14,
+      "name": "Campus",
+      "start": 0.688,
+      "end": 0.711
+    },
+    {
+      "number": 15,
+      "name": "Stavelot",
+      "start": 0.724,
+      "end": 0.755
+    },
+    {
+      "number": 16,
+      "name": "Paul Frere Curve",
+      "start": 0.82,
+      "end": 0.847
+    },
+    {
+      "number": 17,
+      "name": "Blanchimont",
+      "start": 0.864,
+      "end": 0.892
+    },
+    {
+      "number": 18,
+      "name": "Bus Stop Chicane",
+      "start": 0.9353,
+      "end": 0.961
+    },
+    {
+      "number": 19,
+      "name": "Bus Stop Chicane",
+      "start": 0.9611,
+      "end": 0.974
+    }
   ]
 }
