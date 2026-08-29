@@ -1,0 +1,105 @@
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Setup Manager</h1>
+        <p class="font-small text-secondary">Manage and optimize your car setups</p>
+    </div>
+    <button id="compare-setups-button" mat-button routerLink="/setup-comparison" [disabled]="setupsToCompare.length === 0">
+        <mat-icon>balance</mat-icon>Compare Setups ({{ setupsToCompare.length }})
+    </button>
+</section>
+
+<app-filter-card
+    [gameNames]="getGameNames()"
+    [trackNames]="getTrackNames()"
+    [carNames]="getCarNames()"
+    [conditionNames]="getConditionNames()"
+    (selectedGame)="updateSelectedGame($event)"
+    (selectedTrack)="updateSelectedTrack($event)"
+    (selectedCar)="updateSelectedCar($event)"
+    (selectedConditions)="updateSelectedConditions($event)"
+></app-filter-card>
+
+<p id="setup-counter" class="font-small text-secondary">Showing {{ getSetupDataSource().data.length }} of {{ setups.length }} setups</p>
+
+<section id="setups-content">
+    <table mat-table [dataSource]="getSetupDataSource()" matSort>
+        <ng-container matColumnDef="favorite">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by favorite">
+                Fav.
+            </th>
+            <td mat-cell *matCellDef="let element">
+                @if (isSetupFavorite(element)) {
+                    <mat-icon class="favorite-icon">favorite</mat-icon>
+                } @else {
+                    <mat-icon>favorite_border</mat-icon>
+                }
+            </td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by name">
+                Name
+            </th>
+            <td mat-cell *matCellDef="let element" class="font-small"> {{ element.name }} </td>
+        </ng-container>
+
+        <ng-container matColumnDef="game">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by game">
+                Game
+            </th>
+            <td mat-cell *matCellDef="let element" class="font-small"> {{ getGameAbbreviationById(element.game_id) }} </td>
+        </ng-container>
+
+        <ng-container matColumnDef="track">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by track">
+                Track
+            </th>
+            <td mat-cell *matCellDef="let element" class="font-small"> {{ getTrackAbbreviationById(element.track_id) }} </td>
+        </ng-container>
+
+        <ng-container matColumnDef="car">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by car">
+                Car
+            </th>
+            <td mat-cell *matCellDef="let element" class="font-small"> {{ getCarName(element.car_id) }} </td>
+        </ng-container>
+
+        <ng-container matColumnDef="conditions">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by conditions">
+                Conditions
+            </th>
+            <td mat-cell *matCellDef="let element" class="font-small"> {{ element.conditions | capitalize }} </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by status">
+                Status
+            </th>
+            <td mat-cell *matCellDef="let element">
+                @if (element.is_synced) {
+                    <mat-icon fontSet="material-icons-outlined" class="cloud-icon" title="Synchronized to cloud">cloud</mat-icon>
+                }
+            </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" (click)="selectSetup(row)"></tr>
+    </table>
+
+    @if (selectedSetup) {
+        <app-setup-card
+            [setup]="selectedSetup"
+            [favoriteSetups]="favoriteSetups"
+            [setupsToCompare]="setupsToCompare"
+            [gameName]="getGameAbbreviationById(selectedSetup.game_id)"
+            [trackName]="getTrackAbbreviationById(selectedSetup.track_id)"
+            [carName]="getCarName(selectedSetup.car_id ?? '')"
+            animate.enter="enter-animation"
+            (close)="clearSelectedSetup()"
+            (updateSyncStatus)="updateSyncStatus($event)"
+            (updateFavoriteSetups)="updateFavoriteSetups($event)"
+            (updateCompareStatus)="updateSetupsToCompare($event)"
+            (delete)="deleteSetup()"
+        ></app-setup-card>
+    }
+</section>

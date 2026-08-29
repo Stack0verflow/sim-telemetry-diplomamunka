@@ -1,0 +1,51 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: style-definitions.$small-card-padding;
+
+    #selector {
+        display: flex;
+        column-gap: style-definitions.$small-card-padding;
+        align-items: center;
+
+        mat-icon {
+            padding-top: style-definitions.$selector-padding;
+            color: style-definitions.$main-color;
+        }
+
+        app-selector {
+            width: style-definitions.$selector-base-width;
+        }
+    }
+}
+
+#profile-cards, #training-cards {
+    margin-top: style-definitions.$small-card-padding;
+}
+
+#profile-cards {
+    mat-list-item {
+        mat-icon {
+            scale: 0.7;
+            margin-left: 0;
+        }
+
+        .message {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+        }
+    }
+}
+
+::ng-deep .mdc-list-item {
+    height: auto !important;
+    align-items: flex-start;
+}
+
+::ng-deep .mdc-list-item__content {
+    white-space: normal;
+}

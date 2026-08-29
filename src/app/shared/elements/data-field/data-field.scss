@@ -1,0 +1,19 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.data-field {
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+
+    .data-field-title {
+        display: flex;
+        column-gap: 10px;
+        justify-content: flex-start;
+        align-items: center;
+
+        mat-icon {
+            scale: 1.2;
+            color: style-definitions.$main-color;
+        }
+    }
+}

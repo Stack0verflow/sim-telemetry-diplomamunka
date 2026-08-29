@@ -1,0 +1,124 @@
+@use '../../../utilities/style-definitions.scss';
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: style-definitions.$small-card-padding;
+
+    #start-session-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+#retry-analysis-button {
+    background-color: style-definitions.$main-color;
+    color: style-definitions.$text-on-accent-color;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
+.confidence-reveal {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px dotted currentColor;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &.confidence-visible {
+        border-bottom-color: transparent;
+    }
+
+    &:focus-visible {
+        border-radius: 2px;
+        outline: 2px solid style-definitions.$main-color;
+        outline-offset: 2px;
+    }
+}
+
+#lap-times-chart {
+    apx-chart {
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+:host ::ng-deep .apexcharts-menu {
+    background-color: style-definitions.$dark-gray-4;
+}
+
+:host ::ng-deep .apexcharts-menu-item {
+  color: style-definitions.$text-main-color !important;
+}
+
+:host ::ng-deep .apexcharts-menu-item:hover {
+  background: style-definitions.$medium-gray !important;
+}
+
+#overall-scores {
+    display: flex;
+    column-gap: 40px;
+    align-items: center;
+    justify-content: center;
+
+    .score {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        align-items: center;
+    }
+}
+
+.metrics-grid, .feedback-grid {
+    grid-auto-rows: 1fr;
+
+    .metrics-card, .feedback-card {
+        display: grid;
+    }
+}
+
+mat-list-item {
+    height: auto !important;
+
+    mat-icon {
+        scale: 0.7;
+        margin-left: 0;
+    }
+
+    div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    [matListItemTitle],
+    [matListItemLine] {
+        font-size: var(--font-small);
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        overflow-wrap: anywhere;
+    }
+
+    [matListItemLine] {
+        color: style-definitions.$secondary-color;
+        margin-top: calc(style-definitions.$small-card-padding / 4);
+    }
+}
+
+table {
+    margin-top: style-definitions.$small-card-padding;
+    background-color: transparent;
+    border: none !important;
+
+    tr.fastest {
+        background-color: rgba(style-definitions.$purple, 0.08);
+    }
+
+    td.fastest {
+        color: style-definitions.$purple;
+        font-weight: bold;
+    }
+}

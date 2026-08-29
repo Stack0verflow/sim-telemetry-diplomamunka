@@ -1,0 +1,11 @@
+<div class="card {{ customClassList }}">
+    @if(hasTitle) {
+        <div class="card-header {{ cardHeaderCustomClassList }}">
+            <ng-content select="[card-header]"></ng-content>
+        </div>
+    }
+
+    <div class="card-content {{ cardContentCustomClassList }}">
+        <ng-content></ng-content>
+    </div>
+</div>

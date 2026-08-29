@@ -1,0 +1,98 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.setup-card {
+    background-color: style-definitions.$dark-gray-3;
+    padding: style-definitions.$small-card-padding;
+    border-radius: style-definitions.$standard-border-radius;
+    border: 1px style-definitions.$medium-gray solid;
+    box-sizing: border-box;
+    width: style-definitions.$setup-card-width;
+}
+
+.setup-card-header {
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+
+    section {
+        display: flex;
+
+        &.title-section {
+            justify-content: space-between;
+
+            div {
+                display: flex;
+                align-items: center;
+                column-gap: 10px;
+            }
+
+            .icons {
+                column-gap: 10px;
+
+                mat-icon {
+                    color: style-definitions.$light-gray;
+                }
+
+                button:hover mat-icon {
+                    color: style-definitions.$main-color-hover;
+                }
+            }
+
+            .synced mat-icon {
+                color: style-definitions.$blue;
+            }
+
+            .favorite mat-icon {
+                color: style-definitions.$main-color;
+            }
+
+            .comparing mat-icon {
+                color: style-definitions.$yellow;
+            }
+
+            .change-setup-button {
+                color: style-definitions.$text-main-color;
+
+                &:hover {
+                    background-color: style-definitions.$medium-gray !important;
+                }
+            }
+        }
+
+        &.tags-section {
+            display: flex;
+            column-gap: 10px;
+
+            div {
+                background-color: style-definitions.$dark-gray-2;
+                padding: calc(style-definitions.$small-card-padding / 4) calc(style-definitions.$small-card-padding / 2);
+                border-radius: style-definitions.$standard-border-radius;
+                border: 1px style-definitions.$medium-gray solid;
+            }
+        }
+    }
+}
+
+.setup-card-content {
+    margin-top: style-definitions.$small-card-padding;
+
+    mat-expansion-panel {
+        border-top: 1px style-definitions.$medium-gray solid;
+        border-radius: 0;
+    }
+
+    .expansion-panel-content {
+        display: flex;
+        flex-direction: column;
+        row-gap: 5px;
+    }
+
+    .setup-values {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .value-different {
+        color: style-definitions.$main-color;
+    }
+}

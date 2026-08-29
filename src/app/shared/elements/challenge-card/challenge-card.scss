@@ -1,0 +1,48 @@
+@use '../../../../utilities/style-definitions.scss';
+
+.challenge-card {
+    background-color: style-definitions.$dark-gray-2;
+    padding: style-definitions.$small-card-padding;
+    margin: style-definitions.$small-card-padding 0;
+    border-radius: style-definitions.$standard-border-radius;
+    border: 1px style-definitions.$medium-gray solid;
+    display: flex;
+    column-gap: style-definitions.$small-card-padding;
+    align-items: center;
+}
+
+.finished {
+    color: style-definitions.$green;
+}
+
+.card-data {
+    flex: 1;
+
+    .challenge-card-content {
+        display: flex;
+        flex-direction: column;
+        row-gap: 5px;
+
+        .progress-bar-labels {
+            display: flex;
+            justify-content: space-between;
+        }
+    }
+
+    .challenge-card-footer {
+        display: flex;
+        column-gap: style-definitions.$small-card-padding;
+
+        div {
+            display: flex;
+            align-items: center;
+            column-gap: 5px;
+            color: style-definitions.$text-secondary-color;
+        }
+    }
+
+}
+
+::ng-deep .complete .mdc-linear-progress__bar-inner {
+    border-color: style-definitions.$green;
+}

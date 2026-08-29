@@ -8,6 +8,8 @@
 
 # Node
 /node_modules
+src-tauri/analysis/session_analyzer.exe
+src-tauri/analysis/__pycache__/
 npm-debug.log
 yarn-error.log
 
@@ -33,6 +35,7 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/htmlcov
 /libpeerconnection.log
 testem.log
 /typings

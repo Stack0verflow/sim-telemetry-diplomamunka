@@ -1,0 +1,14 @@
+<div class="stat-card">
+    <div class="stat-card-title">
+        <mat-icon fontSet="material-icons-outlined">{{ titleIcon }}</mat-icon>
+        <h3 class="font-main text-no-margin text-normal text-secondary">{{ titleText }}</h3>
+    </div>
+    <div class="stat-card-data">
+        <p class="font-h2 text-no-margin text-accent">{{ getStatText() }}</p>
+        @if (hasComparison()) {
+            <div class="improvement {{ getStatImprovementClass() }}">
+                <p class="font-label text-no-margin text-on-accent">{{ getStatImprovement() }}</p>
+            </div>
+        }
+    </div>
+</div>

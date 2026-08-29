@@ -1,0 +1,137 @@
+@use "sass:list";
+
+/* Universal colors */
+$white: #f9f9f9;
+$dark-gray: #09090b;
+$blue: #2b7fff;
+$darker-blue: #1f6fe0;
+$purple: #9c47ec;
+$darker-purple: #853bd1;
+$yellow: rgb(220, 220, 14);
+$green: rgb(20, 119, 20);
+$darker-green: #106510;
+$dark-green: rgb(15, 67, 15);
+$red: #fb2c36;
+$darker-red: #bc0912;
+$dark-red: #650d11;
+$orange: rgb(255, 145, 0);
+$darker-orange: #dc7d00;
+
+/* Theme colors */
+$dark-theme-levels: (
+    #09090b,
+    #18181b,
+    #202022,
+    #27272a,
+    #313131,
+    #444444,
+    #888888,
+    $white
+);
+
+$light-theme-levels: (
+    $white,
+    #f2f2f2,
+    #e8e8e8,
+    #dedede,
+    #d0d0d0,
+    #b8b8b8,
+    #666666,
+    #18181b
+);
+
+@mixin theme-levels($levels) {
+    @for $index from 1 through list.length($levels) {
+        --theme-level-#{$index}: #{list.nth($levels, $index)};
+    }
+}
+
+@mixin accent-colors($main, $hover) {
+    --main-color: #{$main};
+    --main-color-hover: #{$hover};
+}
+
+/* Runtime theme levels and compatibility aliases for existing component styles. */
+$theme-level-1: var(--theme-level-1);
+$theme-level-2: var(--theme-level-2);
+$theme-level-3: var(--theme-level-3);
+$theme-level-4: var(--theme-level-4);
+$theme-level-5: var(--theme-level-5);
+$theme-level-6: var(--theme-level-6);
+$theme-level-7: var(--theme-level-7);
+$theme-level-8: var(--theme-level-8);
+
+$dark-gray-1: $theme-level-1;
+$dark-gray-2: $theme-level-2;
+$dark-gray-3: $theme-level-3;
+$dark-gray-4: $theme-level-4;
+$dark-gray-5: $theme-level-5;
+$medium-gray: $theme-level-6;
+$light-gray: $theme-level-7;
+
+/* Application colors */
+$main-color: var(--main-color);
+$main-color-hover: var(--main-color-hover);
+$secondary-color: $light-gray;
+$secondary-color-hover: $medium-gray;
+
+$text-main-color: $theme-level-8;
+$text-secondary-color: $theme-level-7;
+$text-accent-color: $main-color;
+$text-on-accent-color: $white;
+
+/* Element sizes */
+$main-component-padding: 30px;
+$card-padding: 30px;
+$small-card-padding: 20px;
+$small-card-min-width: 250px;
+$data-card-padding: 15px;
+$button-base-height: 42px;
+$input-height: 40px;
+
+$input-padding: 8px;
+$selector-padding: 8px;
+$selector-base-width: 500px;
+$selector-dropdown-max-height: 400px;
+$data-row-gap: 10px;
+$progress-bar-height: 10px;
+
+$setup-card-width: 600px;
+$rev-bar-height: 40px;
+$status-light-height: 24px;
+$flag-height: 20px;
+$accent-color-selector-width: 40px;
+
+$menu-width: 300px;
+$menu-closed-width: 90px;
+$menu-section-height: 110px;
+$session-date-width: 90px;
+$lap-times-height: 190px;
+$track-map-gap: 150px;
+
+$game-icon-height: 30px;
+
+/* Font sizes */
+$font-sizes: (
+    xxl: (46px, calc(1.7rem + 2.4vw), 56px),
+    xl: (36px, calc(1.6rem + 2.2vw), 46px),
+    h1: (26px, calc(1.5rem + 2vw), 36px),
+    h2: (22px, calc(1.3rem + 1.5vw), 26px),
+    h3: (20px, calc(1.2rem + 1vw), 23px),
+    main: (18px, calc(1rem + 0.8vw), 20px),
+    small: (15px, calc(0.9rem + 0.5vw), 17px),
+    label: (14px, calc(0.8rem + 0.3vw), 15px)
+);
+
+:root {
+    @each $name, $values in $font-sizes {
+        --font-#{$name}: clamp(
+        #{list.nth($values, 1)},
+        #{list.nth($values, 2)},
+        #{list.nth($values, 3)}
+        );
+    }
+}
+
+/* Other styles */
+$standard-border-radius: 12px;

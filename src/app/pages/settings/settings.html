@@ -1,0 +1,460 @@
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Settings</h1>
+        <p class="font-small text-secondary">Configure your telemetry preferences and application behavior</p>
+    </div>
+</section>
+
+<section id="settings-section">
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">settings</mat-icon>
+            <h2 class="font-main text-no-margin">General</h2>
+        </ng-container>
+
+        <div class="settings margin-top-20">
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Launch on system startup</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Automatically start the app when your computer boots
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    aria-label="Launch on system startup"
+                    [checked]="settings.launch_on_system_startup"
+                    (change)="updateSetting('launch_on_system_startup', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Launch in the background on system startup</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Minimize the app to system tray when your computer boots
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    aria-label="Launch in the background on system startup"
+                    [checked]="settings.launch_in_background_on_system_startup"
+                    [disabled]="!settings.launch_on_system_startup"
+                    (change)="updateSetting('launch_in_background_on_system_startup', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Minimize to system tray</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Keep app running in background when minimized
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    aria-label="Minimize to system tray"
+                    [checked]="settings.minimize_to_system_tray"
+                    (change)="updateSetting('minimize_to_system_tray', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Enable sound effects</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Enable sound effects for notifications and alerts
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    aria-label="Enable sound effects"
+                    [checked]="settings.enable_sound_effects"
+                    (change)="updateSetting('enable_sound_effects', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="grid-2-cols">
+                <div>
+                    <h3 class="font-small text-no-margin">Unit system</h3>
+                    <app-selector
+                        [options]="unitOptions"
+                        [selectedOption]="settings.unit"
+                        (selectedChange)="updateUnit($event)"
+                    ></app-selector>
+                </div>
+
+                <div>
+                    <h3 class="font-small text-no-margin">Language</h3>
+                    <app-selector
+                        [options]="languageOptions"
+                        [selectedOption]="settings.language"
+                        (selectedChange)="updateLanguage($event)"
+                    ></app-selector>
+                </div>
+            </div>
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">palette</mat-icon>
+            <h2 class="font-main text-no-margin">Appearance</h2>
+        </ng-container>
+
+        <div class="settings margin-top-20">
+            <div class="appearance-setting">
+                <h3 class="font-small text-no-margin">Theme</h3>
+                <div class="grid-2-cols">
+                    @for (theme of themeOptions; track theme) {
+                        <button
+                            class="theme-option"
+                            [class.selected]="settings.theme === theme"
+                            (click)="updateSetting('theme', theme)"
+                        >
+                            <span
+                                class="theme-preview"
+                                [class.theme-preview-light]="theme === 'light'"
+                                [class.theme-preview-dark]="theme === 'dark'"
+                            ></span>
+                            <span class="font-small text-bold">{{ theme | capitalize }}</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="appearance-setting">
+                <h3 class="font-small text-no-margin">Accent color</h3>
+                <div class="accent-color-options">
+                    @for (color of accentColorOptions; track color) {
+                        <button
+                            class="accent-color-option"
+                            [class.selected]="settings.accent_color === color"
+                            [attr.data-color]="color"
+                            (click)="updateSetting('accent_color', color)"
+                        ></button>
+                    }
+                </div>
+            </div>
+
+            <div class="appearance-setting">
+                <div class="font-size-heading">
+                    <h3 class="font-small text-no-margin">Font size</h3>
+                    <span class="font-label text-secondary">{{ settings.font_size }}px</span>
+                </div>
+                <mat-slider
+                    class="margin-0"
+                    [min]="fontSizeMin"
+                    [max]="fontSizeMax"
+                    [step]="1"
+                >
+                    <input
+                        matSliderThumb
+                        [value]="settings.font_size"
+                        (valueChange)="updateSetting('font_size', $event)"
+                    />
+                </mat-slider>
+                <div class="font-size-range">
+                    <span class="font-label text-secondary">Small</span>
+                    <span class="font-label text-secondary">Large</span>
+                </div>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Show animations</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Enable smooth transitions and effects
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    [checked]="settings.show_animations"
+                    (change)="updateSetting('show_animations', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Show confidence on analysis</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Display confidence levels for analysis results
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    [checked]="settings.show_confidence_on_analysis"
+                    (change)="updateSetting('show_confidence_on_analysis', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">sensors</mat-icon>
+            <h2 class="font-main text-no-margin">Telemetry</h2>
+        </ng-container>
+
+        <div class="settings margin-top-20">
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Auto detect installed games</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Automatically find installed racing games when the app starts
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    [checked]="settings.auto_detect_games"
+                    (change)="updateSetting('auto_detect_games', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div class="toggle-setting">
+                <div>
+                    <h3 class="font-small text-no-margin">Auto start sessions</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Automatically begin recording telemetry data when you enter an event
+                    </p>
+                </div>
+                <mat-slide-toggle
+                    [checked]="settings.session_auto_start"
+                    (change)="updateSetting('session_auto_start', $event.checked)"
+                ></mat-slide-toggle>
+            </div>
+
+            <div>
+                <h3 class="font-small text-no-margin">Sampling rate</h3>
+                <app-selector
+                    [options]="getSamplingRateOptionTexts()"
+                    [dataObjects]="samplingRateOptions"
+                    [selectedOption]="getDefaultSamplingRateText()"
+                    (selectedChange)="updateSamplingRate($event)"
+                ></app-selector>
+            </div>
+        </div>
+    </app-card>
+
+    <app-card id="installed-games">
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
+            <h2 class="font-main text-no-margin">Installed Games</h2>
+        </ng-container>
+
+        <div class="settings installed-games-settings margin-top-20">
+            @if (getInstalledGames().length === 0) {
+                <p class="font-small text-secondary text-no-margin">
+                    No installed games were found.
+                </p>
+            }
+
+            @for (game of getInstalledGames(); track game.id) {
+                <div class="game-location-setting">
+                    <label class="font-label text-bold" [for]="'game-location-' + game.id">
+                        {{ game.name }}
+                    </label>
+                    <div class="game-location-row">
+                        <mat-form-field
+                            class="input-field"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <input
+                                matInput
+                                [id]="'game-location-' + game.id"
+                                [value]="game.location"
+                                (change)="updateInstalledGameLocation(game, $event)"
+                            />
+                        </mat-form-field>
+                        <button
+                            class="folder-picker-button"
+                            mat-icon-button
+                            (click)="selectInstalledGameFolder(game)"
+                        >
+                            <mat-icon fontSet="material-icons-outlined">folder_open</mat-icon>
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (showManualGameForm) {
+                <div class="manual-game-form">
+                    <div>
+                        <h3 class="font-small">Game name</h3>
+                        <app-selector
+                            [options]="getNotInstalledGameNames()"
+                            [dataObjects]="getNotInstalledGames()"
+                            [selectedOption]="getSelectedManualGameName()"
+                            placeholder="Select a game"
+                            (selectedChange)="selectManualGame($event)"
+                        ></app-selector>
+                    </div>
+
+                    <div>
+                        <h3 class="font-small margin-top-20">Game folder</h3>
+                        <div class="game-location-row">
+                            <mat-form-field
+                                class="input-field"
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                            >
+                                <input
+                                    matInput
+                                    placeholder="Enter game folder path"
+                                    [value]="manualGameLocation"
+                                    (input)="updateManualGameLocation($event)"
+                                />
+                            </mat-form-field>
+                            <button
+                                class="folder-picker-button"
+                                mat-icon-button
+                                (click)="selectManualGameFolder()"
+                            >
+                                <mat-icon fontSet="material-icons-outlined">folder_open</mat-icon>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="manual-game-actions margin-top-20">
+                        <button
+                            mat-button
+                            class="cancel-selected-game-button"
+                            (click)="closeManualGameForm()"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            mat-button
+                            class="add-selected-game-button"
+                            [disabled]="!canAddManualGame()"
+                            (click)="addManualGame()"
+                        >
+                            Add game
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (getNotInstalledGames().length > 0) {
+                <button
+                    class="add-game-manually-button"
+                    mat-button
+                    [disabled]="showManualGameForm"
+                    (click)="openManualGameForm()"
+                >
+                    <mat-icon>add</mat-icon>
+                    Add game manually
+                </button>
+            }
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">smart_toy</mat-icon>
+            <h2 class="font-main text-no-margin">AI Coach</h2>
+        </ng-container>
+
+        <div class="settings margin-top-20">
+            <div>
+                <h3 class="font-small text-no-margin">Feedback detail level</h3>
+                <app-selector
+                    [options]="feedbackDetailOptions"
+                    [selectedOption]="settings.feedback_detail_level"
+                    (selectedChange)="updateFeedbackDetail($event)"
+                ></app-selector>
+            </div>
+
+            <div>
+                <h3 class="font-small text-no-margin">Coaching style</h3>
+                <app-selector
+                    [options]="coachingStyleOptions"
+                    [selectedOption]="settings.coaching_style"
+                    (selectedChange)="updateCoachingStyle($event)"
+                ></app-selector>
+            </div>
+
+            <div>
+                <h3 class="font-small text-no-margin">Training plan intensity</h3>
+                <app-selector
+                    [options]="trainingPlanIntensityOptions"
+                    [selectedOption]="settings.training_plan_intensity"
+                    (selectedChange)="updateTrainingPlanIntensity($event)"
+                ></app-selector>
+            </div>
+        </div>
+    </app-card>
+
+    <app-card>
+        <ng-container card-header>
+            <mat-icon fontSet="material-icons-outlined">person</mat-icon>
+            <h2 class="font-main text-no-margin">Account & Sync</h2>
+        </ng-container>
+
+        <div class="settings margin-top-20">
+            @if (currentUser) {
+                <div class="toggle-setting">
+                    <div>
+                        <h3 class="font-small text-no-margin">Auto sync telemetry data</h3>
+                        <p class="font-label text-secondary text-no-margin">
+                            Automatically upload sessions to the cloud
+                        </p>
+                    </div>
+                    <mat-slide-toggle
+                        aria-label="Auto sync telemetry data"
+                        [checked]="settings.auto_sync_telemetry_data"
+                        (change)="updateSetting('auto_sync_telemetry_data', $event.checked)"
+                    ></mat-slide-toggle>
+                </div>
+
+                @if (settings.auto_sync_telemetry_data) {
+                    <div>
+                        <h3 class="font-small text-no-margin">Sync interval</h3>
+                        <app-selector
+                            [options]="syncIntervalOptions"
+                            [selectedOption]="settings.sync_interval"
+                            (selectedChange)="updateSyncInterval($event)"
+                        ></app-selector>
+                    </div>
+                }
+            } @else {
+                <p class="font-small text-no-margin">Log in to your profile to access community features and data sync. However, you can customize your guest username in the meantime.</p>
+                <mat-form-field
+                    class="input-field"
+                    appearance="outline"
+                    subscriptSizing="dynamic"
+                >
+                    <input
+                        matInput
+                        placeholder="Enter guest username"
+                        [value]="guestUsername"
+                        (input)="updateGuestUsername($event)"
+                    />
+                </mat-form-field>
+            }
+        </div>
+    </app-card>
+
+    @if (developerToolsEnabled) {
+        <app-card>
+            <ng-container card-header>
+                <mat-icon fontSet="material-icons-outlined">code</mat-icon>
+                <h2 class="font-main text-no-margin">Developer Tools</h2>
+            </ng-container>
+
+            <div class="developer-tool margin-top-20">
+                <div>
+                    <h3 class="font-small text-no-margin">Corner Map Editor</h3>
+                    <p class="font-label text-secondary margin-0 margin-top-5">
+                        Generate, review and export corner regions from recorded telemetry
+                    </p>
+                </div>
+                <button mat-button routerLink="/corner-map-editor">
+                    <mat-icon>route</mat-icon>
+                    Open editor
+                </button>
+            </div>
+        </app-card>
+    }
+</section>
+
+@if (hasUnsavedChanges) {
+    <div class="unsaved-changes-popup">
+        <span class="font-small">Unsaved changes were made</span>
+        <button mat-button (click)="saveSettings()">Save</button>
+    </div>
+}

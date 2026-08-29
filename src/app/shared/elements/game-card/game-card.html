@@ -1,0 +1,29 @@
+<div class="game-card">
+    <section class="card-header">
+        <img src="assets/game-icons/{{ game.abbreviation | removeWhiteSpace | lowercase }}.png" alt="{{ game.name }} icon"/>
+        <h2 class="font-main text-no-margin">{{ game.abbreviation }}</h2>
+        @if (game.version) {
+            <p class="font-label text-no-margin text-secondary">v{{ game.version }}</p>
+        }
+    </section>
+
+    <section class="card-content">
+        <div>
+            <p class="font-small text-secondary">Last played</p>
+            <p class="font-small">{{ getLastPlayedDate() | getDateSince: true }}</p>
+        </div>
+        <div>
+            <p class="font-small text-secondary">Sessions</p>
+            <p class="font-small">{{ getSessionNumber() }}</p>
+        </div>
+    </section>
+
+    <section class="card-actions">
+        <button matMiniFab class="play-button" (click)="startGame()" title="Start game">
+            <mat-icon>play_arrow</mat-icon>
+        </button>
+        <button matMiniFab class="settings-button" routerLink="/settings" fragment="installed-games" title="Navigate to game settings">
+            <mat-icon>settings</mat-icon>
+        </button>
+    </section>
+</div>

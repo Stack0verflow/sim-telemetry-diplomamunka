@@ -1,1 +1,499 @@
-/* Global styles */
+@use 'utilities/style-definitions.scss';
+@use '@angular/material' as mat;
+
+$directions: top, right, bottom, left;
+
+html {
+  @include mat.theme((
+    color: (
+      primary: mat.$cyan-palette,
+      tertiary: mat.$orange-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+:root,
+:root[data-theme='dark'] {
+    @include style-definitions.theme-levels(style-definitions.$dark-theme-levels);
+    color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+    @include style-definitions.theme-levels(style-definitions.$light-theme-levels);
+    color-scheme: light;
+}
+
+:root,
+:root[data-accent-color='red'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$red,
+        style-definitions.$darker-red
+    );
+}
+
+:root[data-accent-color='orange'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$orange,
+        style-definitions.$darker-orange
+    );
+}
+
+:root[data-accent-color='green'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$green,
+        style-definitions.$darker-green
+    );
+}
+
+:root[data-accent-color='blue'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$blue,
+        style-definitions.$darker-blue
+    );
+}
+
+:root[data-accent-color='purple'] {
+    @include style-definitions.accent-colors(
+        style-definitions.$purple,
+        style-definitions.$darker-purple
+    );
+}
+
+body {
+  // Set a default background, font and text colors for the application using
+  // Angular Material's system-level CSS variables. Learn more about these
+  // variables at https://material.angular.dev/guide/system-variables
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+html, body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    box-sizing: border-box !important;
+    scroll-behavior: smooth;
+    font-family: Roboto, "Helvetica Neue", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-style: normal;
+    font-variation-settings: 'slnt' 0;
+    letter-spacing: 1px;
+}
+
+html.animations-disabled {
+    scroll-behavior: auto !important;
+
+    *, *::before, *::after {
+        animation-delay: 0ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-delay: 0ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+app-root {
+    height: 100%;
+    display: flex;
+    box-sizing: border-box;
+
+    --current-menu-width: #{style-definitions.$menu-width};
+
+    &:has(#menu.closed) {
+        --current-menu-width: #{style-definitions.$menu-closed-width};
+    }
+}
+
+img, nav {
+    user-select: none;
+}
+
+/* Progress bar styling */
+:root {
+    @include mat.progress-bar-overrides((
+        active-indicator-color: style-definitions.$main-color,
+        track-color: style-definitions.$medium-gray,
+        track-height: style-definitions.$progress-bar-height,
+        active-indicator-height: style-definitions.$progress-bar-height
+    ));
+}
+
+mat-progress-bar {
+    border-radius: style-definitions.$standard-border-radius;
+}
+
+/* Material table styling */
+:root {
+    @include mat.table-overrides((
+        background-color: style-definitions.$dark-gray-3,
+        header-headline-color: style-definitions.$text-secondary-color,
+    ));
+}
+
+table {
+    overflow: hidden;
+    border: 1px style-definitions.$medium-gray solid !important;
+    border-radius: style-definitions.$standard-border-radius !important;
+
+    tr {
+        cursor: pointer;
+
+        &.mat-mdc-row:hover {
+            background-color: style-definitions.$medium-gray;
+        }
+    }
+}
+
+/* Material expansion panel styling */
+:root {
+    @include mat.expansion-overrides((
+        container-background-color: transparent,
+        container-elevation-shadow: 0px,
+    ));
+}
+
+/* Material input styling */
+:root {
+    @include mat.form-field-overrides((
+        container-height: style-definitions.$input-height,
+        container-vertical-padding: style-definitions.$input-padding,
+        outlined-caret-color: style-definitions.$main-color,
+        outlined-container-shape: style-definitions.$standard-border-radius,
+        outlined-focus-outline-color: style-definitions.$main-color,
+        outlined-hover-outline-color: style-definitions.$light-gray,
+        outlined-input-text-color: style-definitions.$text-main-color,
+        outlined-input-text-placeholder-color: style-definitions.$text-secondary-color,
+        outlined-outline-color: style-definitions.$medium-gray,
+    ));
+}
+
+/* Checkbox styling */
+:root {
+    @include mat.checkbox-overrides((
+        selected-icon-color: style-definitions.$main-color,
+        selected-hover-icon-color: style-definitions.$main-color,
+        selected-focus-icon-color: style-definitions.$main-color,
+        selected-hover-state-layer-color: style-definitions.$medium-gray,
+        unselected-hover-state-layer-color: style-definitions.$medium-gray,
+        selected-focus-state-layer-color: style-definitions.$medium-gray,
+        unselected-focus-state-layer-color: style-definitions.$medium-gray,
+        selected-checkmark-color: style-definitions.$text-on-accent-color,
+        selected-pressed-state-layer-color: style-definitions.$medium-gray,
+        unselected-pressed-state-layer-color: style-definitions.$medium-gray
+    ));
+}
+
+/* Slide toggle styling */
+:root {
+    @include mat.slide-toggle-overrides((
+        selected-handle-color: style-definitions.$text-on-accent-color,
+        selected-hover-handle-color: style-definitions.$text-on-accent-color,
+        selected-focus-handle-color: style-definitions.$text-on-accent-color,
+        selected-pressed-handle-color: style-definitions.$text-on-accent-color,
+        selected-track-color: style-definitions.$main-color,
+        selected-hover-track-color: style-definitions.$main-color-hover,
+        selected-focus-track-color: style-definitions.$main-color-hover,
+        selected-pressed-track-color: style-definitions.$main-color-hover,
+        selected-icon-color: style-definitions.$main-color,
+        selected-focus-state-layer-color: transparent,
+        selected-hover-state-layer-color: transparent,
+        selected-pressed-state-layer-color: transparent,
+        unselected-focus-state-layer-color: transparent,
+        unselected-hover-state-layer-color: transparent,
+        unselected-pressed-state-layer-color: transparent
+    ));
+}
+
+/* Slider styling */
+:root {
+    @include mat.slider-overrides((
+        active-track-color: style-definitions.$main-color,
+        inactive-track-color: style-definitions.$medium-gray,
+        handle-color: style-definitions.$text-main-color,
+        focus-handle-color: style-definitions.$text-secondary-color,
+        hover-handle-color: style-definitions.$text-secondary-color,
+        focus-state-layer-color: transparent,
+        hover-state-layer-color: transparent
+    ));
+}
+
+/* Snackbar styling */
+.snackbar-info {
+    background-color: style-definitions.$secondary-color !important;
+    color: style-definitions.$text-on-accent-color !important;
+    border-radius: 10px;
+
+    .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
+        background-color: style-definitions.$secondary-color !important;
+        color: style-definitions.$text-on-accent-color !important;
+        border-radius: 10px;
+    }
+}
+
+.snackbar-success {
+    background-color: style-definitions.$green !important;
+    color: style-definitions.$text-on-accent-color !important;
+    border-radius: 10px;
+
+    .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
+        background-color: style-definitions.$green !important;
+        color: style-definitions.$text-on-accent-color !important;
+        border-radius: 10px;
+    }
+}
+
+.snackbar-error {
+    background-color: style-definitions.$dark-red !important;
+    color: style-definitions.$text-on-accent-color !important;
+    border-radius: 10px;
+
+    .mat-mdc-snack-bar-label, .mat-mdc-snackbar-surface, .mat-mdc-snack-bar-action {
+        background-color: style-definitions.$dark-red !important;
+        color: style-definitions.$text-on-accent-color !important;
+        border-radius: 10px;
+    }
+}
+
+/* Element widths and heights */
+.width-100 {
+    width: 100% !important;
+}
+
+.height-100 {
+    box-sizing: border-box;
+    height: 100% !important;
+}
+
+/* Flex styles */
+.flex-row {
+    display: flex;
+    flex-direction: row;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Element alignments */
+.space-between {
+    justify-content: space-between !important;
+}
+
+.justify-center {
+    justify-content: center !important;
+}
+
+.align-center {
+    align-items: center !important;
+}
+
+/* Background styles */
+.bg-1 {
+    background-color: style-definitions.$dark-gray-1 !important;
+}
+
+.bg-2 {
+    background-color: style-definitions.$dark-gray-2 !important;
+}
+
+.bg-3 {
+    background-color: style-definitions.$dark-gray-3 !important;
+}
+
+.bg-4 {
+    background-color: style-definitions.$dark-gray-4 !important;
+}
+
+/* Material icon styles */
+.icon-red {
+    mat-icon {
+        color: style-definitions.$red !important;
+    }
+}
+
+.icon-green {
+    mat-icon {
+        color: style-definitions.$green !important;
+    }
+}
+
+.icon-blue {
+    mat-icon {
+        color: style-definitions.$blue !important;
+    }
+}
+
+.icon-orange {
+    mat-icon {
+        color: style-definitions.$orange !important;
+    }
+}
+
+.icon-gray {
+    mat-icon {
+        color: style-definitions.$light-gray !important;
+    }
+}
+
+/* Margins */
+@for $i from 0 through 6 {
+    @each $dir in $directions {
+        .margin-#{$dir}-#{$i * 5} {
+        margin-#{$dir}: $i * 5px !important;
+        }
+    }
+
+    // full margin
+    .margin-#{$i * 5} {
+        margin: $i * 5px !important;
+    }
+}
+
+/* Paddings */
+@for $i from 0 through 6 {
+    @each $dir in $directions {
+        .padding-#{$dir}-#{$i * 5} {
+        padding-#{$dir}: $i * 5px !important;
+        }
+    }
+
+    // full padding
+    .padding-#{$i * 5} {
+        padding: $i * 5px !important;
+    }
+}
+
+/* Text styles */
+.text-left {
+    text-align: left;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.text-no-margin {
+    margin: 0 !important;
+}
+
+.text-normal {
+    font-weight: 400;
+}
+
+.text-thin {
+    font-weight: 300;
+}
+
+.text-bold {
+    font-weight: 600;
+}
+
+.text-italic {
+    font-style: italic;
+}
+
+.text-main {
+    color: style-definitions.$text-main-color;
+}
+
+.text-secondary {
+    color: style-definitions.$text-secondary-color;
+}
+
+.text-accent {
+    color: style-definitions.$text-accent-color;
+}
+
+.text-on-accent {
+    color: style-definitions.$text-on-accent-color;
+}
+
+/* Font sizes */
+.font-xxl {
+    font-size: var(--font-xxl);
+}
+.font-xl {
+    font-size: var(--font-xl);
+}
+.font-h1 {
+    font-size: var(--font-h1);
+}
+.font-h2 {
+    font-size: var(--font-h2);
+}
+.font-h3 {
+    font-size: var(--font-h3);
+}
+.font-main {
+    font-size: var(--font-main);
+    margin: 5px 0;
+}
+.font-small {
+    font-size: var(--font-small);
+    margin: 5px 0;
+}
+.font-label {
+    font-size: var(--font-label);
+    margin: 5px 0;
+}
+
+/* Grid styles (Desktop) */
+@for $i from 1 through 6 {
+  .grid-#{$i}-cols {
+    display: grid;
+    grid-template-columns: repeat($i, 1fr);
+    gap: 15px;
+  }
+}
+
+/* Grid column styles (Desktop) */
+@for $i from 1 through 6 {
+    .grid-col-#{$i} {
+        grid-column: span $i;
+    }
+}
+
+/* Grid styles (laptop L) */
+@media (max-width: 1440px) {
+    .grid-6-cols, .grid-5-cols {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .grid-4-cols, .grid-3-cols {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .grid-2-cols {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Grid column styles (Laptop L) */
+@media (max-width: 1440px) {
+    .grid-col-6, .grid-col-5 {
+        grid-column: span 4;
+    }
+
+    .grid-col-4, .grid-col-3 {
+        grid-column: span 3;
+    }
+}
+
+/* Grid styles (laptop) */
+@media (max-width: 1024px) {
+  .grid-6-cols, .grid-5-cols {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

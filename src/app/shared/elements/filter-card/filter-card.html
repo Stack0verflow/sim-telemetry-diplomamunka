@@ -1,0 +1,12 @@
+<app-card>
+    <ng-container card-header>
+        <h2 class="font-main">Filters</h2>
+    </ng-container>
+
+    <div class="grid-4-cols">
+        <app-selector [options]="gameNames" placeholder="All" labelText="Game" (selectedChange)="updateSelectedGame($event)"></app-selector>
+        <app-selector [options]="trackNames" placeholder="All" labelText="Track" (selectedChange)="updateSelectedTrack($event)"></app-selector>
+        <app-selector [options]="carNames" placeholder="All" labelText="Car" (selectedChange)="updateSelectedCar($event)"></app-selector>
+        <app-selector [options]="conditionNames" placeholder="All" labelText="Condition" (selectedChange)="updateSelectedConditions($event)"></app-selector>
+    </div>
+</app-card>

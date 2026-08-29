@@ -1,0 +1,308 @@
+@use '../../../utilities/style-definitions.scss';
+@use '@angular/material' as mat;
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+#settings-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+
+    app-card {
+        width: min(1400px, 100%);
+    }
+}
+
+.settings {
+    display: flex;
+    flex-direction: column;
+    gap: style-definitions.$card-padding;
+}
+
+.toggle-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: style-definitions.$card-padding;
+
+    h3 {
+        font-weight: 600;
+    }
+
+    p {
+        margin-top: 5px !important;
+        letter-spacing: normal;
+    }
+
+    mat-slide-toggle {
+        flex: 0 0 auto;
+    }
+}
+
+.appearance-setting {
+    display: flex;
+    flex-direction: column;
+    gap: calc(style-definitions.$small-card-padding / 2);
+}
+
+.theme-option {
+    display: flex;
+    flex-direction: column;
+    gap: style-definitions.$small-card-padding;
+    padding: style-definitions.$small-card-padding;
+    color: style-definitions.$text-main-color;
+    background-color: style-definitions.$dark-gray-3;
+    border: 2px solid style-definitions.$medium-gray;
+    border-radius: style-definitions.$standard-border-radius;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+        background-color: style-definitions.$dark-gray-4;
+    }
+
+    &:focus-visible {
+        outline: 2px solid style-definitions.$text-main-color;
+        outline-offset: 2px;
+    }
+
+    &.selected {
+        border-color: style-definitions.$main-color;
+    }
+
+    .theme-preview {
+        width: 100%;
+        height: 70px;
+        box-sizing: border-box;
+        border: 1px solid style-definitions.$medium-gray;
+        border-radius: 4px;
+
+        &.theme-preview-light {
+            background-color: style-definitions.$white;
+        }
+
+        &.theme-preview-dark {
+            background-color: style-definitions.$dark-gray;
+        }
+    }
+}
+
+.accent-color-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(style-definitions.$card-padding / 2);
+}
+
+.accent-color-option {
+    width: style-definitions.$accent-color-selector-width;
+    height: style-definitions.$accent-color-selector-width;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: style-definitions.$standard-border-radius;
+    cursor: pointer;
+
+    &[data-color='red'] {
+        background-color: style-definitions.$red;
+    }
+
+    &[data-color='orange'] {
+        background-color: style-definitions.$orange;
+    }
+
+    &[data-color='green'] {
+        background-color: style-definitions.$green;
+    }
+
+    &[data-color='blue'] {
+        background-color: style-definitions.$blue;
+    }
+
+    &[data-color='purple'] {
+        background-color: style-definitions.$purple;
+    }
+
+    &:hover {
+        filter: brightness(1.25);
+    }
+
+    &:focus-visible,
+    &.selected {
+        outline: 2px solid style-definitions.$text-main-color;
+        outline-offset: 2px;
+    }
+}
+
+.font-size-heading,
+.font-size-range {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+}
+
+.installed-games-settings {
+    gap: style-definitions.$small-card-padding;
+}
+
+.game-location-setting {
+    display: flex;
+    flex-direction: column;
+    gap: calc(style-definitions.$small-card-padding / 4);
+}
+
+.game-location-row {
+    display: flex;
+    align-items: center;
+    gap: calc(style-definitions.$small-card-padding / 2);
+}
+
+.input-field {
+    flex: 1;
+    min-width: 0;
+    background-color: style-definitions.$dark-gray-3;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
+.folder-picker-button {
+    flex: 0 0 style-definitions.$button-base-height;
+    width: style-definitions.$button-base-height;
+    height: style-definitions.$button-base-height;
+    color: style-definitions.$text-main-color;
+    background-color: style-definitions.$dark-gray-3;
+    border: 1px solid style-definitions.$medium-gray;
+    border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+
+    &:hover {
+        background-color: style-definitions.$dark-gray-4;
+    }
+}
+
+.manual-game-card {
+    display: flex;
+    flex-direction: column;
+    gap: calc(style-definitions.$small-card-padding / 2);
+    padding: style-definitions.$small-card-padding;
+    background-color: style-definitions.$dark-gray-2;
+    border: 1px solid style-definitions.$medium-gray;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
+.manual-game-actions {
+    display: flex;
+    justify-content: center;
+    gap: style-definitions.$small-card-padding;
+
+    button {
+        border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+    }
+
+    .cancel-selected-game-button {
+        color: style-definitions.$text-main-color;
+        background-color: style-definitions.$dark-gray-3;
+
+        &:not(:disabled):hover {
+            background-color: style-definitions.$dark-gray-4 !important;
+        }
+    }
+
+    .add-selected-game-button {
+        color: style-definitions.$text-on-accent-color;
+        background-color: style-definitions.$main-color;
+
+        &:not(:disabled):hover {
+            background-color: style-definitions.$main-color-hover !important;
+        }
+
+        &:disabled {
+            color: style-definitions.$medium-gray !important;
+            background-color: style-definitions.$dark-gray-3 !important;
+        }
+    }
+}
+
+.add-game-manually-button {
+    width: 100%;
+    color: style-definitions.$text-main-color !important;
+    background-color: style-definitions.$dark-gray-3;
+    border: 1px solid style-definitions.$medium-gray;
+    border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+
+    &:not(:disabled):hover {
+        background-color: style-definitions.$dark-gray-4 !important;
+    }
+
+    &:disabled {
+        color: style-definitions.$medium-gray !important;
+    }
+}
+
+.developer-tool {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: style-definitions.$card-padding;
+
+    button {
+        flex: 0 0 auto;
+        color: style-definitions.$text-on-accent-color;
+        background-color: style-definitions.$main-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+    }
+}
+
+.unsaved-changes-popup {
+    position: fixed;
+    z-index: 1000;
+    left: 50%;
+    bottom: style-definitions.$main-component-padding;
+    transform: translateX(-50%);
+    display: flex;
+    column-gap: style-definitions.$small-card-padding;
+    align-items: center;
+    padding: calc(style-definitions.$small-card-padding / 2);
+    border: 1px solid style-definitions.$medium-gray;
+    border-radius: style-definitions.$standard-border-radius;
+    background-color: style-definitions.$dark-gray-3;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+    animation: unsaved-popup-enter 250ms ease-out;
+
+    button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+    }
+}
+
+@keyframes unsaved-popup-enter {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 20px) scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+    }
+}
+
+/* media queries */
+@media (min-width: 2050px) {
+    #settings-section {
+        align-items: center;
+        transform: translateX(
+            calc(-1 * var(--current-menu-width) / 2)
+        );
+    }
+}

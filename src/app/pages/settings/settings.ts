@@ -1,0 +1,397 @@
+import { Component, OnInit } from '@angular/core';
+import { Card } from '../../shared/elements/card/card';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatButtonModule } from '@angular/material/button';
+import { MatSliderModule } from '@angular/material/slider';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { Selector } from '../../shared/elements/selector/selector';
+import {
+    AccentColor,
+    ACCENT_COLORS,
+    FONT_SIZE_MIN,
+    FONT_SIZE_MAX,
+    Language,
+    LANGUAGES,
+    Theme,
+    THEMES,
+    Unit,
+    UNITS,
+    UserSettings,
+    SamplingRate,
+    SAMPLING_RATES,
+    CoachingStyle,
+    COACHING_STYLES,
+    FeedbackDetail,
+    FEEDBACK_DETAILS,
+    TrainingIntensity,
+    TRAINING_INTENSITIES,
+    SyncInterval,
+    SYNC_INTERVALS,
+    SamplingRateText,
+    SAMPLING_RATE_DISPLAY_TEXTS,
+} from '../../shared/interfaces/User';
+import { Game as GameService } from '../../shared/services/game';
+import { User as UserService } from '../../shared/services/user';
+import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
+import { Game } from '../../shared/interfaces/Game';
+import { Common } from '../../shared/services/common';
+import { Startup } from '../../shared/services/startup';
+import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
+
+@Component({
+    selector: 'app-settings',
+    imports: [
+        Card,
+        MatButtonModule,
+        MatIconModule,
+        MatFormFieldModule,
+        MatInputModule,
+        MatSlideToggleModule,
+        MatSliderModule,
+        Selector,
+        CapitalizePipe,
+        RouterLink,
+    ],
+    templateUrl: './settings.html',
+    styleUrl: './settings.scss',
+})
+export class Settings implements OnInit {
+    developerToolsEnabled = environment.developerTools;
+    currentUser = null;
+    games: Game[] = [];
+    showManualGameForm: boolean = false;
+    selectedManualGameId: string | null = null;
+    manualGameLocation: string = '';
+    guestUsername: string = '';
+
+    unitOptions: Unit[] = [...UNITS];
+    languageOptions: Language[] = [...LANGUAGES];
+    themeOptions: Theme[] = [...THEMES];
+    accentColorOptions: AccentColor[] = [...ACCENT_COLORS];
+    fontSizeMin = FONT_SIZE_MIN;
+    fontSizeMax = FONT_SIZE_MAX;
+    samplingRateOptions: SamplingRate[] = [...SAMPLING_RATES];
+    samplingRateOptionTexts: SamplingRateText[] = [
+        ...SAMPLING_RATE_DISPLAY_TEXTS,
+    ];
+    coachingStyleOptions: CoachingStyle[] = [...COACHING_STYLES];
+    feedbackDetailOptions: FeedbackDetail[] = [...FEEDBACK_DETAILS];
+    trainingPlanIntensityOptions: TrainingIntensity[] = [
+        ...TRAINING_INTENSITIES,
+    ];
+    syncIntervalOptions: SyncInterval[] = [...SYNC_INTERVALS];
+
+    // settings is the current state of the settings in the UI,
+    // savedSettings is the state of the settings when they were last saved
+    settings: UserSettings;
+    savedSettings: UserSettings;
+
+    hasUnsavedChanges = false;
+
+    constructor(
+        private commonService: Common,
+        private gameService: GameService,
+        private startupService: Startup,
+        private userService: UserService,
+    ) {
+        const settings = this.userService.getSettings();
+        this.settings = { ...settings };
+        this.savedSettings = { ...settings };
+        this.guestUsername = this.userService.getGuestUsername();
+    }
+
+    ngOnInit(): void {
+        this.loadInitialData();
+    }
+
+    async loadInitialData(): Promise<void> {
+        this.games = await this.gameService.getAllGames();
+    }
+
+    getInstalledGames(): Game[] {
+        return this.games.filter((g) => g.location);
+    }
+
+    getNotInstalledGames(): Game[] {
+        return this.games.filter((g) => !g.location);
+    }
+
+    getNotInstalledGameNames(): string[] {
+        return this.getNotInstalledGames().map((g) => g.name);
+    }
+
+    openManualGameForm(): void {
+        this.showManualGameForm = true;
+    }
+
+    closeManualGameForm(): void {
+        this.showManualGameForm = false;
+        this.selectedManualGameId = null;
+        this.manualGameLocation = '';
+    }
+
+    selectManualGame(gameId: string): void {
+        const isGameExists = this.getNotInstalledGames().some(
+            (game) => game.id === gameId,
+        );
+
+        if (isGameExists) {
+            this.selectedManualGameId = gameId;
+        }
+    }
+
+    getSelectedManualGameName(): string | null {
+        return (
+            this.getNotInstalledGames().find(
+                (game) => game.id === this.selectedManualGameId,
+            )?.name ?? null
+        );
+    }
+
+    canAddManualGame(): boolean {
+        return Boolean(
+            this.selectedManualGameId && this.manualGameLocation.trim(),
+        );
+    }
+
+    updateManualGameLocation(event: Event): void {
+        this.manualGameLocation = (event.target as HTMLInputElement).value;
+    }
+
+    updateGuestUsername(event: Event): void {
+        this.guestUsername = (event.target as HTMLInputElement).value;
+        this.userService.saveGuestUsername(this.guestUsername);
+    }
+
+    async selectInstalledGameFolder(game: Game): Promise<void> {
+        try {
+            const location = await this.gameService.selectGameFolder(
+                game.location,
+            );
+
+            if (location) {
+                await this.persistGameLocation(game.id, location);
+            }
+        } catch (error) {
+            this.showGameLocationError(error);
+        }
+    }
+
+    async updateInstalledGameLocation(game: Game, event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const updated = await this.persistGameLocation(game.id, input.value);
+
+        if (!updated) {
+            input.value = game.location ?? '';
+        }
+    }
+
+    async selectManualGameFolder(): Promise<void> {
+        try {
+            const location = await this.gameService.selectGameFolder(
+                this.manualGameLocation || undefined,
+            );
+
+            if (location) {
+                this.manualGameLocation = location;
+            }
+        } catch (error) {
+            this.showGameLocationError(error);
+        }
+    }
+
+    async addManualGame(): Promise<void> {
+        if (!this.selectedManualGameId || !this.manualGameLocation.trim()) {
+            return;
+        }
+
+        const updated = await this.persistGameLocation(
+            this.selectedManualGameId,
+            this.manualGameLocation,
+        );
+
+        if (updated) {
+            this.closeManualGameForm();
+        }
+    }
+
+    // persists the game location to the backend and updates the local games array
+    async persistGameLocation(
+        gameId: string,
+        location: string,
+    ): Promise<boolean> {
+        try {
+            const updatedGame = await this.gameService.updateGameLocation(
+                gameId,
+                location,
+            );
+
+            this.games = this.games.map((game) =>
+                game.id === updatedGame.id ? updatedGame : game,
+            );
+
+            return true;
+        } catch (error) {
+            this.showGameLocationError(error);
+
+            return false;
+        }
+    }
+
+    showGameLocationError(error: unknown): void {
+        const message =
+            typeof error === 'string'
+                ? error
+                : 'The selected game folder is not valid';
+
+        this.commonService.openSnackBar(message, 'error');
+    }
+
+    getSamplingRateOptionTexts(): string[] {
+        return this.samplingRateOptionTexts;
+    }
+
+    getDefaultSamplingRateText(): string {
+        const samplingRateIndex: number = this.samplingRateOptions.findIndex(
+            (o) => o === this.settings.default_sampling_rate,
+        );
+        return this.samplingRateOptionTexts.at(samplingRateIndex) ?? '';
+    }
+
+    // updates a setting in the settings object by key and value
+    updateSetting<K extends keyof UserSettings>(
+        setting: K,
+        value: UserSettings[K],
+    ): void {
+        this.settings[setting] = value;
+        this.checkForUnsavedChanges();
+    }
+
+    updateUnit(value: string): void {
+        if (this.isUnit(value)) {
+            this.updateSetting('unit', value);
+        }
+    }
+
+    updateLanguage(value: string): void {
+        if (this.isLanguage(value)) {
+            this.updateSetting('language', value);
+        }
+    }
+
+    updateSamplingRate(value: string): void {
+        const samplingRateIndex: number =
+            this.samplingRateOptionTexts.findIndex((o) => o === value);
+        const selectedSamplingRate =
+            this.samplingRateOptions.at(samplingRateIndex) ?? '';
+        if (this.isSamplingRate(selectedSamplingRate)) {
+            this.updateSetting('default_sampling_rate', selectedSamplingRate);
+        }
+    }
+
+    updateCoachingStyle(value: string): void {
+        if (this.isCoachingStyle(value)) {
+            this.updateSetting('coaching_style', value);
+        }
+    }
+
+    updateFeedbackDetail(value: string): void {
+        if (this.isFeedbackDetail(value)) {
+            this.updateSetting('feedback_detail_level', value);
+        }
+    }
+
+    updateTrainingPlanIntensity(value: string): void {
+        if (this.isTrainingPlanIntensity(value)) {
+            this.updateSetting('training_plan_intensity', value);
+        }
+    }
+
+    updateSyncInterval(value: string): void {
+        if (this.isSyncInterval(value)) {
+            this.updateSetting('sync_interval', value);
+        }
+    }
+
+    // saves the current settings
+    async saveSettings(): Promise<void> {
+        // check if the launch on system startup setting has changed
+        const launchOnStartupChanged =
+            this.settings.launch_on_system_startup !==
+            this.savedSettings.launch_on_system_startup;
+
+        // if it has changed, update the operating system setting for launching on startup
+        if (launchOnStartupChanged) {
+            try {
+                await this.startupService.setLaunchOnSystemStartup(
+                    this.settings.launch_on_system_startup,
+                );
+            } catch (error) {
+                const message =
+                    typeof error === 'string'
+                        ? error
+                        : 'Failed to update launch on system startup setting';
+
+                this.commonService.openSnackBar(message, 'error');
+                return;
+            }
+        }
+
+        // if there were no errors, save the settings
+        this.userService.saveSettings(this.settings);
+        this.savedSettings = { ...this.settings };
+        this.hasUnsavedChanges = false;
+    }
+
+    // checks if there are any unsaved changes by comparing the current settings with the saved settings
+    checkForUnsavedChanges(): void {
+        const settingNames = Object.keys(this.settings) as Array<
+            keyof UserSettings
+        >;
+
+        // if any setting has a different value than the saved settings, then there are unsaved changes
+        this.hasUnsavedChanges = settingNames.some(
+            (setting) => this.settings[setting] !== this.savedSettings[setting],
+        );
+    }
+
+    // checks if the given value is a valid unit
+    isUnit(value: string): value is Unit {
+        return this.unitOptions.includes(value as Unit);
+    }
+
+    // checks if the given value is a valid language
+    isLanguage(value: string): value is Language {
+        return this.languageOptions.includes(value as Language);
+    }
+
+    // checks if the given value is a sampling rate
+    isSamplingRate(value: string): value is SamplingRate {
+        return this.samplingRateOptions.includes(value as SamplingRate);
+    }
+
+    // checks if the given value is a coaching style
+    isCoachingStyle(value: string): value is CoachingStyle {
+        return this.coachingStyleOptions.includes(value as CoachingStyle);
+    }
+
+    // checks if the given value is a feedback detail
+    isFeedbackDetail(value: string): value is FeedbackDetail {
+        return this.feedbackDetailOptions.includes(value as FeedbackDetail);
+    }
+
+    // checks if the given value is a training plan intensity
+    isTrainingPlanIntensity(value: string): value is TrainingIntensity {
+        return this.trainingPlanIntensityOptions.includes(
+            value as TrainingIntensity,
+        );
+    }
+
+    // checks if the given value is a sync interval
+    isSyncInterval(value: string): value is SyncInterval {
+        return this.syncIntervalOptions.includes(value as SyncInterval);
+    }
+}

@@ -1,0 +1,14 @@
+<div class="data-card {{ customClassList }}">
+    @if(labelText) {
+        <div class="data-card-header {{ cardHeaderCustomClassList }}">
+            <p class="font-small text-secondary">{{ labelText }}</p>
+            @if(labelValue) {
+                <p class="font-small">{{ labelValue }}</p>
+            }
+        </div>
+    }
+
+    <div class="data-card-content {{ cardContentCustomClassList }}">
+        <ng-content></ng-content>
+    </div>
+</div>

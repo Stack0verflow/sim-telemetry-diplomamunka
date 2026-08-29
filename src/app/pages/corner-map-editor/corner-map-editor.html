@@ -1,0 +1,337 @@
+<section id="heading">
+    <div>
+        <h1 class="font-h1">Corner Map Editor</h1>
+    </div>
+    <div class="heading-actions">
+        <button
+            mat-button
+            class="import-button"
+            (click)="importRecord()"
+            [disabled]="loading"
+        >
+            <mat-icon>file_open</mat-icon>
+            Import record
+        </button>
+        <button
+            mat-button
+            class="export-button"
+            (click)="exportRecord()"
+            [disabled]="!selectedTrackLayout || loadingTelemetry || getValidationErrors().length > 0"
+        >
+            <mat-icon>download</mat-icon>
+            Export record
+        </button>
+    </div>
+</section>
+
+@if (loading) {
+    <div class="center-state">
+        <mat-spinner diameter="42"></mat-spinner>
+        <p class="font-small text-secondary">Loading tracks, sessions, and corner maps…</p>
+    </div>
+} @else if (loadError) {
+    <div class="message error">{{ loadError }}</div>
+} @else {
+    <section id="editor-grid">
+        <div class="editor-column">
+            <app-card>
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">route</mat-icon>
+                    <h2 class="font-main text-no-margin">Track layout</h2>
+                </ng-container>
+
+                <div class="card-content">
+                    <app-selector
+                        [options]="getLayoutNames()"
+                        [dataObjects]="trackLayouts"
+                        [selectedOption]="getSelectedLayoutName()"
+                        placeholder="Select a layout"
+                        (selectedChange)="selectLayout($event)"
+                    ></app-selector>
+
+                    @if (selectedTrackLayout && getCompatibleSessions().length === 0) {
+                        <div class="message info">
+                            No sessions with valid timed laps exist for this layout. You can still edit corners manually.
+                        </div>
+                    }
+
+                    @if (getCompatibleSessions().length > 0) {
+                        <div class="session-list">
+                            <div class="section-heading">
+                                <h3 class="font-small text-no-margin">Telemetry sessions</h3>
+                                <span class="font-label text-secondary">Select one or more</span>
+                            </div>
+                            @for (session of getCompatibleSessions(); track session.id) {
+                                <mat-checkbox
+                                    [checked]="selectedSessionIds.has(session.id)"
+                                    (change)="toggleSession(session, $event.checked)"
+                                >
+                                    <span class="font-label">{{ getSessionLabelText(session) }}</span>
+                                </mat-checkbox>
+                            }
+                        </div>
+                    }
+
+                    @if (getMixedSelectionWarning()) {
+                        <div class="message warning">{{ getMixedSelectionWarning() }}</div>
+                    }
+
+                    @if (telemetryError) {
+                        <div class="message warning">{{ telemetryError }}</div>
+                    }
+
+                    @if (loadingTelemetry) {
+                        <div class="inline-loading">
+                            <mat-spinner diameter="24"></mat-spinner>
+                            <span class="font-label text-secondary">Loading lap telemetry…</span>
+                        </div>
+                    } @else if (aggregatedTelemetry.loadedLapCount > 0) {
+                        <div class="font-label text-secondary">
+                            {{ aggregatedTelemetry.loadedLapCount }} valid timed lap{{ aggregatedTelemetry.loadedLapCount === 1 ? '' : 's' }} loaded.
+                            {{ aggregatedTelemetry.suggestions.length }} braking region{{ aggregatedTelemetry.suggestions.length === 1 ? '' : 's' }} detected.
+                        </div>
+                        <button
+                            mat-button
+                            class="use-suggestions-button"
+                            (click)="useSuggestions()"
+                            [disabled]="aggregatedTelemetry.suggestions.length === 0"
+                        >
+                            <mat-icon>auto_fix_high</mat-icon>
+                            Use generated suggestions
+                        </button>
+                    }
+                </div>
+            </app-card>
+
+            @if (selectedTrackLayout) {
+                <app-card>
+                    <ng-container card-header>
+                        <mat-icon fontSet="material-icons-outlined">edit_location_alt</mat-icon>
+                        <h2 class="font-main text-no-margin">Corner regions</h2>
+                    </ng-container>
+
+                    <div class="corner-toolbar margin-top-10 margin-bottom-20">
+                        <button mat-button (click)="addCorner()"><mat-icon>add</mat-icon>Add corner</button>
+                        <button mat-button (click)="renumberCorners()" [disabled]="corners.length === 0">
+                            <mat-icon>format_list_numbered</mat-icon>Renumber
+                        </button>
+                        <button mat-button (click)="resetLayout()"><mat-icon>restart_alt</mat-icon>Reset</button>
+                    </div>
+
+                    @if (corners.length === 0) {
+                        <div class="empty-corners font-small text-secondary">
+                            Generate suggestions from telemetry or add the first corner manually.
+                        </div>
+                    } @else {
+                        <div class="corner-list">
+                            @for (corner of corners; track $index; let index = $index) {
+                                <div
+                                    class="corner-row"
+                                    [class.selected]="selectedCornerIndex === index"
+                                    [class.needs-review]="corner.needsReview"
+                                    (click)="selectedCornerIndex = index"
+                                >
+                                    <div class="corner-fields">
+                                        <label>
+                                            <span>Number</span>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                step="1"
+                                                [value]="corner.number"
+                                                (input)="updateCorner(index, 'number', $any($event.target).value)"
+                                            />
+                                        </label>
+                                        <label>
+                                            <span>Name</span>
+                                            <input
+                                                type="text"
+                                                [value]="corner.name"
+                                                (input)="updateCorner(index, 'name', $any($event.target).value)"
+                                            />
+                                        </label>
+                                        <label>
+                                            <span>Start</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="1"
+                                                step="0.0001"
+                                                [value]="corner.start"
+                                                (input)="updateCorner(index, 'start', $any($event.target).value)"
+                                            />
+                                        </label>
+                                        <label>
+                                            <span>End</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="1"
+                                                step="0.0001"
+                                                [value]="corner.end"
+                                                (input)="updateCorner(index, 'end', $any($event.target).value)"
+                                            />
+                                        </label>
+                                    </div>
+                                    <div class="row-actions">
+                                        @if (corner.needsReview) {
+                                            <span class="needs-review" title="Review needed">Review</span>
+                                        }
+
+                                        <button mat-icon-button title="Move up" [disabled]="index === 0" (click)="$event.stopPropagation(); moveCorner(index, -1)">
+                                            <mat-icon>arrow_upward</mat-icon>
+                                        </button>
+                                        <button mat-icon-button title="Move down" [disabled]="index === corners.length - 1" (click)="$event.stopPropagation(); moveCorner(index, 1)">
+                                            <mat-icon>arrow_downward</mat-icon>
+                                        </button>
+                                        <button mat-icon-button title="Delete" (click)="$event.stopPropagation(); deleteCorner(index)">
+                                            <mat-icon>delete</mat-icon>
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (getValidationErrors().length > 0) {
+                        <div class="validation-errors">
+                            @for (error of getValidationErrors(); track error) {
+                                <p class="font-label text-no-margin">{{ error }}</p>
+                            }
+                        </div>
+                    }
+                </app-card>
+            }
+        </div>
+
+        <div class="map-column">
+            <app-card>
+                <ng-container card-header>
+                    <mat-icon fontSet="material-icons-outlined">map</mat-icon>
+                    <h2 class="font-main text-no-margin">Track map</h2>
+                </ng-container>
+
+                @if (!selectedTrackLayout) {
+                    <div class="map-placeholder font-small text-secondary">Select a track layout to begin</div>
+                } @else if (!trackLayoutSVG.path) {
+                    <div class="map-placeholder font-small text-secondary">No SVG map is available for this track</div>
+                } @else {
+                    <div class="map-controls">
+                        <mat-checkbox [checked]="showSpeed" (change)="showSpeed = $event.checked">Fastest lap speed</mat-checkbox>
+                        <mat-checkbox [checked]="showBrake" (change)="showBrake = $event.checked">Average brake</mat-checkbox>
+                        <mat-checkbox [checked]="showThrottle" (change)="showThrottle = $event.checked">Average throttle</mat-checkbox>
+                        <mat-checkbox [checked]="showMarkers" (change)="showMarkers = $event.checked">Input markers</mat-checkbox>
+                        <mat-checkbox [checked]="showCorners" (change)="showCorners = $event.checked">Corner regions</mat-checkbox>
+                    </div>
+
+                    <svg
+                        #trackSvg
+                        class="track-map"
+                        viewBox="0 0 512 512"
+                        (pointermove)="dragBoundary($event)"
+                        (pointerup)="endDrag()"
+                        (pointercancel)="endDrag()"
+                    >
+                        <g [attr.transform]="trackLayoutSVG.transform">
+                            <path #trackPath [attr.d]="trackLayoutSVG.path" fill="none" stroke="#555" stroke-width="18" />
+
+                            @if (showSpeed) {
+                                @for (segment of aggregatedTelemetry.speedSegments; track $index) {
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        [attr.stroke]="getSpeedColor(segment)"
+                                        stroke-width="16"
+                                        [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                        [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                    />
+                                }
+                            }
+                            @if (showBrake) {
+                                @for (segment of aggregatedTelemetry.brakeSegments; track $index) {
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#ef4444"
+                                        stroke-width="13"
+                                        [attr.stroke-opacity]="0.12 + segment.value * 0.88"
+                                        [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                        [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                    />
+                                }
+                            }
+                            @if (showThrottle) {
+                                @for (segment of aggregatedTelemetry.throttleSegments; track $index) {
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        stroke="#22c55e"
+                                        stroke-width="10"
+                                        [attr.stroke-opacity]="0.12 + segment.value * 0.88"
+                                        [attr.stroke-dasharray]="getSegmentDashArray(segment)"
+                                        [attr.stroke-dashoffset]="getSegmentDashOffset(segment)"
+                                    />
+                                }
+                            }
+                            @if (showCorners) {
+                                @for (corner of corners; track $index; let index = $index) {
+                                    <path
+                                        [attr.d]="trackLayoutSVG.path"
+                                        fill="none"
+                                        [attr.stroke]="selectedCornerIndex === index ? '#facc15' : '#f59e0b'"
+                                        [attr.stroke-width]="selectedCornerIndex === index ? 10 : 7"
+                                        stroke-linecap="round"
+                                        [attr.stroke-dasharray]="getSegmentDashArray(corner)"
+                                        [attr.stroke-dashoffset]="getSegmentDashOffset(corner)"
+                                        (click)="selectedCornerIndex = index"
+                                    />
+                                }
+                            }
+                        </g>
+
+                        @if (showMarkers) {
+                            @for (marker of aggregatedTelemetry.markers; track $index) {
+                                <circle
+                                    [attr.cx]="markerPoint(marker).x"
+                                    [attr.cy]="markerPoint(marker).y"
+                                    r="7"
+                                    [attr.fill]="marker.kind === 'braking' ? '#ef4444' : '#22c55e'"
+                                    stroke="white"
+                                    stroke-width="2"
+                                />
+                            }
+                        }
+
+                        @if (showCorners && selectedCornerIndex >= 0) {
+                            <circle
+                                class="drag-handle start-handle"
+                                [attr.cx]="cornerPoint(selectedCornerIndex, 'start').x"
+                                [attr.cy]="cornerPoint(selectedCornerIndex, 'start').y"
+                                r="10"
+                                (pointerdown)="beginDrag($event, selectedCornerIndex, 'start')"
+                            />
+                            <circle
+                                class="drag-handle end-handle"
+                                [attr.cx]="cornerPoint(selectedCornerIndex, 'end').x"
+                                [attr.cy]="cornerPoint(selectedCornerIndex, 'end').y"
+                                r="10"
+                                (pointerdown)="beginDrag($event, selectedCornerIndex, 'end')"
+                            />
+                        }
+                    </svg>
+
+                    <div class="legend margin-top-20 font-label text-secondary">
+                        <span><i class="brake-dot"></i>Braking start</span>
+                        <span><i class="throttle-dot"></i>Full throttle</span>
+                        <span><i class="start-dot"></i>Selected start</span>
+                        <span><i class="end-dot"></i>Selected end</span>
+                    </div>
+                }
+            </app-card>
+        </div>
+    </section>
+}
+
+@if (hasUnsavedChanges) {
+    <div class="dirty-indicator font-label">You have unsaved changes!</div>
+}
