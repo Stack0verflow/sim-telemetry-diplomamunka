@@ -34,4 +34,9 @@ export const environment = {
             offset: 0.052,
         },
     ],
+    carClasses: {
+        ACC: ['GT2', 'GT3', 'GT4'],
+        LMU: ['GT3', 'LMP2', 'Hypercar'],
+        'F1 20': ['F1'],
+    },
 };

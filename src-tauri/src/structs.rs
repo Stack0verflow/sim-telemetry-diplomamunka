@@ -267,6 +267,11 @@ pub struct TrainingPlan {
     pub id: String,
     pub user_id: Option<String>,
     pub game_id: String,
+    pub car_class: String,
+    pub focus_metric_id: String,
+    pub focus_metric_baseline_score: Option<i32>,
+    pub focus_metric_final_score: Option<i32>,
+    pub is_result_seen: bool,
     pub name: String,
     pub description: Option<String>,
     pub status: String,
@@ -492,3 +497,32 @@ pub struct CornerDefinition {
 }
 
 pub type CornerMapRecord = BTreeMap<String, Vec<CornerDefinition>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutCategory {
+    Short,
+    Medium,
+    Long,
+    Large,
+    HeavyBraking,
+    TrailBraking,
+    Technical,
+    SlowCorners,
+    MediumSpeedCorners,
+    HighSpeedCorners,
+    Chicanes,
+    TractionFocused,
+    KerbHeavy,
+    Bumpy,
+    ElevationChanges,
+    LongStraights,
+    TyreManagement,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct TrainingPlanOption {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+}

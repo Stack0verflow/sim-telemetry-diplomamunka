@@ -36,7 +36,7 @@ pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<Training
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
-        .prepare("SELECT id, user_id, game_id, name, description, status, created_at, last_updated_at, started_at, ended_at FROM training_plans")
+        .prepare("SELECT id, user_id, game_id, car_class, focus_metric_id, focus_metric_baseline_score, focus_metric_final_score, is_result_seen, name, description, status, created_at, last_updated_at, started_at, ended_at FROM training_plans")
         .map_err(|e| e.to_string())?;
 
     let training_plans = statement
@@ -45,13 +45,18 @@ pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<Training
                 id: row.get(0)?,
                 user_id: row.get(1)?,
                 game_id: row.get(2)?,
-                name: row.get(3)?,
-                description: row.get(4)?,
-                status: row.get(5)?,
-                created_at: row.get(6)?,
-                last_updated_at: row.get(7)?,
-                started_at: row.get(8)?,
-                ended_at: row.get(9)?,
+                car_class: row.get(3)?,
+                focus_metric_id: row.get(4)?,
+                focus_metric_baseline_score: row.get(5)?,
+                focus_metric_final_score: row.get(6)?,
+                is_result_seen: row.get(7)?,
+                name: row.get(8)?,
+                description: row.get(9)?,
+                status: row.get(10)?,
+                created_at: row.get(11)?,
+                last_updated_at: row.get(12)?,
+                started_at: row.get(13)?,
+                ended_at: row.get(14)?,
             })
         })
         .map_err(|e| e.to_string())?
