@@ -295,6 +295,10 @@ table {
     align-items: center !important;
 }
 
+.align-self-center {
+    align-self: center !important;
+}
+
 /* Background styles */
 .bg-1 {
     background-color: style-definitions.$dark-gray-1 !important;

@@ -10,6 +10,9 @@ use structs::{
     DailyChallenge, TrainingPlan, TrainingWeek, Workout,
 };
 
+use crate::training;
+use training::validate_car_class;
+
 const OVERALL_FEEDBACK_SESSION_LIMIT: usize = 50; // maximum number of sessions (the latest ones) to be considered for overall feedback
 const MINIMUM_SESSION_COUNT: usize = 3; // minimum number of sessions required to create overall feedback
 const RECENCY_DECAY: f64 = 0.98; // decay factor applied to the weight of each session based on its age (older sessions have less influence)
@@ -155,10 +158,11 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
 }
 
 #[tauri::command]
-pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
+pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
-    let sessions = get_recent_session_metrics(&conn, &game_id, None)?;
+    validate_car_class(&conn, &game_id, &car_class)?;
+    let sessions = get_recent_session_metrics(&conn, &game_id, Some(&car_class), None)?;
 
     Ok(aggregate_overall_feedback(&sessions, feedback_detail_level))
 }
@@ -172,8 +176,8 @@ pub fn get_overall_scores(state: State<'_, AppState>, game_id: String) -> Result
     let cutoff = (Utc::now() - Duration::days(7)).to_rfc3339();
 
     // calculate the overall scores for the current date and for the cutoff date as well
-    let current_sessions = get_recent_session_metrics(&conn, &game_id, None)?;
-    let previous_sessions = get_recent_session_metrics(&conn, &game_id, Some(&cutoff))?;
+    let current_sessions = get_recent_session_metrics(&conn, &game_id, None, None)?;
+    let previous_sessions = get_recent_session_metrics(&conn, &game_id, None, Some(&cutoff))?;
     let (current_skill_score, current_consistency_score) = calculate_profile_scores(&current_sessions);
     let (previous_skill_score, previous_consistency_score) = calculate_profile_scores(&previous_sessions);
 
@@ -195,14 +199,17 @@ fn empty_feedback_group() -> AnalysisFeedbackGroup {
 }
 
 // returns all available metrics for the most recent sessions
-fn get_recent_session_metrics(conn: &Connection, game_id: &str, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
+fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Option<&str>, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
     let mut statement = conn
-        .prepare("SELECT id, analysis_metrics FROM sessions WHERE game_id = ?1 AND analysis_status = 'completed' AND (?2 IS NULL OR ended_at < ?2) ORDER BY ended_at DESC LIMIT ?3")
+        .prepare("SELECT sessions.id, sessions.analysis_metrics
+            FROM sessions
+            INNER JOIN cars ON cars.id = sessions.car_id
+            WHERE sessions.game_id = ?1 AND (?2 IS NULL OR cars.class = ?2) AND sessions.analysis_status = 'completed' AND (?3 IS NULL OR sessions.ended_at < ?3) ORDER BY sessions.ended_at DESC LIMIT ?4")
         .map_err(|e| e.to_string())?;
 
     // get the id and analysis metrics for every recent session
     let stored_sessions = statement
-        .query_map(params![game_id, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
+        .query_map(params![game_id, car_class, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .map_err(|e| e.to_string())?
@@ -220,6 +227,59 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str, ended_before: Op
             Ok(RecentSessionMetrics { metrics })
         })
         .collect()
+}
+
+// returns the metrics that can be used as training plan options for the given game and car class
+pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &String, car_class: &str) -> Result<Vec<AggregatedMetric>, String> {
+    validate_car_class(conn, game_id, car_class)?;
+    let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
+
+    // if there are not enough sessions to create training options then return an empty vector
+    if sessions.len() < MINIMUM_SESSION_COUNT {
+        return Ok(vec![]);
+    }
+
+    let metrics = aggregate_metrics(&sessions);
+
+    let has_weakness = metrics
+        .iter()
+        .any(|metric| metric.score <= WEAKNESS_THRESHOLD);
+
+    let has_mid_range_metric = metrics
+        .iter()
+        .any(|metric| {
+            metric.score > WEAKNESS_THRESHOLD && metric.score < STRENGTH_THRESHOLD
+        });
+
+    // filter the metrics based on the presence of weaknesses or mid-range metrics
+    // if there are weaknesses then return up to 3 of the lowest-scoring weaknesses
+    // if there are no weaknesses but there are mid-range metrics then return up to 3 of them
+    // if there are only strengths then return the lowest-scoring strength
+    let mut options: Vec<AggregatedMetric> = metrics
+        .into_iter()
+        .filter(|metric| {
+            if has_weakness {
+                metric.score <= WEAKNESS_THRESHOLD
+            } else if has_mid_range_metric {
+                metric.score > WEAKNESS_THRESHOLD
+                    && metric.score < STRENGTH_THRESHOLD
+            } else {
+                metric.score >= STRENGTH_THRESHOLD
+            }
+        })
+        .collect();
+
+    // sort by score ascending, then by name ascending
+    options.sort_by(|left, right| {
+        left.score
+            .cmp(&right.score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+
+    // return up to 3 weaknesses or mid-range metrics, otherwise only the lowest-scoring strength
+    options.truncate(if has_weakness || has_mid_range_metric { 3 } else { 1 });
+
+    Ok(options)
 }
 
 fn calculate_profile_scores(sessions: &[RecentSessionMetrics]) -> (Option<i32>, Option<i32>) {

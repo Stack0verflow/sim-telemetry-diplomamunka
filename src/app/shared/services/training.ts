@@ -7,6 +7,7 @@ import { DailyChallenge } from '../interfaces/DailyChallenge';
 import { AnalysisFeedbackGroup } from '../interfaces/AnalysisFeedback';
 import { OverallScores } from '../interfaces/OverallScores';
 import { FeedbackDetail } from '../interfaces/User';
+import { TrainingPlanOption } from '../interfaces/TrainingPlanOption';
 
 @Injectable({
     providedIn: 'root',
@@ -31,12 +32,21 @@ export class Training {
     // returns overall feedbacks to display the current training profile
     getOverallFeedbacks(
         gameId: string,
+        carClass: string,
         feedbackDetailLevel: FeedbackDetail,
     ): Promise<AnalysisFeedbackGroup> {
         return invoke('get_overall_feedbacks', {
             gameId,
+            carClass,
             feedbackDetailLevel,
         });
+    }
+
+    getTrainingPlanOptions(
+        gameId: string,
+        carClass: string,
+    ): Promise<TrainingPlanOption[]> {
+        return invoke('get_training_plan_options', { gameId, carClass });
     }
 
     // returns overall scores to display the skill and consistency scores

@@ -13,7 +13,6 @@ import {
     AnalysisFeedback,
     AnalysisFeedbackGroup,
 } from '../../shared/interfaces/AnalysisFeedback';
-import { Common } from '../../shared/services/common';
 import { TrainingProgress } from '../../shared/interfaces/TrainingProgress';
 import { TrainingCard } from '../../shared/elements/training-card/training-card';
 import { TrainingPlan } from '../../shared/interfaces/TrainingPlan';
@@ -23,6 +22,9 @@ import { DailyChallenge } from '../../shared/interfaces/DailyChallenge';
 import { ChallengeCard } from '../../shared/elements/challenge-card/challenge-card';
 import { User as UserService } from '../../shared/services/user';
 import { FeedbackDetail } from '../../shared/interfaces/User';
+import { Car } from '../../shared/interfaces/Car';
+import { Car as CarService } from '../../shared/services/car';
+import { environment } from '../../../environments/environment';
 
 @Component({
     selector: 'app-training',
@@ -40,6 +42,7 @@ import { FeedbackDetail } from '../../shared/interfaces/User';
 })
 export class Training implements OnInit {
     games: Game[] = [];
+    cars: Car[] = [];
     sessions: Session[] = [];
     trainingPlans: TrainingPlan[] = [];
     trainingWeeks: TrainingWeek[] = [];
@@ -51,12 +54,13 @@ export class Training implements OnInit {
     dailyChallenges: DailyChallenge[] = [];
 
     selectedGame: string = '';
+    selectedCarClass: string = '';
     feedbackRequestId: number = 0;
     feedbackDetailLevel: FeedbackDetail;
 
     constructor(
-        private commonService: Common,
         private gameService: GameService,
+        private carService: CarService,
         private sessionService: SessionService,
         private trainingService: TrainingService,
         private userService: UserService,
@@ -68,12 +72,14 @@ export class Training implements OnInit {
     async ngOnInit(): Promise<void> {
         await this.loadInitialData();
         this.selectedGame = this.getFavoriteGame();
+        this.selectedCarClass = this.getPreferredCarClass();
         await this.updateFeedbacks();
     }
 
     async loadInitialData(): Promise<void> {
         [
             this.games,
+            this.cars,
             this.sessions,
             this.trainingPlans,
             this.trainingWeeks,
@@ -81,6 +87,7 @@ export class Training implements OnInit {
             this.dailyChallenges,
         ] = await Promise.all([
             this.gameService.getAllGames(),
+            this.carService.getAllCars(),
             this.sessionService.getAllSessions(),
             this.trainingService.getAllTrainingPlans(),
             this.trainingService.getAllTrainingWeeks(),
@@ -118,24 +125,84 @@ export class Training implements OnInit {
 
     updateSelectedGame(selectedGame: string): void {
         this.selectedGame = selectedGame;
+        this.selectedCarClass = this.getPreferredCarClass();
         void this.updateFeedbacks();
+    }
+
+    updateSelectedCarClass(selectedCarClass: string): void {
+        this.selectedCarClass = selectedCarClass;
+        void this.updateFeedbacks();
+    }
+
+    getSelectedGameId(): string | undefined {
+        return this.games.find((game) => game.name === this.selectedGame)?.id;
+    }
+
+    getCarClassOptions(): string[] {
+        const abbreviation = this.games.find(
+            (game) => game.name === this.selectedGame,
+        )?.abbreviation;
+
+        if (!abbreviation) {
+            return [];
+        }
+
+        const carClasses = environment.carClasses as Record<string, string[]>;
+        return carClasses[abbreviation] || [];
+    }
+
+    getPreferredCarClass(): string {
+        const options = this.getCarClassOptions();
+        const selectedGameId = this.getSelectedGameId();
+
+        if (!selectedGameId || options.length === 0) {
+            return '';
+        }
+
+        const classesByCarId = new Map(
+            this.cars.map((car) => [car.id, car.class]),
+        );
+        const sessionCounts = new Map(options.map((option) => [option, 0]));
+
+        // count the number of sessions for each car class for the selected game
+        for (const session of this.sessions) {
+            if (session.game_id !== selectedGameId) {
+                continue;
+            }
+
+            const carClass = classesByCarId.get(session.car_id);
+            if (carClass && sessionCounts.has(carClass)) {
+                sessionCounts.set(
+                    carClass,
+                    (sessionCounts.get(carClass) || 0) + 1,
+                );
+            }
+        }
+
+        // find the car class with the highest session count, or
+        // return the first option if all counts are zero
+        return options.reduce((preferred, option) =>
+            (sessionCounts.get(option) || 0) >
+            (sessionCounts.get(preferred) || 0)
+                ? option
+                : preferred,
+        );
     }
 
     async updateFeedbacks(): Promise<void> {
         const requestId = ++this.feedbackRequestId;
-        const selectedGameId = this.games.find(
-            (game) => game.name === this.selectedGame,
-        )?.id;
+        const selectedGameId = this.getSelectedGameId();
 
         this.clearFeedbacks();
 
-        if (!selectedGameId) {
+        if (!selectedGameId || !this.selectedCarClass) {
             return;
         }
 
         const feedbacks: AnalysisFeedbackGroup =
             await this.trainingService.getOverallFeedbacks(
                 selectedGameId,
+                this.selectedCarClass,
                 this.feedbackDetailLevel,
             );
 
@@ -157,12 +224,13 @@ export class Training implements OnInit {
     }
 
     getCurrentTrainingProgress(): TrainingProgress {
-        const selectedGameId = this.games.find(
-            (g) => g.name === this.selectedGame,
-        )?.id;
+        const selectedGameId = this.getSelectedGameId();
 
         const trainingPlan: TrainingPlan = this.trainingPlans.filter(
-            (p) => p.game_id === selectedGameId && p.status === 'in progress',
+            (p) =>
+                p.game_id === selectedGameId &&
+                p.car_class === this.selectedCarClass &&
+                p.status === 'in progress',
         )[0];
 
         const trainingWeek: TrainingWeek = this.trainingWeeks.filter(
@@ -180,5 +248,11 @@ export class Training implements OnInit {
             training_week: trainingWeek,
             workouts: workouts,
         };
+    }
+
+    generateTrainingPlan(selectedWeaknessId: string): void {
+        console.log(
+            `Generating training plan for weakness: ${selectedWeaknessId}`,
+        );
     }
 }

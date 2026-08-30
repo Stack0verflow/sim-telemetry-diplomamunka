@@ -1,35 +1,68 @@
-import { Component, Input, OnInit } from '@angular/core';
+import {
+    Component,
+    EventEmitter,
+    Input,
+    OnChanges,
+    OnInit,
+    Output,
+    SimpleChanges,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutCard } from '../workout-card/workout-card';
 import { TrainingProgress } from '../../interfaces/TrainingProgress';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatButtonModule } from '@angular/material/button';
 import { Workout } from '../../interfaces/Workout';
 import { Track } from '../../interfaces/Track';
-import { environment } from '../../../../environments/environment';
 import { TrackLayout } from '../../interfaces/TrackLayout';
 import { Track as TrackService } from '../../services/track';
 import { TrackLayout as TrackLayoutService } from '../../services/track-layout';
+import { Training as TrainingService } from '../../services/training';
+import { TrainingPlanOption } from '../../interfaces/TrainingPlanOption';
 
 @Component({
     selector: 'app-training-card',
-    imports: [MatIconModule, WorkoutCard, MatProgressBarModule],
+    imports: [
+        MatIconModule,
+        WorkoutCard,
+        MatProgressBarModule,
+        MatButtonModule,
+    ],
     templateUrl: './training-card.html',
     styleUrl: './training-card.scss',
 })
-export class TrainingCard implements OnInit {
+export class TrainingCard implements OnInit, OnChanges {
     @Input() trainingProgress!: TrainingProgress;
     @Input() customWorkoutClassList?: string = 'bg-3';
+    @Input() gameId?: string;
+    @Input() carClass?: string;
+    @Input() showGeneratePlanButton: boolean = false;
+
+    @Output() generatePlan = new EventEmitter<string>();
 
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
+    weaknessOptions: TrainingPlanOption[] | null = null;
+    selectedWeaknessId: string | null = null;
+    // this variable is used as a protection against race conditions when loading training plan options
+    trainingOptionsRequestId: number = 0;
 
     constructor(
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
+        private trainingService: TrainingService,
     ) {}
 
     ngOnInit(): void {
         this.loadInitialData();
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['gameId'] || changes['carClass']) {
+            this.trainingOptionsRequestId++;
+            this.weaknessOptions = null;
+            this.selectedWeaknessId = null;
+        }
     }
 
     async loadInitialData(): Promise<void> {
@@ -37,6 +70,43 @@ export class TrainingCard implements OnInit {
             this.trackService.getAllTracks(),
             this.trackLayoutService.getAllTrackLayouts(),
         ]);
+    }
+
+    async createTrainingPlanOptions(): Promise<void> {
+        if (!this.gameId || !this.carClass) {
+            return;
+        }
+
+        const requestId = ++this.trainingOptionsRequestId;
+        this.weaknessOptions = null;
+        this.selectedWeaknessId = null;
+
+        try {
+            const options = await this.trainingService.getTrainingPlanOptions(
+                this.gameId,
+                this.carClass,
+            );
+
+            // if the requestId is still the same as the current trainingOptionsRequestId,
+            // then we can safely update the weaknessOptions
+            if (requestId === this.trainingOptionsRequestId) {
+                this.weaknessOptions = options;
+            }
+        } catch (error) {
+            if (requestId === this.trainingOptionsRequestId) {
+                console.error('Failed to load training plan options:', error);
+            }
+        }
+    }
+
+    selectWeakness(weaknessId: string): void {
+        this.selectedWeaknessId = weaknessId;
+    }
+
+    confirmTrainingPlan(): void {
+        if (this.selectedWeaknessId) {
+            this.generatePlan.emit(this.selectedWeaknessId);
+        }
     }
 
     getCompletedWorkoutsCount(): number {

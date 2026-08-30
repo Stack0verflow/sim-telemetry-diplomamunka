@@ -5,6 +5,43 @@
     flex-direction: column;
     margin-top: style-definitions.$small-card-padding;
 
+    .action-button {
+        width: fit-content;
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+
+        &:disabled {
+            color: style-definitions.$text-secondary-color !important;
+            background: style-definitions.$dark-gray-2 !important;
+        }
+    }
+
+    .weakness-option {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        row-gap: 10px;
+        padding: style-definitions.$data-card-padding;
+        color: style-definitions.$text-main-color;
+        background-color: style-definitions.$theme-level-4;
+        border: 1px solid style-definitions.$theme-level-6;
+        border-radius: style-definitions.$standard-border-radius;
+        cursor: pointer;
+
+        &:hover {
+            background-color: style-definitions.$theme-level-5;
+        }
+
+        &.selected {
+            border-color: style-definitions.$main-color;
+        }
+    }
+
     .training-card-title {
         display: flex;
         align-items: center;

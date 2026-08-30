@@ -3,13 +3,23 @@
         <h1 class="font-h1">AI Coach</h1>
         <p class="font-small text-secondary">Personalized insights and improvement suggestions</p>
     </div>
-    <div id="selector">
-        <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
-        <app-selector
-            [options]="getGameNames()"
-            [selectedOption]="selectedGame"
-            (selectedChange)="updateSelectedGame($event)"
-        ></app-selector>
+    <div id="selectors">
+        <div class="selector-control">
+            <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
+            <app-selector
+                [options]="getGameNames()"
+                [selectedOption]="selectedGame"
+                (selectedChange)="updateSelectedGame($event)"
+            ></app-selector>
+        </div>
+        <div class="selector-control">
+            <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>
+            <app-selector
+                [options]="getCarClassOptions()"
+                [selectedOption]="selectedCarClass || 'Car class'"
+                (selectedChange)="updateSelectedCarClass($event)"
+            ></app-selector>
+        </div>
     </div>
 </section>
 
@@ -115,7 +125,14 @@
                 <h2 class="font-main text-no-margin">Training Progress</h2>
             </ng-container>
 
-            <app-training-card [trainingProgress]="getCurrentTrainingProgress()" customWorkoutClassList="bg-4"></app-training-card>
+            <app-training-card
+                [trainingProgress]="getCurrentTrainingProgress()"
+                [gameId]="getSelectedGameId()"
+                [carClass]="selectedCarClass"
+                [showGeneratePlanButton]="true"
+                (generatePlan)="generateTrainingPlan($event)"
+                customWorkoutClassList="bg-4"
+            ></app-training-card>
         </app-card>
     </div>
 </app-card>

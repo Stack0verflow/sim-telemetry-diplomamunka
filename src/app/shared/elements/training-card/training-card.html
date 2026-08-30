@@ -1,6 +1,37 @@
 <div class="training-card">
     @if (!trainingProgress.training_plan || !trainingProgress.training_week) {
-        <p class="font-small">No training in progress.</p>
+        @if (weaknessOptions === null) {
+            <p class="font-small">No training in progress.</p>
+            @if (showGeneratePlanButton) {
+                <button
+                    class="action-button margin-top-10"
+                    mat-raised-button
+                    (click)="createTrainingPlanOptions()"
+                >Generate new plan</button>
+            }
+        } @else if(weaknessOptions.length === 0) {
+            <p class="font-small">No training plan is available for the selected game and car class.</p>
+        } @else if (weaknessOptions.length > 0) {
+            <div class="grid-{{ weaknessOptions.length }}-cols margin-top-20 margin-bottom-20">
+                <p class="font-small text-center">Select an area to focus on:</p>
+                @for (option of weaknessOptions; track option.id) {
+                    <button
+                        class="weakness-option"
+                        [class.selected]="selectedWeaknessId === option.id"
+                        (click)="selectWeakness(option.id)"
+                    >
+                        <span class="font-small text-bold">{{ option.title }}</span>
+                        <span class="font-label text-secondary">{{ option.description }}</span>
+                    </button>
+                }
+            </div>
+            <button
+                class="action-button align-self-center"
+                mat-raised-button
+                [disabled]="!selectedWeaknessId"
+                (click)="confirmTrainingPlan()"
+            >Generate plan</button>
+        }
     } @else {
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
