@@ -74,7 +74,7 @@ pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<Training
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
-        .prepare("SELECT id, training_id, week_number, name, description, status, last_updated_at, started_at, ended_at FROM training_weeks")
+        .prepare("SELECT id, training_id, week_number, name, description, status, scheduled_start_date, scheduled_end_date, last_updated_at, started_at, ended_at FROM training_weeks")
         .map_err(|e| e.to_string())?;
 
     let training_weeks = statement
@@ -86,9 +86,11 @@ pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<Training
                 name: row.get(3)?,
                 description: row.get(4)?,
                 status: row.get(5)?,
-                last_updated_at: row.get(6)?,
-                started_at: row.get(7)?,
-                ended_at: row.get(8)?,
+                scheduled_start_date: row.get(6)?,
+                scheduled_end_date: row.get(7)?,
+                last_updated_at: row.get(8)?,
+                started_at: row.get(9)?,
+                ended_at: row.get(10)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -594,4 +596,135 @@ fn display_metric_name(metric_name: &str) -> String {
         Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
         None => String::new(),
     }
+}
+
+// returns true if there is an active training plan for the given game and car class
+pub(crate) fn is_active_plan_exists(conn: &Connection, game_id: &str, car_class: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM training_plans
+            WHERE game_id = ?1 AND car_class = ?2 AND status IN ('not started', 'in progress')
+        )",
+        params![game_id, car_class],
+        |row| row.get(0),
+    )
+    .map_err(|error| error.to_string())
+}
+
+// saves the generated training plan, its weeks and workouts into the database
+pub(crate) fn save_generated_training_plan(
+    conn: &Connection,
+    training_plan: &TrainingPlan,
+    weeks: &[TrainingWeek],
+    workouts: &[Workout],
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO training_plans (
+            id, user_id, game_id, car_class, focus_metric_id,
+            focus_metric_baseline_score, focus_metric_final_score, is_result_seen,
+            name, description, status, created_at, last_updated_at, started_at, ended_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+        params![
+            training_plan.id,
+            training_plan.user_id,
+            training_plan.game_id,
+            training_plan.car_class,
+            training_plan.focus_metric_id,
+            training_plan.focus_metric_baseline_score,
+            training_plan.focus_metric_final_score,
+            training_plan.is_result_seen,
+            training_plan.name,
+            training_plan.description,
+            training_plan.status,
+            training_plan.created_at,
+            training_plan.last_updated_at,
+            training_plan.started_at,
+            training_plan.ended_at,
+        ],
+    )
+    .map_err(|error| error.to_string())?;
+
+    for week in weeks {
+        conn.execute(
+            "INSERT INTO training_weeks (
+                id, training_id, week_number, name, description, status,
+                scheduled_start_date, scheduled_end_date, last_updated_at, started_at, ended_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                week.id,
+                week.training_id,
+                week.week_number,
+                week.name,
+                week.description,
+                week.status,
+                week.scheduled_start_date,
+                week.scheduled_end_date,
+                week.last_updated_at,
+                week.started_at,
+                week.ended_at,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    for workout in workouts {
+        conn.execute(
+            "INSERT INTO workouts (
+                id, training_week_id, order_number, name, description, duration,
+                layout_id, status, last_updated_at, started_at, ended_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                workout.id,
+                workout.training_week_id,
+                workout.order_number,
+                workout.name,
+                workout.description,
+                workout.duration,
+                workout.layout_id,
+                workout.status,
+                workout.last_updated_at,
+                workout.started_at,
+                workout.ended_at,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
+// returns the status of the training plan with the given ID, or an error if it does not exist
+pub(crate) fn get_training_plan_status(conn: &Connection, training_plan_id: &str) -> Result<String, String> {
+    conn.query_row(
+        "SELECT status FROM training_plans WHERE id = ?1",
+        [training_plan_id],
+        |row| row.get(0),
+    )
+    .map_err(|error| match error {
+        rusqlite::Error::QueryReturnedNoRows => {
+            format!("Training plan '{training_plan_id}' was not found")
+        }
+        _ => error.to_string(),
+    })
+}
+
+// sets the status of the training plan and its weeks to 'cancelled' and updates the last_updated_at and ended_at timestamps
+pub(crate) fn set_training_plan_cancelled(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE training_plans
+        SET status = 'cancelled', last_updated_at = ?2, ended_at = ?2
+        WHERE id = ?1",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|error| error.to_string())?;
+
+    conn.execute(
+        "UPDATE training_weeks
+        SET status = 'cancelled', last_updated_at = ?2, ended_at = ?2
+        WHERE training_id = ?1 AND status IN ('not started', 'in progress')",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(())
 }

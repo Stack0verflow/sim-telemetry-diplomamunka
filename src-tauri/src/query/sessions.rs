@@ -1,4 +1,5 @@
 use rusqlite::{params, Connection};
+use std::collections::HashMap;
 use tauri::State;
 
 use crate::query;
@@ -284,4 +285,28 @@ pub fn get_training_session_headers(
         .map_err(|e| e.to_string())?;
 
     Ok(stored_sessions)
+}
+
+// gets the number of existing sessions for each layout, filtered by game_id and car_class
+// returns a HashMap where the key is the layout_id and the value is the count of sessions for that layout
+pub fn get_layout_session_counts_by_game_and_car_class(conn: &Connection, game_id: &str, car_class: &str) -> Result<HashMap<String, i64>, String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT sessions.layout_id, COUNT(*)
+            FROM sessions
+            INNER JOIN cars ON cars.id = sessions.car_id
+            WHERE sessions.game_id = ?1 AND cars.class = ?2
+            GROUP BY sessions.layout_id",
+        )
+        .map_err(|error| error.to_string())?;
+
+    let session_counts = statement
+        .query_map(params![game_id, car_class], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })
+        .map_err(|error| error.to_string())?
+        .collect::<Result<HashMap<_, _>, _>>()
+        .map_err(|error| error.to_string())?;
+
+    Ok(session_counts)
 }

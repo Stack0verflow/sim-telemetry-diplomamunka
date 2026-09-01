@@ -1,3 +1,6 @@
+import { TrainingWeek } from './TrainingWeek';
+import { Workout } from './Workout';
+
 export const TRAINING_PLAN_STATUS = [
     'not started',
     'in progress',
@@ -22,4 +25,10 @@ export interface TrainingPlan {
     last_updated_at?: string;
     started_at?: string;
     ended_at?: string;
+}
+
+export interface GeneratedTrainingPlan {
+    training_plan: TrainingPlan;
+    weeks: TrainingWeek[];
+    workouts: Workout[];
 }

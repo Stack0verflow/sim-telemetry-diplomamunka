@@ -13,6 +13,8 @@ export interface TrainingWeek {
     name: string;
     description?: string;
     status: TrainingWeekStatus;
+    scheduled_start_date: string;
+    scheduled_end_date: string;
     last_updated_at?: string;
     started_at?: string;
     ended_at?: string;

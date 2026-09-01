@@ -33,6 +33,7 @@ import { TrainingProgress } from '../../shared/interfaces/TrainingProgress';
 import { UnitConversion } from '../../shared/services/unit-conversion';
 import { UnitType } from '../../shared/types/UnitConversion';
 import { OverallScores } from '../../shared/interfaces/OverallScores';
+import { environment } from '../../../environments/environment';
 
 @Component({
     selector: 'app-dashboard',
@@ -69,6 +70,7 @@ export class Dashboard implements OnInit {
 
     selectedGameForStats: string = '';
     selectedGameForTraining: string = '';
+    selectedCarClassForTraining: string = '';
     currentSkillScore: number | null = null;
     previousSkillScore: number | null = null;
     currentConsistencyScore: number | null = null;
@@ -91,6 +93,7 @@ export class Dashboard implements OnInit {
         await this.loadInitialData();
         this.selectedGameForStats = this.getFavoriteGame(false);
         this.selectedGameForTraining = this.getFavoriteGame(false);
+        this.selectedCarClassForTraining = this.getPreferredCarClass();
         await this.updateOverallScores();
     }
 
@@ -255,6 +258,7 @@ export class Dashboard implements OnInit {
 
     updateSelectedGameForTraining(selectedGameForTraining: string): void {
         this.selectedGameForTraining = selectedGameForTraining;
+        this.selectedCarClassForTraining = this.getPreferredCarClass();
     }
 
     getBestLapThisWeek(): Lap {
@@ -322,28 +326,91 @@ export class Dashboard implements OnInit {
     }
 
     getCurrentTrainingProgress(): TrainingProgress {
-        const selectedGameId = this.games.find(
-            (g) => g.name === this.selectedGameForTraining,
-        )?.id;
+        const selectedGameId = this.getSelectedGameIdForTraining();
 
-        const trainingPlan: TrainingPlan = this.trainingPlans.filter(
-            (p) => p.game_id === selectedGameId && p.status === 'in progress',
-        )[0];
+        const trainingPlan: TrainingPlan = this.trainingPlans.find(
+            (p) =>
+                p.game_id === selectedGameId &&
+                p.car_class === this.selectedCarClassForTraining &&
+                (p.status === 'not started' || p.status === 'in progress'),
+        )!;
 
-        const trainingWeek: TrainingWeek = this.trainingWeeks.filter(
-            (w) =>
-                w.training_id === trainingPlan?.id &&
-                w.status === 'in progress',
-        )[0];
+        const planWeeks = this.trainingWeeks
+            .filter((w) => w.training_id === trainingPlan?.id)
+            .sort((left, right) => left.week_number - right.week_number);
 
-        const workouts: Workout[] = this.workouts.filter(
-            (w) => w.training_week_id === trainingWeek?.id,
-        );
+        const currentWeek: TrainingWeek =
+            planWeeks.find((w) => w.status === 'in progress') ||
+            planWeeks.find((w) => w.status === 'not started')!;
+
+        const workouts: Workout[] = this.workouts
+            .filter((w) => w.training_week_id === currentWeek?.id)
+            .sort((left, right) => left.order_number - right.order_number);
 
         return {
             training_plan: trainingPlan,
-            training_week: trainingWeek,
+            training_week: currentWeek,
             workouts: workouts,
         };
+    }
+
+    updateSelectedCarClass(selectedCarClass: string): void {
+        this.selectedCarClassForTraining = selectedCarClass;
+    }
+
+    getSelectedGameIdForTraining(): string | undefined {
+        return this.games.find((g) => g.name === this.selectedGameForTraining)
+            ?.id;
+    }
+
+    getCarClassOptions(): string[] {
+        const abbreviation = this.games.find(
+            (g) => g.name === this.selectedGameForTraining,
+        )?.abbreviation;
+
+        if (!abbreviation) {
+            return [];
+        }
+
+        const carClasses = environment.carClasses as Record<string, string[]>;
+        return carClasses[abbreviation] || [];
+    }
+
+    getPreferredCarClass(): string {
+        const options = this.getCarClassOptions();
+        const selectedGameId = this.getSelectedGameIdForTraining();
+
+        if (!selectedGameId || options.length === 0) {
+            return '';
+        }
+
+        const classesByCarId = new Map(
+            this.cars.map((car) => [car.id, car.class]),
+        );
+        const sessionCounts = new Map(options.map((option) => [option, 0]));
+
+        // count the number of sessions for each car class for the selected game
+        for (const session of this.sessions) {
+            if (session.game_id !== selectedGameId) {
+                continue;
+            }
+
+            const carClass = classesByCarId.get(session.car_id);
+            if (carClass && sessionCounts.has(carClass)) {
+                sessionCounts.set(
+                    carClass,
+                    (sessionCounts.get(carClass) || 0) + 1,
+                );
+            }
+        }
+
+        // find the car class with the highest session count, or
+        // return the first option if all counts are zero
+        return options.reduce((preferred, option) =>
+            (sessionCounts.get(option) || 0) >
+            (sessionCounts.get(preferred) || 0)
+                ? option
+                : preferred,
+        );
     }
 }

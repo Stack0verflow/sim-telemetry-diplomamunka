@@ -289,6 +289,8 @@ pub struct TrainingWeek {
     pub name: String,
     pub description: Option<String>,
     pub status: String,
+    pub scheduled_start_date: String,
+    pub scheduled_end_date: String,
     pub last_updated_at: Option<String>,
     pub started_at: Option<String>,
     pub ended_at: Option<String>,
@@ -525,4 +527,27 @@ pub struct TrainingPlanOption {
     pub id: String,
     pub title: String,
     pub description: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CoachingStyle {
+    Motivational,
+    Balanced,
+    Analytical,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrainingIntensity {
+    Light,
+    Medium,
+    Intense,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct GeneratedTrainingPlan {
+    pub training_plan: TrainingPlan,
+    pub weeks: Vec<TrainingWeek>,
+    pub workouts: Vec<Workout>,
 }

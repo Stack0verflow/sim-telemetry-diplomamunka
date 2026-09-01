@@ -8,7 +8,7 @@
             <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>
             <app-selector
                 [options]="getGameNames()"
-                [selectedOption]="selectedGame"
+                [selectedOption]="selectedGame || 'Game'"
                 (selectedChange)="updateSelectedGame($event)"
             ></app-selector>
         </div>
@@ -129,8 +129,11 @@
                 [trainingProgress]="getCurrentTrainingProgress()"
                 [gameId]="getSelectedGameId()"
                 [carClass]="selectedCarClass"
+                [showAllWorkouts]="true"
                 [showGeneratePlanButton]="true"
+                [showCancelButton]="true"
                 (generatePlan)="generateTrainingPlan($event)"
+                (cancelPlan)="cancelTrainingPlan($event)"
                 customWorkoutClassList="bg-4"
             ></app-training-card>
         </app-card>

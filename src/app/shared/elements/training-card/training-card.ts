@@ -36,9 +36,12 @@ export class TrainingCard implements OnInit, OnChanges {
     @Input() customWorkoutClassList?: string = 'bg-3';
     @Input() gameId?: string;
     @Input() carClass?: string;
+    @Input() showAllWorkouts: boolean = false;
     @Input() showGeneratePlanButton: boolean = false;
+    @Input() showCancelButton: boolean = false;
 
     @Output() generatePlan = new EventEmitter<string>();
+    @Output() cancelPlan = new EventEmitter<string>();
 
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
@@ -141,5 +144,11 @@ export class TrainingCard implements OnInit, OnChanges {
         );
 
         return this.tracks.find((t) => t.id === layout?.track_id)?.name || '';
+    }
+
+    cancelTrainingPlan(): void {
+        if (this.showCancelButton) {
+            this.cancelPlan.emit(this.trainingProgress.training_plan.id);
+        }
     }
 }

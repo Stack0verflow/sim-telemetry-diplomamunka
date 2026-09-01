@@ -226,33 +226,93 @@ export class Training implements OnInit {
     getCurrentTrainingProgress(): TrainingProgress {
         const selectedGameId = this.getSelectedGameId();
 
-        const trainingPlan: TrainingPlan = this.trainingPlans.filter(
+        const trainingPlan: TrainingPlan = this.trainingPlans.find(
             (p) =>
                 p.game_id === selectedGameId &&
                 p.car_class === this.selectedCarClass &&
-                p.status === 'in progress',
-        )[0];
+                (p.status === 'not started' || p.status === 'in progress'),
+        )!;
 
-        const trainingWeek: TrainingWeek = this.trainingWeeks.filter(
-            (w) =>
-                w.training_id === trainingPlan?.id &&
-                w.status === 'in progress',
-        )[0];
+        const planWeeks = this.trainingWeeks
+            .filter((w) => w.training_id === trainingPlan?.id)
+            .sort((left, right) => left.week_number - right.week_number);
 
-        const workouts: Workout[] = this.workouts.filter(
-            (w) => w.training_week_id === trainingWeek?.id,
-        );
+        const currentWeek: TrainingWeek =
+            planWeeks.find((w) => w.status === 'in progress') ||
+            planWeeks.find((w) => w.status === 'not started')!;
+
+        const workouts: Workout[] = this.workouts
+            .filter((w) => w.training_week_id === currentWeek?.id)
+            .sort((left, right) => left.order_number - right.order_number);
 
         return {
             training_plan: trainingPlan,
-            training_week: trainingWeek,
+            training_week: currentWeek,
             workouts: workouts,
         };
     }
 
-    generateTrainingPlan(selectedWeaknessId: string): void {
-        console.log(
-            `Generating training plan for weakness: ${selectedWeaknessId}`,
-        );
+    async generateTrainingPlan(selectedMetricId: string): Promise<void> {
+        const selectedGameId = this.getSelectedGameId();
+
+        if (!selectedGameId || !this.selectedCarClass) {
+            return;
+        }
+
+        const settings = this.userService.getSettings();
+
+        // add the generated training plan, its weeks and workouts to the existing lists,
+        // replacing any existing ones with the same IDs
+        try {
+            const generatedPlan =
+                await this.trainingService.generateTrainingPlan(
+                    selectedGameId,
+                    this.selectedCarClass,
+                    selectedMetricId,
+                    settings.coaching_style,
+                    settings.training_plan_intensity,
+                );
+
+            this.trainingPlans = [
+                ...this.trainingPlans.filter(
+                    (p) => p.id !== generatedPlan.training_plan.id,
+                ),
+                generatedPlan.training_plan,
+            ];
+            this.trainingWeeks = [
+                ...this.trainingWeeks.filter(
+                    (w) =>
+                        !generatedPlan.weeks.some(
+                            (generatedWeek) => generatedWeek.id === w.id,
+                        ),
+                ),
+                ...generatedPlan.weeks,
+            ];
+            this.workouts = [
+                ...this.workouts.filter(
+                    (w) =>
+                        !generatedPlan.workouts.some(
+                            (generatedWorkout) => generatedWorkout.id === w.id,
+                        ),
+                ),
+                ...generatedPlan.workouts,
+            ];
+        } catch (error) {
+            console.error('Failed to generate training plan:', error);
+        }
+    }
+
+    async cancelTrainingPlan(trainingPlanId: string): Promise<void> {
+        try {
+            await this.trainingService.cancelTrainingPlan(trainingPlanId);
+
+            // on success, reload the training plans and weeks to reflect the cancellation
+            [this.trainingPlans, this.trainingWeeks] = await Promise.all([
+                this.trainingService.getAllTrainingPlans(),
+                this.trainingService.getAllTrainingWeeks(),
+            ]);
+        } catch (error) {
+            console.error('Failed to cancel training plan:', error);
+        }
     }
 }

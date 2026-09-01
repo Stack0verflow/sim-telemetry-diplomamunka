@@ -33,9 +33,29 @@
             >Generate plan</button>
         }
     } @else {
+        @if (showCancelButton) {
+            <button
+                id="cancel-plan-button"
+                class="action-button"
+                mat-raised-button
+                (click)="cancelTrainingPlan()"
+            >Cancel plan</button>
+        }
+
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <h3 class="font-small text-no-margin text-normal">Week {{ trainingProgress.training_week.week_number }}: {{ trainingProgress.training_week.name }}</h3>
+            <h3 class="font-main text-no-margin text-normal">{{ trainingProgress.training_plan.name }}</h3>
+        </div>
+
+        @if (trainingProgress.training_plan.description) {
+            <p class="font-small text-secondary">{{ trainingProgress.training_plan.description }}</p>
+        }
+
+        <hr/>
+
+        <div class="training-card-title">
+            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
+            <h3 class="font-small text-no-margin text-normal">{{ trainingProgress.training_week.name }}</h3>
         </div>
 
         @if (trainingProgress.training_week.description) {
@@ -57,19 +77,21 @@
             [customClassList]="customWorkoutClassList"
         ></app-workout-card>
 
-        <h4 class="font-small text-normal">All Workouts This Week</h4>
-        <div class="workout-list">
-            @for (workout of trainingProgress.workouts; track $index) {
-                <div class="workout">
-                    @if (workout.status === 'finished') {
-                        <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
-                        <p class="font-small text-secondary">{{ workout.name }}</p>
-                    } @else {
-                        <mat-icon fontSet="material-icons-outlined">circle</mat-icon>
-                        <p class="font-small">{{ workout.name }}</p>
-                    }
-                </div>
-            }
-        </div>
+        @if (showAllWorkouts) {
+            <h4 class="font-small text-normal">Workouts this week:</h4>
+            <div class="workout-list">
+                @for (workout of trainingProgress.workouts; track $index) {
+                    <div class="workout">
+                        @if (workout.status === 'finished') {
+                            <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
+                            <p class="font-small text-secondary">{{ workout.name }}</p>
+                        } @else {
+                            <mat-icon fontSet="material-icons-outlined" class="not-started">schedule</mat-icon>
+                            <p class="font-small">{{ workout.name }}</p>
+                        }
+                    </div>
+                }
+            </div>
+        }
     }
 </div>
