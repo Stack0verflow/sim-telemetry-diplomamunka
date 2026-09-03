@@ -261,6 +261,12 @@ table {
     }
 }
 
+/* Mat dialog styles */
+.confirm-dialog-panel .mat-mdc-dialog-surface {
+    background-color: style-definitions.$theme-level-3;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
 /* Element widths and heights */
 .width-100 {
     width: 100% !important;

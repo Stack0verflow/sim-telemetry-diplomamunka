@@ -1,0 +1,23 @@
+@use '../../../../utilities/style-definitions.scss';
+
+button {
+    border-radius: style-definitions.$standard-border-radius;
+}
+
+#cancel-button {
+    color: style-definitions.$text-main-color;
+    background-color: style-definitions.$theme-level-6;
+
+    &:hover {
+        background-color: style-definitions.$theme-level-7;
+    }
+}
+
+#confirm-button {
+    color: style-definitions.$text-on-accent-color;
+    background-color: style-definitions.$main-color;
+
+    &:hover {
+        background-color: style-definitions.$main-color-hover;
+    }
+}
