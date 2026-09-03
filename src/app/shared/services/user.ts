@@ -18,6 +18,7 @@ import {
     UNITS,
     UserSettings,
 } from '../interfaces/User';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
     providedIn: 'root',
@@ -122,9 +123,16 @@ export class User {
         localStorage.setItem(this.guestUsernameKey, username);
     }
 
+    getAllowedTrainingIntensities(): (typeof TRAINING_INTENSITIES)[number][] {
+        return environment.developerTools
+            ? [...TRAINING_INTENSITIES]
+            : TRAINING_INTENSITIES.filter((intensity) => intensity !== 'dev');
+    }
+
     // normalizes the settings object by ensuring that all properties are present and have valid values
     normalizeSettings(value: unknown): UserSettings {
         const settings = this.isRecord(value) ? value : {};
+        const allowedTrainingIntensities = this.getAllowedTrainingIntensities();
 
         return {
             launch_on_system_startup: this.booleanOrDefault(
@@ -206,7 +214,7 @@ export class User {
             ),
             training_plan_intensity: this.fixedValueOrDefault(
                 settings['training_plan_intensity'],
-                TRAINING_INTENSITIES,
+                allowedTrainingIntensities,
                 DEFAULT_USER_SETTINGS.training_plan_intensity,
             ),
             auto_sync_telemetry_data: this.booleanOrDefault(

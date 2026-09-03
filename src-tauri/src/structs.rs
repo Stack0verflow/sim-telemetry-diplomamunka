@@ -543,6 +543,7 @@ pub enum TrainingIntensity {
     Light,
     Medium,
     Intense,
+    Dev,
 }
 
 #[derive(Serialize, Clone, Debug)]

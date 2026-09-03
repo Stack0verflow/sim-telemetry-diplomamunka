@@ -78,6 +78,10 @@ pub fn generate_training_plan(
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
 ) -> Result<GeneratedTrainingPlan, String> {
+    if training_plan_intensity == TrainingIntensity::Dev && !cfg!(debug_assertions) {
+        return Err("The dev training intensity is only available in debug builds".to_string());
+    }
+
     let mut conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -163,7 +167,11 @@ fn generate_and_save_training_plan(
             format!("Metric '{focus_metric_id}' is currently not available for training")
         })?;
 
-    let week_stages = get_week_stages(focus_metric.score);
+    let week_stages = if training_plan_intensity == TrainingIntensity::Dev {
+        vec!["Development Test"]
+    } else {
+        get_week_stages(focus_metric.score)
+    };
     let durations = get_workout_durations(training_plan_intensity, week_stages.len());
     let layout_id = select_training_layout(&transaction, game_id, car_class, focus_metric_id)?;
     let layout_name = layout_id
@@ -331,6 +339,7 @@ fn get_workout_durations(intensity: TrainingIntensity, week_count: usize) -> Vec
         (TrainingIntensity::Light, _) => vec![20, 25],
         (TrainingIntensity::Medium, _) => vec![30, 35, 40],
         (TrainingIntensity::Intense, _) => vec![45, 50, 60],
+        (TrainingIntensity::Dev, _) => vec![5, 5, 5],
     }
 }
 
@@ -386,8 +395,14 @@ fn get_plan_description(
     let workout_label = if workout_count == 1 { "workout" } else { "workouts" };
     let minimum_duration = durations.iter().min().copied().unwrap_or_default();
     let maximum_duration = durations.iter().max().copied().unwrap_or_default();
+    let duration_text = if minimum_duration == maximum_duration {
+        format!("{minimum_duration} minutes")
+    } else {
+        format!("{minimum_duration}-{maximum_duration} minutes")
+    };
+
     let schedule = format!(
-        "{workout_count} {workout_label} per week, each lasting {minimum_duration}-{maximum_duration} minutes."
+        "{workout_count} {workout_label} per week, each lasting {duration_text}."
     );
 
     match style {

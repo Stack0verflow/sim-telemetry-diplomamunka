@@ -59,7 +59,12 @@ export const COACHING_STYLES = [
 ] as const;
 export type CoachingStyle = (typeof COACHING_STYLES)[number];
 
-export const TRAINING_INTENSITIES = ['light', 'medium', 'intense'] as const;
+export const TRAINING_INTENSITIES = [
+    'light',
+    'medium',
+    'intense',
+    'dev',
+] as const;
 export type TrainingIntensity = (typeof TRAINING_INTENSITIES)[number];
 
 export const SYNC_INTERVALS = ['immediately', 'hourly', 'daily'] as const;
