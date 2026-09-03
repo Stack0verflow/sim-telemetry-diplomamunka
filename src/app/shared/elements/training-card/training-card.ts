@@ -19,6 +19,8 @@ import { Track as TrackService } from '../../services/track';
 import { TrackLayout as TrackLayoutService } from '../../services/track-layout';
 import { Training as TrainingService } from '../../services/training';
 import { TrainingPlanOption } from '../../interfaces/TrainingPlanOption';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 
 @Component({
     selector: 'app-training-card',
@@ -27,6 +29,7 @@ import { TrainingPlanOption } from '../../interfaces/TrainingPlanOption';
         WorkoutCard,
         MatProgressBarModule,
         MatButtonModule,
+        MatDialogModule,
     ],
     templateUrl: './training-card.html',
     styleUrl: './training-card.scss',
@@ -54,6 +57,7 @@ export class TrainingCard implements OnInit, OnChanges {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private trainingService: TrainingService,
+        private dialog: MatDialog,
     ) {}
 
     ngOnInit(): void {
@@ -150,5 +154,27 @@ export class TrainingCard implements OnInit, OnChanges {
         if (this.showCancelButton) {
             this.cancelPlan.emit(this.trainingProgress.training_plan.id);
         }
+    }
+
+    openCancelTrainingPlanDialog(): void {
+        if (!this.showCancelButton) {
+            return;
+        }
+
+        const dialogRef = this.dialog.open(ConfirmDialog, {
+            panelClass: 'confirm-dialog-panel',
+        });
+
+        dialogRef.componentRef?.setInput('title', 'Cancel training plan');
+        dialogRef.componentRef?.setInput(
+            'description',
+            'Are you sure you want to cancel the training plan? This action cannot be reversed later.',
+        );
+
+        dialogRef.afterClosed().subscribe((confirmed: boolean | undefined) => {
+            if (confirmed) {
+                this.cancelTrainingPlan();
+            }
+        });
     }
 }
