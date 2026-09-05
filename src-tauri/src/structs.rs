@@ -552,3 +552,14 @@ pub struct GeneratedTrainingPlan {
     pub weeks: Vec<TrainingWeek>,
     pub workouts: Vec<Workout>,
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PendingWorkout {
+    pub training_plan_id: String,
+    pub training_week_id: String,
+    pub workout_id: String,
+    pub duration: i32,
+    pub layout_id: Option<String>,
+    pub car_class: String,
+    pub focus_metric_id: String,
+}

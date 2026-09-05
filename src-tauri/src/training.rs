@@ -1,16 +1,23 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+};
 use rusqlite::Connection;
-use tauri::State;
-use chrono::{Duration, Local, Utc};
+use tauri::{AppHandle, State};
+use chrono::{DateTime, Duration, Local, Utc};
 use uuid::Uuid;
 
 use crate::query;
 use query::{
+    cars::get_car_class_by_id,
     games::get_game_by_id,
-    sessions::get_layout_session_counts_by_game_and_car_class,
+    sessions::{get_layout_session_counts_by_game_and_car_class, is_session_analysis_completed},
     training::{
-        get_training_plan_option_metrics, get_training_plan_status, is_active_plan_exists,
+        complete_workout_and_update_progress, get_aggregated_metric_score,
+        get_next_pending_workout, get_training_plan_option_metrics, get_training_plan_status,
+        get_unscored_finished_plan, is_active_plan_exists,
         save_generated_training_plan, set_training_plan_cancelled,
+        set_training_plan_final_score,
     },
     track_layouts::get_track_layout_by_id,
     tracks::get_track_by_id
@@ -18,12 +25,207 @@ use query::{
 
 use crate::structs;
 use structs::{
-    AppState, CoachingStyle, GeneratedTrainingPlan, LayoutCategory, TrainingIntensity,
-    TrainingPlan, TrainingPlanOption, TrainingWeek, Workout,
+    AppState, CoachingStyle, GeneratedTrainingPlan, LayoutCategory, Session,
+    TrainingIntensity, TrainingPlan, TrainingPlanOption, TrainingWeek, Workout,
 };
+
+use crate::telemetry;
+use telemetry::get_session_telemetry_time_range;
 
 type CarClasses = HashMap<String, Vec<String>>;
 type LayoutCategories = HashMap<String, Vec<LayoutCategory>>;
+
+const REQUIRED_LAP_COUNT: usize = 2;
+
+// spawns an asynchronous task to check the progress of a workout
+pub(crate) fn spawn_workout_progress_check(app_handle: AppHandle, db_connection: Arc<Mutex<Connection>>, session: Session) {
+    tauri::async_runtime::spawn(async move {
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            check_workout_progress(&app_handle, &db_connection, &session)
+        })
+        .await;
+
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("Workout progress check failed: {error}"),
+            Err(error) => eprintln!("Workout progress task failed: {error}"),
+        }
+    });
+}
+
+// checks the progress of a workout with the given session and updates the training plan accordingly
+fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connection>>, session: &Session) -> Result<(), String> {
+    // if the session does not have the required number of laps, skip the workout progress check
+    if session.laps.len() < REQUIRED_LAP_COUNT {
+        return Ok(());
+    }
+
+    // get the session end date in a "YYYY-MM-DD" format
+    let session_end_date = DateTime::parse_from_rfc3339(&session.ended_at)
+        .map_err(|e| format!("Invalid session end time: {e}"))?
+        .with_timezone(&Local)
+        .date_naive()
+        .to_string();
+
+    let pending_workout = {
+        let conn = db_connection.lock()
+            .map_err(|_| "Database lock was poisoned".to_string())?;
+        get_next_pending_workout(&conn, &session.game_id, &session.car_id, &session_end_date)?
+    };
+
+    // if there is no pending workout, skip the workout progress check
+    let Some(pending_workout) = pending_workout else {
+        return Ok(());
+    };
+
+    // if the workout layout does not match the session layout, skip the workout progress check
+    if !workout_layout_matches(&session.layout_id, pending_workout.layout_id.as_deref()) {
+        return Ok(());
+    }
+
+    // get the time range of the session telemetry
+    let Some((first_timestamp, last_timestamp)) = get_session_telemetry_time_range(app_handle, &session.id)?
+    else {
+        return Ok(());
+    };
+
+    // if the session duration does not exceed the required workout duration, skip the workout progress check
+    if !exceeds_required_workout_duration(
+        first_timestamp,
+        last_timestamp,
+        pending_workout.duration,
+    )? {
+        return Ok(());
+    }
+
+    let workout_started_at = telemetry_timestamp_to_rfc3339(first_timestamp)?;
+    let current_time = Utc::now().to_rfc3339();
+
+    let mut conn = db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    let transaction = conn.transaction()
+        .map_err(|e| e.to_string())?;
+
+    // get the current pending workout again to ensure it hasn't changed since we started
+    let current_workout = get_next_pending_workout(
+        &transaction,
+        &session.game_id,
+        &session.car_id,
+        &session_end_date,
+    )?;
+
+    // if the workout has changed since we started, skip the workout progress check
+    if current_workout.as_ref() != Some(&pending_workout) {
+        return Ok(());
+    }
+
+    // complete the workout and update the progress
+    let plan_finished = complete_workout_and_update_progress(
+        &transaction,
+        &pending_workout,
+        &workout_started_at,
+        &current_time,
+    )?;
+
+    // if the training plan is finished and the session analysis is completed, set the final score
+    if plan_finished && is_session_analysis_completed(&transaction, &session.id)? {
+        if let Some(score) = get_aggregated_metric_score(
+            &transaction,
+            &session.game_id,
+            &pending_workout.car_class,
+            &pending_workout.focus_metric_id,
+        )? {
+            set_training_plan_final_score(
+                &transaction,
+                &pending_workout.training_plan_id,
+                score,
+                &current_time,
+            )?;
+        }
+    }
+
+    // commit the transaction to persist the changes
+    transaction.commit().map_err(|e| e.to_string())
+}
+
+// returns true if the workout layout is either not specified or matches the session layout
+fn workout_layout_matches(session_layout_id: &str, workout_layout_id: Option<&str>) -> bool {
+    workout_layout_id.is_none_or(|layout_id| layout_id == session_layout_id)
+}
+
+// returns true if the session duration exceeds the required workout duration
+fn exceeds_required_workout_duration(
+    first_timestamp: u64,
+    last_timestamp: u64,
+    workout_duration_minutes: i32,
+) -> Result<bool, String> {
+    // convert the workout duration from minutes to milliseconds
+    let required_duration = u64::try_from(workout_duration_minutes)
+        .map_err(|_| "Workout duration cannot be negative".to_string())?
+        .checked_mul(60_000)
+        .ok_or_else(|| "Workout duration is too large".to_string())?;
+
+    let session_duration = last_timestamp
+        .checked_sub(first_timestamp)
+        .ok_or_else(|| "Session telemetry timestamps are invalid".to_string())?;
+
+    Ok(session_duration >= required_duration)
+}
+
+// converts and returns a telemetry timestamp as an RFC 3339 formatted string
+fn telemetry_timestamp_to_rfc3339(timestamp: u64) -> Result<String, String> {
+    let timestamp = i64::try_from(timestamp)
+        .map_err(|_| "Telemetry timestamp is out of range".to_string())?;
+
+    DateTime::<Utc>::from_timestamp_millis(timestamp)
+        .ok_or_else(|| "Telemetry timestamp is invalid".to_string())
+        .map(|value| value.to_rfc3339())
+}
+
+// resolves and sets the final score for a finished training plan associated with the given session
+pub(crate) fn resolve_finished_training_plan_score(db_connection: &Arc<Mutex<Connection>>, session: &Session) -> Result<(), String> {
+    let mut conn = db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    let transaction = conn.transaction()
+        .map_err(|e| e.to_string())?;
+
+    let car_class = get_car_class_by_id(&transaction, &session.car_id)?;
+
+    // get the unscored finished training plan's ID and focus metric ID for the current session
+    let Some((training_plan_id, focus_metric_id)) = get_unscored_finished_plan(
+        &transaction,
+        &session.game_id,
+        &car_class,
+        &session.ended_at,
+    )? else {
+        // if there is no unscored finished plan, simply commit the transaction
+        transaction.commit().map_err(|e| e.to_string())?;
+        return Ok(());
+    };
+
+    // get the aggregated metric score for the focus metric of the current session
+    let Some(score) = get_aggregated_metric_score(
+        &transaction,
+        &session.game_id,
+        &car_class,
+        &focus_metric_id,
+    )? else {
+        // if there is no aggregated metric score for the focus metric, simply commit the transaction
+        transaction.commit().map_err(|e| e.to_string())?;
+        return Ok(());
+    };
+
+    // set the final score for the training plan
+    set_training_plan_final_score(
+        &transaction,
+        &training_plan_id,
+        score,
+        &Utc::now().to_rfc3339(),
+    )?;
+
+    // on success commit the transaction to persist the final score
+    transaction.commit().map_err(|e| e.to_string())
+}
 
 // loads the car classes from the embedded JSON file located at "src-tauri/src/car-classes.json"
 fn load_car_classes() -> Result<CarClasses, String> {

@@ -123,6 +123,15 @@ pub fn update_analysis_status(conn: &Connection, session_id: &str, status: &str)
     Ok(())
 }
 
+pub(crate) fn is_session_analysis_completed(conn: &Connection, session_id: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT analysis_status = 'completed' FROM sessions WHERE id = ?1",
+        [session_id],
+        |row| row.get(0),
+    )
+    .map_err(|error| error.to_string())
+}
+
 pub fn save_analysis_result(
     conn: &Connection,
     session_id: &str,

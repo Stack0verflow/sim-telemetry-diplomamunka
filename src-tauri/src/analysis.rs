@@ -27,6 +27,9 @@ use structs::{
 use crate::telemetry;
 use telemetry::find_timed_lap_telemetry_path;
 
+use crate::training;
+use training::resolve_finished_training_plan_score;
+
 const TRAINING_SESSION_LIMIT: i64 = 25;
 const TRAINING_LAP_LIMIT: usize = 200;
 // a global lock to ensure that only one training session is running per game/layout/car combination at a time
@@ -87,6 +90,16 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
                     });
 
                 if save_result.is_ok() {
+                    // resolve the final score for the finished training plan associated with this session
+                    // if the workout checker task finished first, this will update the final score accordingly
+                    // if the analysis task finished first, then the workout checker will resolve the final score later
+                    if let Err(error) = resolve_finished_training_plan_score(
+                        &db_connection,
+                        &training_session,
+                    ) {
+                        eprintln!("Training plan final score update failed: {error}");
+                    }
+
                     emit_status(&app_handle, &session_id, "completed");
                     spawn_model_retraining(
                         app_handle.clone(),
