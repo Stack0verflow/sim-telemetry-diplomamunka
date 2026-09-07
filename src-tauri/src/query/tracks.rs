@@ -27,6 +27,25 @@ pub fn get_all_tracks(state: State<'_, AppState>) -> Result<Vec<Track>, String> 
     Ok(tracks)
 }
 
+pub fn get_track_by_id(conn: &Connection, track_id: &String) -> Result<Track, String> {
+    let mut statement = conn
+        .prepare("SELECT id, name, abbreviation, is_clockwise FROM tracks WHERE id = ?1")
+        .map_err(|e| e.to_string())?;
+
+    let track = statement
+        .query_row([track_id], |row| {
+            Ok(Track {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                abbreviation: row.get(2)?,
+                is_clockwise: row.get(3)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+
+    Ok(track)
+}
+
 pub fn get_track_by_abbreviation(conn: &Connection, abbreviation: &String) -> Result<Track, String> {
     match query_track_by_abbreviation(conn, abbreviation) {
         Ok(track) => return Ok(track),

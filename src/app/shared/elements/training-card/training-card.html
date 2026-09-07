@@ -1,10 +1,141 @@
 <div class="training-card">
     @if (!trainingProgress.training_plan || !trainingProgress.training_week) {
-        <p class="font-small">No training in progress.</p>
+        @if (finishedPlanReview) {
+            <section class="training-plan-review">
+                <div class="training-card-title">
+                    <mat-icon fontSet="material-icons-outlined">emoji_events</mat-icon>
+                    <h3 class="font-main text-no-margin text-normal">{{ finishedPlanReview.plan.name }}</h3>
+                </div>
+
+                <p class="font-small text-secondary">{{ finishedPlanReview.summary }}</p>
+
+                <div class="score-review grid-5-cols">
+                    <div class="grid-col-2">
+                        <span class="font-small text-secondary">Metric in focus</span>
+                        <span class="font-main">{{ getReviewMetricTitle() }}</span>
+                    </div>
+                    <div>
+                        <span class="font-small text-secondary">Baseline</span>
+                        <span class="font-main">{{ finishedPlanReview.plan.focus_metric_baseline_score ?? '—' }}</span>
+                    </div>
+                    <div>
+                        <span class="font-small text-secondary">Final</span>
+                        <span class="font-main">{{ finishedPlanReview.plan.focus_metric_final_score ?? 'Processing' }}</span>
+                    </div>
+                    <div>
+                        <span class="font-small text-secondary">Difference</span>
+                        <span class="font-main">{{ getReviewScoreDifference() || '—' }}</span>
+                    </div>
+                </div>
+
+                @if (finishedPlanReview.recommended_intensity) {
+                    <div class="intensity-recommendation">
+                        <mat-icon fontSet="material-icons-outlined">speed</mat-icon>
+                        <p class="font-small text-no-margin">
+                            Recommended training intensity:
+                            <span class="text-bold">{{ finishedPlanReview.recommended_intensity }}</span>
+                            <span class="text-secondary"> (current: {{ finishedPlanReview.current_intensity }})</span>
+                        </p>
+                    </div>
+                }
+
+                <div class="review-weeks margin-top-10">
+                    <div class="training-card-title">
+                        <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
+                        <h3 class="font-main text-no-margin text-normal">All Workouts</h3>
+                    </div>
+                    @for (week of finishedPlanReview.weeks; track week.id) {
+                        <div class="review-week">
+                            <div class="review-week-heading margin-bottom-10">
+                                <h4 class="font-small text-no-margin text-normal">{{ week.name }}</h4>
+                                <span class="font-small text-secondary">{{ week.scheduled_start_date }} - {{ week.scheduled_end_date }}</span>
+                            </div>
+
+                            <div class="review-workouts">
+                                @for (workout of getReviewWorkoutsForWeek(week.id); track workout.id) {
+                                    <div class="review-workout">
+                                        @if (workout.status === 'finished') {
+                                            <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
+                                        } @else {
+                                            <mat-icon fontSet="material-icons-outlined" class="skipped">cancel</mat-icon>
+                                        }
+                                        <span class="font-small" [class.text-secondary]="workout.status !== 'finished'">{{ workout.name }}</span>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="review-actions">
+                    <button
+                        id="dismiss-review-button"
+                        mat-button
+                        (click)="acknowledgeTrainingPlanReview(false)"
+                    >Dismiss</button>
+                    <button
+                        class="action-button"
+                        mat-raised-button
+                        (click)="acknowledgeTrainingPlanReview(true)"
+                    >Start next plan</button>
+                </div>
+            </section>
+        } @else if (weaknessOptions === null) {
+            <p class="font-small">No training in progress.</p>
+            @if (showGeneratePlanButton) {
+                <button
+                    class="action-button margin-top-10"
+                    mat-raised-button
+                    (click)="createTrainingPlanOptions()"
+                >Generate new plan</button>
+            }
+        } @else if(weaknessOptions.length === 0) {
+            <p class="font-small">No training plan is available for the selected game and car class.</p>
+        } @else if (weaknessOptions.length > 0) {
+            <div class="grid-{{ weaknessOptions.length }}-cols margin-top-20 margin-bottom-20">
+                <p class="font-small text-center">Select an area to focus on:</p>
+                @for (option of weaknessOptions; track option.id) {
+                    <button
+                        class="weakness-option"
+                        [class.selected]="selectedWeaknessId === option.id"
+                        (click)="selectWeakness(option.id)"
+                    >
+                        <span class="font-small text-bold">{{ option.title }}</span>
+                        <span class="font-label text-secondary">{{ option.description }}</span>
+                    </button>
+                }
+            </div>
+            <button
+                class="action-button align-self-center"
+                mat-raised-button
+                [disabled]="!selectedWeaknessId"
+                (click)="confirmTrainingPlan()"
+            >Generate plan</button>
+        }
     } @else {
+        @if (showCancelButton) {
+            <button
+                id="cancel-plan-button"
+                class="action-button"
+                mat-raised-button
+                (click)="openCancelTrainingPlanDialog()"
+            >Cancel plan</button>
+        }
+
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <h3 class="font-small text-no-margin text-normal">Week {{ trainingProgress.training_week.week_number }}: {{ trainingProgress.training_week.name }}</h3>
+            <h3 class="font-main text-no-margin text-normal">{{ trainingProgress.training_plan.name }}</h3>
+        </div>
+
+        @if (trainingProgress.training_plan.description) {
+            <p class="font-small text-secondary">{{ trainingProgress.training_plan.description }}</p>
+        }
+
+        <hr/>
+
+        <div class="training-card-title">
+            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
+            <h3 class="font-small text-no-margin text-normal">{{ trainingProgress.training_week.name }}</h3>
         </div>
 
         @if (trainingProgress.training_week.description) {
@@ -26,19 +157,21 @@
             [customClassList]="customWorkoutClassList"
         ></app-workout-card>
 
-        <h4 class="font-small text-normal">All Workouts This Week</h4>
-        <div class="workout-list">
-            @for (workout of trainingProgress.workouts; track $index) {
-                <div class="workout">
-                    @if (workout.status === 'finished') {
-                        <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
-                        <p class="font-small text-secondary">{{ workout.name }}</p>
-                    } @else {
-                        <mat-icon fontSet="material-icons-outlined">circle</mat-icon>
-                        <p class="font-small">{{ workout.name }}</p>
-                    }
-                </div>
-            }
-        </div>
+        @if (showAllWorkouts) {
+            <h4 class="font-small text-normal">Workouts this week:</h4>
+            <div class="workout-list">
+                @for (workout of trainingProgress.workouts; track $index) {
+                    <div class="workout">
+                        @if (workout.status === 'finished') {
+                            <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
+                            <p class="font-small text-secondary">{{ workout.name }}</p>
+                        } @else {
+                            <mat-icon fontSet="material-icons-outlined" class="not-started">schedule</mat-icon>
+                            <p class="font-small">{{ workout.name }}</p>
+                        }
+                    </div>
+                }
+            </div>
+        }
     }
 </div>

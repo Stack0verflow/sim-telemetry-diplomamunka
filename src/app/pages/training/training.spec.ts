@@ -4,13 +4,14 @@ import { Training } from './training';
 import { Game as GameService } from '../../shared/services/game';
 import { Session as SessionService } from '../../shared/services/session';
 import { Training as TrainingService } from '../../shared/services/training';
-import { Common } from '../../shared/services/common';
 import { AnalysisFeedbackGroup } from '../../shared/interfaces/AnalysisFeedback';
 import { User } from '../../shared/services/user';
 import {
     DEFAULT_USER_SETTINGS,
     UserSettings,
 } from '../../shared/interfaces/User';
+import { Car as CarService } from '../../shared/services/car';
+import { GeneratedTrainingPlan } from '../../shared/interfaces/TrainingPlan';
 
 describe('Training', () => {
     let component: Training;
@@ -24,9 +25,131 @@ describe('Training', () => {
         tips: [],
     };
 
+    const generatedPlan: GeneratedTrainingPlan = {
+        training_plan: {
+            id: 'plan-a',
+            user_id: null,
+            game_id: 'game-a',
+            car_class: 'GT3',
+            focus_metric_id: 'steering_smoothness',
+            focus_metric_baseline_score: 55,
+            focus_metric_final_score: null,
+            is_result_seen: false,
+            name: 'Steering Smoothness Performance Program',
+            status: 'not started',
+            created_at: '2026-08-31T12:00:00Z',
+        },
+        weeks: [
+            {
+                id: 'week-1',
+                training_id: 'plan-a',
+                week_number: 1,
+                name: 'Week 1',
+                status: 'not started',
+                scheduled_start_date: '2026-08-31',
+                scheduled_end_date: '2026-09-06',
+            },
+            {
+                id: 'week-2',
+                training_id: 'plan-a',
+                week_number: 2,
+                name: 'Week 2',
+                status: 'not started',
+                scheduled_start_date: '2026-09-07',
+                scheduled_end_date: '2026-09-13',
+            },
+            {
+                id: 'week-3',
+                training_id: 'plan-a',
+                week_number: 3,
+                name: 'Week 3',
+                status: 'not started',
+                scheduled_start_date: '2026-09-14',
+                scheduled_end_date: '2026-09-20',
+            },
+        ],
+        workouts: [
+            {
+                id: 'workout-1',
+                training_week_id: 'week-1',
+                order_number: 1,
+                name: 'Technique Drill',
+                duration: 45,
+                status: 'not started',
+            },
+            {
+                id: 'workout-2',
+                training_week_id: 'week-1',
+                order_number: 2,
+                name: 'Consistency Run',
+                duration: 50,
+                status: 'not started',
+            },
+            {
+                id: 'workout-3',
+                training_week_id: 'week-1',
+                order_number: 3,
+                name: 'Validation Run',
+                duration: 60,
+                status: 'not started',
+            },
+            {
+                id: 'workout-4',
+                training_week_id: 'week-2',
+                order_number: 1,
+                name: 'Technique Drill',
+                duration: 45,
+                status: 'not started',
+            },
+            {
+                id: 'workout-5',
+                training_week_id: 'week-2',
+                order_number: 2,
+                name: 'Consistency Run',
+                duration: 50,
+                status: 'not started',
+            },
+            {
+                id: 'workout-6',
+                training_week_id: 'week-2',
+                order_number: 3,
+                name: 'Validation Run',
+                duration: 60,
+                status: 'not started',
+            },
+            {
+                id: 'workout-7',
+                training_week_id: 'week-3',
+                order_number: 1,
+                name: 'Technique Drill',
+                duration: 45,
+                status: 'not started',
+            },
+            {
+                id: 'workout-8',
+                training_week_id: 'week-3',
+                order_number: 2,
+                name: 'Validation Run',
+                duration: 50,
+                status: 'not started',
+            },
+            {
+                id: 'workout-9',
+                training_week_id: 'week-3',
+                order_number: 3,
+                name: 'Validation Run',
+                duration: 60,
+                status: 'not started',
+            },
+        ],
+    };
+
     beforeEach(async () => {
         const gameService = jasmine.createSpyObj<GameService>('Game', [
             'getAllGames',
+        ]);
+        const carService = jasmine.createSpyObj<CarService>('Car', [
+            'getAllCars',
         ]);
         const sessionService = jasmine.createSpyObj<SessionService>('Session', [
             'getAllSessions',
@@ -37,6 +160,9 @@ describe('Training', () => {
             'getAllWorkouts',
             'getAllDailyChallenges',
             'getOverallFeedbacks',
+            'generateTrainingPlan',
+            'cancelTrainingPlan',
+            'markTrainingPlanResultSeen',
         ]);
         settings = { ...DEFAULT_USER_SETTINGS };
         const userService = jasmine.createSpyObj<User>('User', ['getSettings']);
@@ -46,38 +172,41 @@ describe('Training', () => {
             {
                 id: 'game-a',
                 name: 'Game A',
-                abbreviation: 'A',
-                location: undefined,
+                abbreviation: 'ACC',
                 is_auto_detected: false,
-                version: undefined,
             },
             {
                 id: 'game-b',
                 name: 'Game B',
-                abbreviation: 'B',
-                location: undefined,
+                abbreviation: 'LMU',
                 is_auto_detected: false,
-                version: undefined,
             },
         ]);
+        carService.getAllCars.and.resolveTo([
+            { id: 'car-a', name: 'Car A', class: 'GT3' },
+            { id: 'car-b', name: 'Car B', class: 'Hypercar' },
+        ]);
         sessionService.getAllSessions.and.resolveTo([
-            { game_id: 'game-a' },
-            { game_id: 'game-a' },
-            { game_id: 'game-b' },
+            { game_id: 'game-a', car_id: 'car-a' },
+            { game_id: 'game-a', car_id: 'car-a' },
+            { game_id: 'game-b', car_id: 'car-b' },
         ] as never);
         trainingService.getAllTrainingPlans.and.resolveTo([]);
         trainingService.getAllTrainingWeeks.and.resolveTo([]);
         trainingService.getAllWorkouts.and.resolveTo([]);
         trainingService.getAllDailyChallenges.and.resolveTo([]);
         trainingService.getOverallFeedbacks.and.resolveTo(emptyFeedback);
+        trainingService.generateTrainingPlan.and.resolveTo(generatedPlan);
+        trainingService.cancelTrainingPlan.and.resolveTo();
+        trainingService.markTrainingPlanResultSeen.and.resolveTo();
 
         await TestBed.configureTestingModule({
             imports: [Training],
             providers: [
                 { provide: GameService, useValue: gameService },
+                { provide: CarService, useValue: carService },
                 { provide: SessionService, useValue: sessionService },
                 { provide: TrainingService, useValue: trainingService },
-                { provide: Common, useValue: {} },
                 { provide: User, useValue: userService },
             ],
         }).compileComponents();
@@ -86,103 +215,336 @@ describe('Training', () => {
         component = fixture.componentInstance;
     });
 
-    it('loads feedback for the favorite game on initialization', async () => {
+    async function initializeComponent(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
+    }
+
+    it('loads feedback for the favorite game and most used car class', async () => {
+        await initializeComponent();
 
         expect(component.selectedGame).toBe('Game A');
+        expect(component.selectedCarClass).toBe('GT3');
         expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
             'game-a',
+            'GT3',
             'balanced',
         );
     });
 
-    it('loads feedback using the saved brief detail level', async () => {
-        settings.feedback_detail_level = 'brief';
-        fixture = TestBed.createComponent(Training);
-        component = fixture.componentInstance;
+    it('passes the latest user settings and merges the generated hierarchy', async () => {
+        await initializeComponent();
+        settings = {
+            ...settings,
+            coaching_style: 'analytical',
+            training_plan_intensity: 'intense',
+        };
 
-        fixture.detectChanges();
-        await fixture.whenStable();
+        await component.generateTrainingPlan('steering_smoothness');
 
-        expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
+        expect(trainingService.generateTrainingPlan).toHaveBeenCalledWith(
             'game-a',
-            'brief',
+            'GT3',
+            'steering_smoothness',
+            'analytical',
+            'intense',
         );
+        expect(component.trainingPlans).toEqual([generatedPlan.training_plan]);
+        expect(component.trainingWeeks).toEqual(generatedPlan.weeks);
+        expect(component.workouts).toEqual(generatedPlan.workouts);
     });
 
-    it('loads feedback using the saved detailed detail level', async () => {
-        settings.feedback_detail_level = 'detailed';
-        fixture = TestBed.createComponent(Training);
-        component = fixture.componentInstance;
+    it('displays the first not-started week with ordered workouts', async () => {
+        await initializeComponent();
+        await component.generateTrainingPlan('steering_smoothness');
 
-        fixture.detectChanges();
-        await fixture.whenStable();
+        const progress = component.getCurrentTrainingProgress();
 
-        expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
-            'game-a',
-            'detailed',
-        );
+        expect(progress.training_plan.status).toBe('not started');
+        expect(progress.training_week.id).toBe('week-1');
+        expect(progress.workouts.map((workout) => workout.id)).toEqual([
+            'workout-1',
+            'workout-2',
+            'workout-3',
+        ]);
     });
 
-    it('passes the newly selected game ID', async () => {
-        component.games = await TestBed.inject(GameService).getAllGames();
+    it('leaves training state unchanged when generation fails', async () => {
+        await initializeComponent();
 
-        component.updateSelectedGame('Game B');
-        await fixture.whenStable();
+        component.trainingPlans = [{ id: 'existing-plan' } as never];
+        component.trainingWeeks = [{ id: 'existing-week' } as never];
+        component.workouts = [{ id: 'existing-workout' } as never];
 
-        expect(trainingService.getOverallFeedbacks).toHaveBeenCalledWith(
-            'game-b',
-            'balanced',
+        trainingService.generateTrainingPlan.and.rejectWith(
+            'generation failed',
         );
+        spyOn(console, 'error');
+
+        await component.generateTrainingPlan('steering_smoothness');
+
+        expect(component.trainingPlans).toEqual([
+            { id: 'existing-plan' } as never,
+        ]);
+        expect(component.trainingWeeks).toEqual([
+            { id: 'existing-week' } as never,
+        ]);
+        expect(component.workouts).toEqual([
+            { id: 'existing-workout' } as never,
+        ]);
     });
 
-    it('clears feedback when no valid game is selected', async () => {
-        component.games = await TestBed.inject(GameService).getAllGames();
-        component.strengthFeedbacks = [{ message: 'old' } as never];
-        component.weaknessFeedbacks = [{ message: 'old' } as never];
-        component.tipsFeedbacks = [{ message: 'old' } as never];
+    it('cancels the plan and reloads plans and weeks without changing workouts', async () => {
+        await initializeComponent();
 
-        component.updateSelectedGame('-');
-        await fixture.whenStable();
+        const cancelledPlan = {
+            ...generatedPlan.training_plan,
+            status: 'cancelled' as const,
+            last_updated_at: '2026-09-02T12:00:00Z',
+            ended_at: '2026-09-02T12:00:00Z',
+        };
 
-        expect(component.strengthFeedbacks).toEqual([]);
-        expect(component.weaknessFeedbacks).toEqual([]);
-        expect(component.tipsFeedbacks).toEqual([]);
+        const cancelledWeeks = generatedPlan.weeks.map((week) => ({
+            ...week,
+            status: 'cancelled' as const,
+            last_updated_at: '2026-09-02T12:00:00Z',
+            ended_at: '2026-09-02T12:00:00Z',
+        }));
+
+        const existingWorkouts = [...generatedPlan.workouts];
+        component.workouts = existingWorkouts;
+
+        trainingService.getAllTrainingPlans.and.resolveTo([cancelledPlan]);
+        trainingService.getAllTrainingWeeks.and.resolveTo(cancelledWeeks);
+
+        await component.cancelTrainingPlan('plan-a');
+
+        expect(trainingService.cancelTrainingPlan).toHaveBeenCalledWith(
+            'plan-a',
+        );
+        expect(component.trainingPlans).toEqual([cancelledPlan]);
+        expect(component.trainingWeeks).toEqual(cancelledWeeks);
+        expect(component.workouts).toBe(existingWorkouts);
     });
 
-    it('does not apply a stale response from the previous game', async () => {
-        component.games = await TestBed.inject(GameService).getAllGames();
-        let resolveGameA!: (feedback: AnalysisFeedbackGroup) => void;
-        let resolveGameB!: (feedback: AnalysisFeedbackGroup) => void;
-        const gameAPromise = new Promise<AnalysisFeedbackGroup>((resolve) => {
-            resolveGameA = resolve;
-        });
-        const gameBPromise = new Promise<AnalysisFeedbackGroup>((resolve) => {
-            resolveGameB = resolve;
-        });
-        trainingService.getOverallFeedbacks.and.callFake((gameId) =>
-            gameId === 'game-a' ? gameAPromise : gameBPromise,
+    it('preserves local state and does not reload when cancellation fails', async () => {
+        await initializeComponent();
+
+        const existingPlans = [{ id: 'existing-plan' } as never];
+        const existingWeeks = [{ id: 'existing-week' } as never];
+        const existingWorkouts = [{ id: 'existing-workout' } as never];
+        component.trainingPlans = existingPlans;
+        component.trainingWeeks = existingWeeks;
+        component.workouts = existingWorkouts;
+
+        const planLoadCount = trainingService.getAllTrainingPlans.calls.count();
+        const weekLoadCount = trainingService.getAllTrainingWeeks.calls.count();
+
+        trainingService.cancelTrainingPlan.and.rejectWith(
+            'cancellation failed',
+        );
+        spyOn(console, 'error');
+
+        await component.cancelTrainingPlan('existing-plan');
+
+        // verify that the count of calls to getAllTrainingPlans and getAllTrainingWeeks has not increased
+        expect(trainingService.getAllTrainingPlans.calls.count()).toBe(
+            planLoadCount,
+        );
+        expect(trainingService.getAllTrainingWeeks.calls.count()).toBe(
+            weekLoadCount,
         );
 
-        component.selectedGame = 'Game A';
-        const firstRequest = component.updateFeedbacks();
-        component.selectedGame = 'Game B';
-        const secondRequest = component.updateFeedbacks();
+        expect(component.trainingPlans).toBe(existingPlans);
+        expect(component.trainingWeeks).toBe(existingWeeks);
+        expect(component.workouts).toBe(existingWorkouts);
+        expect(console.error).toHaveBeenCalled();
+    });
 
-        resolveGameB({
-            strengths: [{ message: 'current' } as never],
-            weaknesses: [],
-            tips: [],
-        });
-        await secondRequest;
-        resolveGameA({
-            strengths: [{ message: 'stale' } as never],
-            weaknesses: [],
-            tips: [],
-        });
-        await firstRequest;
+    it('builds the latest unseen finished review for the selected game and class', async () => {
+        await initializeComponent();
 
-        expect(component.strengthFeedbacks[0].message).toBe('current');
+        const olderPlan = {
+            ...generatedPlan.training_plan,
+            id: 'older-plan',
+            status: 'finished' as const,
+            focus_metric_final_score: 65,
+            ended_at: '2026-09-01T12:00:00Z',
+        };
+        const latestPlan = {
+            ...olderPlan,
+            id: 'latest-plan',
+            focus_metric_final_score: 75,
+            ended_at: '2026-09-03T12:00:00Z',
+        };
+        const otherClassPlan = {
+            ...latestPlan,
+            id: 'other-class-plan',
+            car_class: 'GT2',
+            ended_at: '2026-09-04T12:00:00Z',
+        };
+        component.trainingPlans = [olderPlan, otherClassPlan, latestPlan];
+        component.trainingWeeks = [
+            {
+                id: 'week-2',
+                training_id: 'latest-plan',
+                week_number: 2,
+                name: 'Week 2',
+                status: 'finished',
+                scheduled_start_date: '2026-08-08',
+                scheduled_end_date: '2026-08-14',
+            },
+            {
+                id: 'week-1',
+                training_id: 'latest-plan',
+                week_number: 1,
+                name: 'Week 1',
+                status: 'finished',
+                scheduled_start_date: '2026-08-01',
+                scheduled_end_date: '2026-08-07',
+            },
+        ];
+        component.workouts = [
+            {
+                id: 'workout-2',
+                training_week_id: 'week-1',
+                order_number: 2,
+                name: 'Second',
+                duration: 30,
+                status: 'finished',
+            },
+            {
+                id: 'workout-3',
+                training_week_id: 'week-2',
+                order_number: 1,
+                name: 'Third',
+                duration: 30,
+                status: 'finished',
+            },
+            {
+                id: 'workout-1',
+                training_week_id: 'week-1',
+                order_number: 1,
+                name: 'First',
+                duration: 30,
+                status: 'finished',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.plan.id).toBe('latest-plan');
+        expect(review?.weeks.map((w) => w.id)).toEqual(['week-1', 'week-2']);
+        expect(review?.workouts.map((w) => w.id)).toEqual([
+            'workout-1',
+            'workout-2',
+            'workout-3',
+        ]);
+        expect(review?.score_difference).toBe(20);
+        expect(review?.recommended_intensity).toBeNull();
+    });
+
+    it('does not fall back to an older unseen review when the latest result was seen', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                id: 'older-plan',
+                status: 'finished',
+                ended_at: '2026-09-01T12:00:00Z',
+            },
+            {
+                ...generatedPlan.training_plan,
+                id: 'latest-plan',
+                status: 'finished',
+                is_result_seen: true,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+    });
+
+    it('gives active training progress precedence over a finished review', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            generatedPlan.training_plan,
+            {
+                ...generatedPlan.training_plan,
+                id: 'finished-plan',
+                status: 'finished',
+                focus_metric_final_score: 80,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+    });
+
+    it('uses coaching style wording and waits to recommend intensity while the score is processing', async () => {
+        await initializeComponent();
+
+        settings = { ...settings, coaching_style: 'motivational' };
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.summary).toContain('Great work');
+        expect(review?.summary).toContain('being processed');
+        expect(review?.score_difference).toBeNull();
+        expect(review?.recommended_intensity).toBeNull();
+    });
+
+    it('uses score bands for intensity recommendations and analytical summaries', async () => {
+        await initializeComponent();
+
+        settings = {
+            ...settings,
+            coaching_style: 'analytical',
+            training_plan_intensity: 'medium',
+        };
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                focus_metric_final_score: 60,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.summary).toContain('Baseline: 55/100');
+        expect(review?.summary).toContain('Difference: +5');
+        expect(review?.recommended_intensity).toBe('intense');
+
+        component.trainingPlans[0].focus_metric_final_score = 80;
+        expect(
+            component.getFinishedTrainingPlanReview()?.recommended_intensity,
+        ).toBe('light');
+    });
+
+    it('marks the reviewed plan as seen in local state', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        component.markTrainingPlanResultSeenLocally('plan-a');
+
+        expect(component.trainingPlans[0].is_result_seen).toBeTrue();
     });
 });

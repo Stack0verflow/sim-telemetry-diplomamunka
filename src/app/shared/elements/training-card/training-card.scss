@@ -4,6 +4,136 @@
     display: flex;
     flex-direction: column;
     margin-top: style-definitions.$small-card-padding;
+    position: relative;
+
+    .action-button {
+        width: fit-content;
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+
+        &:disabled {
+            color: style-definitions.$text-secondary-color !important;
+            background: style-definitions.$dark-gray-2 !important;
+        }
+    }
+
+    .weakness-option {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        row-gap: 10px;
+        padding: style-definitions.$data-card-padding;
+        color: style-definitions.$text-main-color;
+        background-color: style-definitions.$theme-level-4;
+        border: 1px solid style-definitions.$theme-level-6;
+        border-radius: style-definitions.$standard-border-radius;
+        cursor: pointer;
+
+        &:hover {
+            background-color: style-definitions.$theme-level-5;
+        }
+
+        &.selected {
+            border-color: style-definitions.$main-color;
+        }
+    }
+
+    .training-plan-review {
+        display: flex;
+        flex-direction: column;
+        row-gap: style-definitions.$data-row-gap;
+
+        .score-review {
+            gap: style-definitions.$data-row-gap;
+
+            > div {
+                display: flex;
+                flex-direction: column;
+                row-gap: calc(style-definitions.$data-row-gap / 2);
+                padding: style-definitions.$data-card-padding;
+                background-color: style-definitions.$theme-level-4;
+                border-radius: style-definitions.$standard-border-radius;
+                border: 1px style-definitions.$theme-level-6 solid;
+            }
+        }
+
+        .intensity-recommendation {
+            display: flex;
+            align-items: center;
+            column-gap: style-definitions.$data-row-gap;
+            padding: style-definitions.$data-card-padding;
+            background-color: style-definitions.$theme-level-4;
+            border-radius: style-definitions.$standard-border-radius;
+            border: 1px style-definitions.$theme-level-6 solid;
+
+            mat-icon {
+                color: style-definitions.$main-color;
+            }
+        }
+
+        .review-weeks {
+            display: flex;
+            flex-direction: column;
+            row-gap: style-definitions.$data-row-gap;
+        }
+
+        .review-week {
+            padding: style-definitions.$data-card-padding;
+            background-color: style-definitions.$theme-level-4;
+            border-radius: style-definitions.$standard-border-radius;
+            border: 1px style-definitions.$theme-level-6 solid;
+
+            .review-week-heading {
+                display: flex;
+                justify-content: space-between;
+                gap: style-definitions.$data-row-gap;
+            }
+        }
+
+        .review-workouts {
+            display: flex;
+            flex-direction: column;
+            row-gap: style-definitions.$data-row-gap;
+
+            .review-workout {
+                display: flex;
+                align-items: center;
+                column-gap: style-definitions.$data-row-gap;
+
+                mat-icon.finished {
+                    color: style-definitions.$green;
+                }
+
+                mat-icon.skipped {
+                    color: style-definitions.$text-secondary-color;
+                }
+            }
+        }
+
+        .review-actions {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: style-definitions.$data-row-gap;
+
+            #dismiss-review-button {
+                background-color: style-definitions.$theme-level-5;
+                color: style-definitions.$text-main-color;
+                border-radius: style-definitions.$standard-border-radius;
+            }
+        }
+    }
+
+    #cancel-plan-button {
+        position: absolute;
+        right: 0;
+        top: -10%;
+    }
 
     .training-card-title {
         display: flex;
@@ -13,6 +143,11 @@
         mat-icon {
             color: style-definitions.$main-color;
         }
+    }
+
+    hr {
+        margin: style-definitions.$data-row-gap 0 calc(2 * style-definitions.$data-row-gap);
+        border-color: style-definitions.$theme-level-6;
     }
 
     .training-progress {
@@ -38,6 +173,22 @@
             mat-icon.finished {
                 color: style-definitions.$green;
             }
+
+            mat-icon.not-started {
+                color: style-definitions.$text-secondary-color;
+            }
+        }
+    }
+}
+
+@media (max-width: 800px) {
+    .training-card .training-plan-review {
+        .score-review {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .review-week-heading {
+            flex-direction: column;
         }
     }
 }

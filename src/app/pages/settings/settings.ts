@@ -79,9 +79,7 @@ export class Settings implements OnInit {
     ];
     coachingStyleOptions: CoachingStyle[] = [...COACHING_STYLES];
     feedbackDetailOptions: FeedbackDetail[] = [...FEEDBACK_DETAILS];
-    trainingPlanIntensityOptions: TrainingIntensity[] = [
-        ...TRAINING_INTENSITIES,
-    ];
+    trainingPlanIntensityOptions: TrainingIntensity[] = [];
     syncIntervalOptions: SyncInterval[] = [...SYNC_INTERVALS];
 
     // settings is the current state of the settings in the UI,
@@ -101,6 +99,8 @@ export class Settings implements OnInit {
         this.settings = { ...settings };
         this.savedSettings = { ...settings };
         this.guestUsername = this.userService.getGuestUsername();
+        this.trainingPlanIntensityOptions =
+            this.userService.getAllowedTrainingIntensities();
     }
 
     ngOnInit(): void {

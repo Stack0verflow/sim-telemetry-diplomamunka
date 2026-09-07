@@ -17,6 +17,9 @@ use structs::{ActiveTelemetryLap, AppState, CleanedTelemetryData, Game, Lap, Ses
 use crate::analysis;
 use analysis::spawn_session_analysis;
 
+use crate::training;
+use training::spawn_workout_progress_check;
+
 use crate::query;
 use query::games::{get_game_by_id, get_game_by_state};
 use query::sessions::save_session;
@@ -27,6 +30,11 @@ use crate::utils;
 use utils::{
     convert_acc_telemetry_data_to_cleaned_telemetry_data, convert_raw_acc_data_to_telemetry_data,
 };
+
+#[derive(serde::Deserialize)]
+struct TelemetryTimestamp {
+    timestamp: u64,
+}
 
 const ACC_SHARED_MEMORY_RETRY_INTERVAL: Duration = Duration::from_secs(1);
 const ACC_SHARED_MEMORY_CONNECTION_TIMEOUT: Duration = Duration::from_secs(120);
@@ -311,9 +319,15 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
         }
     }
 
-    // if there is a session to analyze, spawn the session analysis task
+    // if there is a session to analyze, spawn the session analysis task and the workout progress check
     if let Some(session) = session_to_analyze {
-        spawn_session_analysis(app_handle, state.db_connection.clone(), session);
+        spawn_session_analysis(
+            app_handle.clone(),
+            state.db_connection.clone(),
+            session.clone(),
+        );
+
+        spawn_workout_progress_check(app_handle, state.db_connection.clone(), session);
     }
 
     Ok(())
@@ -703,6 +717,77 @@ pub fn load_lap_telemetry(app_handle: AppHandle, lap_id: String) -> Result<Vec<C
     }
 
     Ok(telemetry_data)
+}
+
+// gets the time range (first and last timestamp) of the telemetry data for a given session
+pub(crate) fn get_session_telemetry_time_range(app_handle: &AppHandle, session_id: &str) -> Result<Option<(u64, u64)>, String> {
+    // determine the directory where telemetry files are stored
+    let directory = app_handle
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("telemetry");
+
+    get_session_telemetry_time_range_in_directory(&directory, session_id)
+}
+
+// gets the time range (first and last timestamp) of the telemetry data within a specific directory
+fn get_session_telemetry_time_range_in_directory(directory: &path::Path, session_id: &str) -> Result<Option<(u64, u64)>, String> {
+    if !directory.exists() {
+        return Ok(None);
+    }
+
+    let filename_prefix = format!("session_{session_id}_lap_");
+    let mut first_timestamp: Option<u64> = None;
+    let mut last_timestamp: Option<u64> = None;
+
+    // iterate over all files in the directory and find the telemetry files for the given session
+    for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
+        // get the path and the file name of the current directory entry
+        let path = entry
+            .map_err(|e| e.to_string())?
+            .path();
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+
+        // if it is not a telemetry file, or it does not match the expected session and lap pattern, skip it
+        if !path.is_file()
+            || !file_name.starts_with(&filename_prefix)
+            || !file_name.ends_with(".jsonl.gz")
+        {
+            continue;
+        }
+
+        // open the telemetry file
+        let file = fs::File::open(&path).map_err(|e| e.to_string())?;
+        let reader = BufReader::new(GzDecoder::new(file));
+
+        // iterate over each line in the telemetry file
+        for (index, line) in reader.lines().enumerate() {
+            let line = line.map_err(|e| e.to_string())?;
+
+            // skip empty lines
+            if line.trim().is_empty() {
+                continue;
+            }
+
+            let sample: TelemetryTimestamp = serde_json::from_str(&line).map_err(|e| {
+                format!(
+                    "Malformed telemetry JSON in '{}' on line {}: {e}",
+                    path.display(),
+                    index + 1
+                )
+            })?;
+
+            // if the current sample is smaller/bigger than the existing first/last timestamp, update them accordingly
+            first_timestamp = Some(first_timestamp.map_or(sample.timestamp, |value| value.min(sample.timestamp)));
+            last_timestamp = Some(last_timestamp.map_or(sample.timestamp, |value| value.max(sample.timestamp)));
+        }
+    }
+
+    // return the first and last timestamps as a tuple
+    Ok(first_timestamp.zip(last_timestamp))
 }
 
 fn get_lap_telemetry_path(

@@ -8,6 +8,7 @@ mod utils;
 mod startup;
 mod analysis;
 mod corner_maps;
+mod training;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -32,6 +33,10 @@ use startup::{initialize_startup_window, set_launch_on_system_startup};
 use analysis::reanalyze_session;
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
+};
+use training::{
+    cancel_training_plan, generate_training_plan, get_training_plan_options,
+    mark_training_plan_result_seen,
 };
 
 #[cfg(desktop)]
@@ -94,6 +99,10 @@ pub fn run() {
             get_all_daily_challenges,
             get_overall_feedbacks,
             get_overall_scores,
+            get_training_plan_options,
+            generate_training_plan,
+            cancel_training_plan,
+            mark_training_plan_result_seen,
             reanalyze_session,
             load_corner_map_record,
             import_corner_map_record,

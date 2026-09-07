@@ -166,6 +166,11 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             id BLOB PRIMARY KEY,
             user_id BLOB,
             game_id BLOB NOT NULL,
+            car_class TEXT NOT NULL,
+            focus_metric_id TEXT NOT NULL,
+            focus_metric_baseline_score INTEGER,
+            focus_metric_final_score INTEGER,
+            is_result_seen INTEGER NOT NULL DEFAULT 0,
             name TEXT NOT NULL,
             description TEXT,
             status TEXT NOT NULL,
@@ -183,6 +188,8 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             name TEXT NOT NULL,
             description TEXT,
             status TEXT NOT NULL,
+            scheduled_start_date TEXT NOT NULL,
+            scheduled_end_date TEXT NOT NULL,
             last_updated_at TEXT NOT NULL,
             started_at TEXT,
             ended_at TEXT,
@@ -216,6 +223,9 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         );
         CREATE UNIQUE INDEX IF NOT EXISTS idx_setups_unique_values
         ON setups(game_id, track_id, car_id, values_hash);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_training_plans_active_game_class
+        ON training_plans(game_id, car_class)
+        WHERE status IN ('not started', 'in progress');
     ";
 
     conn.execute_batch(sql)

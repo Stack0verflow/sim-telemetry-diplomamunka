@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use tauri::State;
 use std::collections::{HashMap, HashSet};
 use chrono::{Duration, Utc};
@@ -7,8 +7,11 @@ use crate::structs;
 use structs::{
     AnalysisFeedback, AnalysisFeedbackGroup, AppState,
     RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
-    DailyChallenge, TrainingPlan, TrainingWeek, Workout,
+    DailyChallenge, TrainingPlan, TrainingWeek, Workout, PendingWorkout
 };
+
+use crate::training;
+use training::validate_car_class;
 
 const OVERALL_FEEDBACK_SESSION_LIMIT: usize = 50; // maximum number of sessions (the latest ones) to be considered for overall feedback
 const MINIMUM_SESSION_COUNT: usize = 3; // minimum number of sessions required to create overall feedback
@@ -36,7 +39,7 @@ pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<Training
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
-        .prepare("SELECT id, user_id, game_id, name, description, status, created_at, last_updated_at, started_at, ended_at FROM training_plans")
+        .prepare("SELECT id, user_id, game_id, car_class, focus_metric_id, focus_metric_baseline_score, focus_metric_final_score, is_result_seen, name, description, status, created_at, last_updated_at, started_at, ended_at FROM training_plans")
         .map_err(|e| e.to_string())?;
 
     let training_plans = statement
@@ -45,13 +48,18 @@ pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<Training
                 id: row.get(0)?,
                 user_id: row.get(1)?,
                 game_id: row.get(2)?,
-                name: row.get(3)?,
-                description: row.get(4)?,
-                status: row.get(5)?,
-                created_at: row.get(6)?,
-                last_updated_at: row.get(7)?,
-                started_at: row.get(8)?,
-                ended_at: row.get(9)?,
+                car_class: row.get(3)?,
+                focus_metric_id: row.get(4)?,
+                focus_metric_baseline_score: row.get(5)?,
+                focus_metric_final_score: row.get(6)?,
+                is_result_seen: row.get(7)?,
+                name: row.get(8)?,
+                description: row.get(9)?,
+                status: row.get(10)?,
+                created_at: row.get(11)?,
+                last_updated_at: row.get(12)?,
+                started_at: row.get(13)?,
+                ended_at: row.get(14)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -66,7 +74,7 @@ pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<Training
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
-        .prepare("SELECT id, training_id, week_number, name, description, status, last_updated_at, started_at, ended_at FROM training_weeks")
+        .prepare("SELECT id, training_id, week_number, name, description, status, scheduled_start_date, scheduled_end_date, last_updated_at, started_at, ended_at FROM training_weeks")
         .map_err(|e| e.to_string())?;
 
     let training_weeks = statement
@@ -78,9 +86,11 @@ pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<Training
                 name: row.get(3)?,
                 description: row.get(4)?,
                 status: row.get(5)?,
-                last_updated_at: row.get(6)?,
-                started_at: row.get(7)?,
-                ended_at: row.get(8)?,
+                scheduled_start_date: row.get(6)?,
+                scheduled_end_date: row.get(7)?,
+                last_updated_at: row.get(8)?,
+                started_at: row.get(9)?,
+                ended_at: row.get(10)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -150,10 +160,11 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
 }
 
 #[tauri::command]
-pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
+pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
-    let sessions = get_recent_session_metrics(&conn, &game_id, None)?;
+    validate_car_class(&conn, &game_id, &car_class)?;
+    let sessions = get_recent_session_metrics(&conn, &game_id, Some(&car_class), None)?;
 
     Ok(aggregate_overall_feedback(&sessions, feedback_detail_level))
 }
@@ -167,8 +178,8 @@ pub fn get_overall_scores(state: State<'_, AppState>, game_id: String) -> Result
     let cutoff = (Utc::now() - Duration::days(7)).to_rfc3339();
 
     // calculate the overall scores for the current date and for the cutoff date as well
-    let current_sessions = get_recent_session_metrics(&conn, &game_id, None)?;
-    let previous_sessions = get_recent_session_metrics(&conn, &game_id, Some(&cutoff))?;
+    let current_sessions = get_recent_session_metrics(&conn, &game_id, None, None)?;
+    let previous_sessions = get_recent_session_metrics(&conn, &game_id, None, Some(&cutoff))?;
     let (current_skill_score, current_consistency_score) = calculate_profile_scores(&current_sessions);
     let (previous_skill_score, previous_consistency_score) = calculate_profile_scores(&previous_sessions);
 
@@ -190,14 +201,17 @@ fn empty_feedback_group() -> AnalysisFeedbackGroup {
 }
 
 // returns all available metrics for the most recent sessions
-fn get_recent_session_metrics(conn: &Connection, game_id: &str, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
+fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Option<&str>, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
     let mut statement = conn
-        .prepare("SELECT id, analysis_metrics FROM sessions WHERE game_id = ?1 AND analysis_status = 'completed' AND (?2 IS NULL OR ended_at < ?2) ORDER BY ended_at DESC LIMIT ?3")
+        .prepare("SELECT sessions.id, sessions.analysis_metrics
+            FROM sessions
+            INNER JOIN cars ON cars.id = sessions.car_id
+            WHERE sessions.game_id = ?1 AND (?2 IS NULL OR cars.class = ?2) AND sessions.analysis_status = 'completed' AND (?3 IS NULL OR sessions.ended_at < ?3) ORDER BY sessions.ended_at DESC LIMIT ?4")
         .map_err(|e| e.to_string())?;
 
     // get the id and analysis metrics for every recent session
     let stored_sessions = statement
-        .query_map(params![game_id, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
+        .query_map(params![game_id, car_class, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .map_err(|e| e.to_string())?
@@ -215,6 +229,69 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str, ended_before: Op
             Ok(RecentSessionMetrics { metrics })
         })
         .collect()
+}
+
+// returns the metrics that can be used as training plan options for the given game and car class
+pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &String, car_class: &str) -> Result<Vec<AggregatedMetric>, String> {
+    validate_car_class(conn, game_id, car_class)?;
+    let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
+
+    // if there are not enough sessions to create training options then return an empty vector
+    if sessions.len() < MINIMUM_SESSION_COUNT {
+        return Ok(vec![]);
+    }
+
+    let metrics = aggregate_metrics(&sessions);
+
+    let has_weakness = metrics
+        .iter()
+        .any(|metric| metric.score <= WEAKNESS_THRESHOLD);
+
+    let has_mid_range_metric = metrics
+        .iter()
+        .any(|metric| {
+            metric.score > WEAKNESS_THRESHOLD && metric.score < STRENGTH_THRESHOLD
+        });
+
+    // filter the metrics based on the presence of weaknesses or mid-range metrics
+    // if there are weaknesses then return up to 3 of the lowest-scoring weaknesses
+    // if there are no weaknesses but there are mid-range metrics then return up to 3 of them
+    // if there are only strengths then return the lowest-scoring strength
+    let mut options: Vec<AggregatedMetric> = metrics
+        .into_iter()
+        .filter(|metric| {
+            if has_weakness {
+                metric.score <= WEAKNESS_THRESHOLD
+            } else if has_mid_range_metric {
+                metric.score > WEAKNESS_THRESHOLD
+                    && metric.score < STRENGTH_THRESHOLD
+            } else {
+                metric.score >= STRENGTH_THRESHOLD
+            }
+        })
+        .collect();
+
+    // sort by score ascending, then by name ascending
+    options.sort_by(|left, right| {
+        left.score
+            .cmp(&right.score)
+            .then_with(|| left.name.cmp(&right.name))
+    });
+
+    // return up to 3 weaknesses or mid-range metrics, otherwise only the lowest-scoring strength
+    options.truncate(if has_weakness || has_mid_range_metric { 3 } else { 1 });
+
+    Ok(options)
+}
+
+// returns the aggregated metric score for the given metric
+pub(crate) fn get_aggregated_metric_score(conn: &Connection, game_id: &str, car_class: &str, metric_id: &str) -> Result<Option<i32>, String> {
+    let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
+
+    Ok(aggregate_metrics(&sessions)
+        .into_iter()
+        .find(|metric| metric.name.replace(' ', "_") == metric_id)
+        .map(|metric| metric.score))
 }
 
 fn calculate_profile_scores(sessions: &[RecentSessionMetrics]) -> (Option<i32>, Option<i32>) {
@@ -529,4 +606,325 @@ fn display_metric_name(metric_name: &str) -> String {
         Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
         None => String::new(),
     }
+}
+
+// returns true if there is an active training plan for the given game and car class
+pub(crate) fn is_active_plan_exists(conn: &Connection, game_id: &str, car_class: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM training_plans
+            WHERE game_id = ?1 AND car_class = ?2 AND status IN ('not started', 'in progress')
+        )",
+        params![game_id, car_class],
+        |row| row.get(0),
+    )
+    .map_err(|error| error.to_string())
+}
+
+// saves the generated training plan, its weeks and workouts into the database
+pub(crate) fn save_generated_training_plan(
+    conn: &Connection,
+    training_plan: &TrainingPlan,
+    weeks: &[TrainingWeek],
+    workouts: &[Workout],
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO training_plans (
+            id, user_id, game_id, car_class, focus_metric_id,
+            focus_metric_baseline_score, focus_metric_final_score, is_result_seen,
+            name, description, status, created_at, last_updated_at, started_at, ended_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+        params![
+            training_plan.id,
+            training_plan.user_id,
+            training_plan.game_id,
+            training_plan.car_class,
+            training_plan.focus_metric_id,
+            training_plan.focus_metric_baseline_score,
+            training_plan.focus_metric_final_score,
+            training_plan.is_result_seen,
+            training_plan.name,
+            training_plan.description,
+            training_plan.status,
+            training_plan.created_at,
+            training_plan.last_updated_at,
+            training_plan.started_at,
+            training_plan.ended_at,
+        ],
+    )
+    .map_err(|error| error.to_string())?;
+
+    for week in weeks {
+        conn.execute(
+            "INSERT INTO training_weeks (
+                id, training_id, week_number, name, description, status,
+                scheduled_start_date, scheduled_end_date, last_updated_at, started_at, ended_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                week.id,
+                week.training_id,
+                week.week_number,
+                week.name,
+                week.description,
+                week.status,
+                week.scheduled_start_date,
+                week.scheduled_end_date,
+                week.last_updated_at,
+                week.started_at,
+                week.ended_at,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    for workout in workouts {
+        conn.execute(
+            "INSERT INTO workouts (
+                id, training_week_id, order_number, name, description, duration,
+                layout_id, status, last_updated_at, started_at, ended_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                workout.id,
+                workout.training_week_id,
+                workout.order_number,
+                workout.name,
+                workout.description,
+                workout.duration,
+                workout.layout_id,
+                workout.status,
+                workout.last_updated_at,
+                workout.started_at,
+                workout.ended_at,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
+// returns the status of the training plan with the given ID, or an error if it does not exist
+pub(crate) fn get_training_plan_status(conn: &Connection, training_plan_id: &str) -> Result<String, String> {
+    conn.query_row(
+        "SELECT status FROM training_plans WHERE id = ?1",
+        [training_plan_id],
+        |row| row.get(0),
+    )
+    .map_err(|error| match error {
+        rusqlite::Error::QueryReturnedNoRows => {
+            format!("Training plan '{training_plan_id}' was not found")
+        }
+        _ => error.to_string(),
+    })
+}
+
+// sets the status of the training plan and its weeks to 'cancelled' and updates the last_updated_at and ended_at timestamps
+pub(crate) fn set_training_plan_cancelled(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE training_plans
+        SET status = 'cancelled', last_updated_at = ?2, ended_at = ?2
+        WHERE id = ?1",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|error| error.to_string())?;
+
+    conn.execute(
+        "UPDATE training_weeks
+        SET status = 'cancelled', last_updated_at = ?2, ended_at = ?2
+        WHERE training_id = ?1 AND status IN ('not started', 'in progress')",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|error| error.to_string())?;
+
+    Ok(())
+}
+
+// marks the result of a finished training plan as seen
+pub(crate) fn set_training_plan_result_seen(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE training_plans
+        SET is_result_seen = 1, last_updated_at = ?2
+        WHERE id = ?1 AND status = 'finished' AND is_result_seen = 0",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+// returns the next pending workout for the given game, car, and session date if one exists
+pub(crate) fn get_next_pending_workout(
+    conn: &Connection,
+    game_id: &str,
+    car_id: &str,
+    session_date: &str
+) -> Result<Option<PendingWorkout>, String> {
+    conn.query_row(
+        "SELECT training_plans.id, training_weeks.id, workouts.id,
+                workouts.duration, workouts.layout_id, training_plans.car_class,
+                training_plans.focus_metric_id
+        FROM training_plans
+        INNER JOIN cars ON cars.id = ?2 AND cars.class = training_plans.car_class
+        INNER JOIN training_weeks ON training_weeks.training_id = training_plans.id
+        INNER JOIN workouts ON workouts.training_week_id = training_weeks.id
+        WHERE training_plans.game_id = ?1
+          AND training_plans.status IN ('not started', 'in progress')
+          AND training_weeks.status IN ('not started', 'in progress')
+          AND training_weeks.scheduled_start_date <= ?3
+          AND workouts.status = 'not started'
+        ORDER BY training_weeks.week_number ASC, workouts.order_number ASC
+        LIMIT 1",
+        params![game_id, car_id, session_date],
+        |row| {
+            Ok(PendingWorkout {
+                training_plan_id: row.get(0)?,
+                training_week_id: row.get(1)?,
+                workout_id: row.get(2)?,
+                duration: row.get(3)?,
+                layout_id: row.get(4)?,
+                car_class: row.get(5)?,
+                focus_metric_id: row.get(6)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+// updates the status of the workout, its training week, and its training plan as necessary
+// returns true if the training plan was marked as finished, false otherwise
+pub(crate) fn complete_workout_and_update_progress(
+    conn: &Connection,
+    workout: &PendingWorkout,
+    workout_started_at: &str,
+    current_time: &str,
+) -> Result<bool, String> {
+    // update the given workout
+    let updated_workout_count = conn.execute(
+        "UPDATE workouts
+        SET status = 'finished', started_at = ?2, ended_at = ?3, last_updated_at = ?3
+        WHERE id = ?1 AND training_week_id = ?4 AND status = 'not started'",
+        params![
+            workout.workout_id,
+            workout_started_at,
+            current_time,
+            workout.training_week_id,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // if no row was updated, it means the workout was not available for completion
+    if updated_workout_count != 1 {
+        return Err(format!(
+            "Could not update workout '{}': it is no longer available for completion",
+            workout.workout_id
+        ));
+    }
+
+    // update the training week associated with the completed workout
+    let updated_week_count = conn.execute(
+        "UPDATE training_weeks
+        SET status = CASE WHEN status = 'not started' THEN 'in progress' ELSE status END,
+            started_at = CASE WHEN status = 'not started' THEN ?2 ELSE started_at END,
+            last_updated_at = ?2
+        WHERE id = ?1 AND training_id = ?3 AND status IN ('not started', 'in progress')",
+        params![workout.training_week_id, current_time, workout.training_plan_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // if no row was updated, it means the training week was not available for progress update
+    if updated_week_count != 1 {
+        return Err(format!(
+            "Could not update training week '{}': it is no longer active",
+            workout.training_week_id
+        ));
+    }
+
+    // update the training plan associated with the completed workout
+    let updated_plan_count = conn.execute(
+        "UPDATE training_plans
+        SET status = CASE WHEN status = 'not started' THEN 'in progress' ELSE status END,
+            started_at = CASE WHEN status = 'not started' THEN ?2 ELSE started_at END,
+            last_updated_at = ?2
+        WHERE id = ?1 AND status IN ('not started', 'in progress')",
+        params![workout.training_plan_id, current_time],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // if no row was updated, it means the training plan was not available for progress update
+    if updated_plan_count != 1 {
+        return Err(format!(
+            "Could not update training plan '{}': it is no longer active",
+            workout.training_plan_id
+        ));
+    }
+
+    // mark the training week as finished if all its workouts are finished
+    conn.execute(
+        "UPDATE training_weeks
+        SET status = 'finished', ended_at = ?2, last_updated_at = ?2
+        WHERE id = ?1 AND status = 'in progress'
+            AND NOT EXISTS (
+                SELECT 1 FROM workouts
+                WHERE training_week_id = ?1 AND status != 'finished'
+            )",
+        params![workout.training_week_id, current_time],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // mark the training plan as finished if all its training weeks are finished
+    let finished_plan_count = conn.execute(
+        "UPDATE training_plans
+        SET status = 'finished', ended_at = ?2, last_updated_at = ?2
+        WHERE id = ?1 AND status = 'in progress'
+            AND NOT EXISTS (
+                SELECT 1 FROM training_weeks
+                WHERE training_id = ?1 AND status != 'finished'
+            )",
+        params![workout.training_plan_id, current_time],
+    )
+    .map_err(|e| e.to_string())?;
+
+    // return true if the training plan was marked as finished
+    Ok(finished_plan_count == 1)
+}
+
+// gets the ID and focus metric ID of an unscored finished training plan, if one exists,
+// and returns a tuple containing the two IDs: (id, focus_metric_id)
+pub(crate) fn get_unscored_finished_plan(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+    session_ended_at: &str,
+) -> Result<Option<(String, String)>, String> {
+    conn.query_row(
+        "SELECT id, focus_metric_id
+        FROM training_plans
+        WHERE game_id = ?1 AND car_class = ?2 AND status = 'finished'
+            AND focus_metric_final_score IS NULL AND ended_at >= ?3
+        ORDER BY ended_at ASC
+        LIMIT 1",
+        params![game_id, car_class, session_ended_at],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+// sets the final score of a finished training plan if it hasn't been scored yet
+// returns true if the score was set, false otherwise
+pub(crate) fn set_training_plan_final_score(
+    conn: &Connection,
+    training_plan_id: &str,
+    score: i32,
+    current_time: &str,
+) -> Result<bool, String> {
+    conn.execute(
+        "UPDATE training_plans
+        SET focus_metric_final_score = ?2, last_updated_at = ?3
+        WHERE id = ?1 AND status = 'finished' AND focus_metric_final_score IS NULL",
+        params![training_plan_id, score, current_time],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
 }

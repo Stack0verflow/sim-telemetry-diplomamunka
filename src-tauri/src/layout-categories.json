@@ -1,0 +1,231 @@
+{
+  "6dc49cc9-df54-4c36-a524-9bbd028fb821": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "high_speed_corners",
+    "chicanes",
+    "tyre_management"
+  ],
+  "3709dbbb-b78e-4c9c-9b7a-c1346141cd09": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "elevation_changes"
+  ],
+  "6d4923d1-cf2b-48c9-9025-819297271f35": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "high_speed_corners",
+    "long_straights",
+    "tyre_management"
+  ],
+  "6f1bfae2-ddbc-4cc5-b28a-f2ff0ebccbd8": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "elevation_changes"
+  ],
+  "88673aa8-5fca-492c-ad83-cbe1445a547f": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "medium_speed_corners",
+    "traction_focused",
+    "tyre_management"
+  ],
+  "d056c984-cfa2-492a-a113-429623260b9d": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "medium_speed_corners",
+    "chicanes",
+    "kerb_heavy",
+    "elevation_changes"
+  ],
+  "182bb459-6d55-4301-bba6-ae2ae81c2c38": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "slow_corners",
+    "traction_focused",
+    "long_straights"
+  ],
+  "a64345a3-4553-44b4-b34c-2c75d2044baa": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "high_speed_corners",
+    "elevation_changes",
+    "tyre_management"
+  ],
+  "8397fc09-f704-48f4-b6f6-8ced5e5b7639": [
+    "short",
+    "trail_braking",
+    "technical",
+    "slow_corners",
+    "elevation_changes",
+    "tyre_management"
+  ],
+  "8013ff11-565f-4595-9072-35cef7f58cd9": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "traction_focused",
+    "long_straights"
+  ],
+  "6dcae99e-0666-47c5-8284-1624ccbfe598": [
+    "medium",
+    "heavy_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "chicanes",
+    "kerb_heavy",
+    "long_straights"
+  ],
+  "b87b1f9f-99ff-4a27-9c37-78e52656f874": [
+    "long",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "bumpy",
+    "elevation_changes",
+    "long_straights"
+  ],
+  "88be4b88-c4a5-456b-a436-39ffe449b256": [
+    "medium",
+    "heavy_braking",
+    "trail_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "chicanes",
+    "traction_focused",
+    "elevation_changes"
+  ],
+  "487bf8da-0a51-4e74-a879-648c7ca5dd03": [
+    "large",
+    "heavy_braking",
+    "trail_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "bumpy",
+    "elevation_changes",
+    "tyre_management"
+  ],
+  "4a1c09c9-7b80-41b9-b0ed-0d8b2b3d55df": [
+    "medium",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "chicanes",
+    "bumpy",
+    "elevation_changes"
+  ],
+  "e766b514-87cb-492b-b090-bd3b15f46847": [
+    "medium",
+    "heavy_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "chicanes",
+    "long_straights",
+    "tyre_management"
+  ],
+  "22d96e28-7498-4ec9-96ef-e217d55ee0f3": [
+    "medium",
+    "heavy_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "long_straights",
+    "tyre_management"
+  ],
+  "040ba5b2-3715-4378-ba78-e1515e2d0ce7": [
+    "short",
+    "heavy_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "traction_focused",
+    "elevation_changes",
+    "long_straights"
+  ],
+  "a3ca4ea3-6ce9-4bfb-9e10-4e47c5cbebe0": [
+    "medium",
+    "technical",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "bumpy",
+    "tyre_management"
+  ],
+  "512af5ba-29e7-4a44-b765-b3b0b20ed10b": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "bumpy",
+    "long_straights"
+  ],
+  "9f60d2da-229b-439d-b533-b98918ce9c52": [
+    "long",
+    "heavy_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "chicanes",
+    "elevation_changes",
+    "long_straights",
+    "tyre_management"
+  ],
+  "f0a98fe5-2c4a-40ec-81c9-5f37c4cc4801": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "elevation_changes"
+  ],
+  "4e28f2fb-6c25-4832-99cb-b46b60d7d420": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "medium_speed_corners",
+    "traction_focused",
+    "tyre_management"
+  ],
+  "c8dfcbd1-9b54-4b10-9764-8f9fb4c9dbb2": [
+    "medium",
+    "trail_braking",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "elevation_changes",
+    "long_straights"
+  ],
+  "2140a30f-de1f-41a6-a584-b91b72f9a573": [
+    "medium",
+    "trail_braking",
+    "technical",
+    "medium_speed_corners",
+    "high_speed_corners",
+    "elevation_changes",
+    "tyre_management"
+  ],
+  "e7a371b6-32b1-469c-af9a-e709743b2e2f": [
+    "medium",
+    "heavy_braking",
+    "technical",
+    "slow_corners",
+    "medium_speed_corners",
+    "chicanes",
+    "kerb_heavy",
+    "bumpy"
+  ]
+}

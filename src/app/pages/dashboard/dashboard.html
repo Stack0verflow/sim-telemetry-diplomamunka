@@ -158,13 +158,28 @@
         <ng-container card-header>
             <mat-icon fontSet="material-icons-outlined">sports</mat-icon>
             <h2 class="font-main text-no-margin">Training Progress</h2>
+
+            <div id="selectors">
+            <div class="selector-control">
+                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>
+                <app-selector
+                    [options]="getGameNames()"
+                    [selectedOption]="selectedGameForTraining || 'Game'"
+                    (selectedChange)="updateSelectedGameForTraining($event)"
+                ></app-selector>
+            </div>
+            <div class="selector-control">
+                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>
+                <app-selector
+                    [options]="getCarClassOptions()"
+                    [selectedOption]="selectedCarClassForTraining || 'Car class'"
+                    (selectedChange)="updateSelectedCarClass($event)"
+                ></app-selector>
+            </div>
+        </div>
         </ng-container>
 
-        <app-selector
-            [options]="getGameNames()"
-            [selectedOption]="selectedGameForTraining"
-            (selectedChange)="updateSelectedGameForTraining($event)"
-        ></app-selector>
+
 
         <app-training-card [trainingProgress]="getCurrentTrainingProgress()"></app-training-card>
     </app-card>

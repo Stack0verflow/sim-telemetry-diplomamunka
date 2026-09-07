@@ -6,18 +6,26 @@
     align-items: center;
     margin-bottom: style-definitions.$small-card-padding;
 
-    #selector {
+    #selectors {
         display: flex;
         column-gap: style-definitions.$small-card-padding;
         align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
 
-        mat-icon {
-            padding-top: style-definitions.$selector-padding;
-            color: style-definitions.$main-color;
-        }
+        .selector-control {
+            display: flex;
+            align-items: center;
+            column-gap: calc(style-definitions.$small-card-padding / 2);
 
-        app-selector {
-            width: style-definitions.$selector-base-width;
+            mat-icon {
+                padding-top: style-definitions.$selector-padding;
+                color: style-definitions.$main-color;
+            }
+
+            app-selector {
+                width: calc(style-definitions.$selector-base-width * 2 / 3);
+            }
         }
     }
 }

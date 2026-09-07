@@ -6,7 +6,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { DailyChallenge } from '../interfaces/DailyChallenge';
 import { AnalysisFeedbackGroup } from '../interfaces/AnalysisFeedback';
 import { OverallScores } from '../interfaces/OverallScores';
-import { FeedbackDetail } from '../interfaces/User';
+import {
+    CoachingStyle,
+    FeedbackDetail,
+    TrainingIntensity,
+} from '../interfaces/User';
+import { TrainingPlanOption } from '../interfaces/TrainingPlanOption';
+import { GeneratedTrainingPlan } from '../interfaces/TrainingPlan';
 
 @Injectable({
     providedIn: 'root',
@@ -31,12 +37,45 @@ export class Training {
     // returns overall feedbacks to display the current training profile
     getOverallFeedbacks(
         gameId: string,
+        carClass: string,
         feedbackDetailLevel: FeedbackDetail,
     ): Promise<AnalysisFeedbackGroup> {
         return invoke('get_overall_feedbacks', {
             gameId,
+            carClass,
             feedbackDetailLevel,
         });
+    }
+
+    getTrainingPlanOptions(
+        gameId: string,
+        carClass: string,
+    ): Promise<TrainingPlanOption[]> {
+        return invoke('get_training_plan_options', { gameId, carClass });
+    }
+
+    generateTrainingPlan(
+        gameId: string,
+        carClass: string,
+        focusMetricId: string,
+        coachingStyle: CoachingStyle,
+        trainingPlanIntensity: TrainingIntensity,
+    ): Promise<GeneratedTrainingPlan> {
+        return invoke('generate_training_plan', {
+            gameId,
+            carClass,
+            focusMetricId,
+            coachingStyle,
+            trainingPlanIntensity,
+        });
+    }
+
+    cancelTrainingPlan(trainingPlanId: string): Promise<void> {
+        return invoke('cancel_training_plan', { trainingPlanId });
+    }
+
+    markTrainingPlanResultSeen(trainingPlanId: string): Promise<void> {
+        return invoke('mark_training_plan_result_seen', { trainingPlanId });
     }
 
     // returns overall scores to display the skill and consistency scores
