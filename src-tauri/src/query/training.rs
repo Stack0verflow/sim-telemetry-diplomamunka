@@ -739,6 +739,19 @@ pub(crate) fn set_training_plan_cancelled(conn: &Connection, training_plan_id: &
     Ok(())
 }
 
+// marks the result of a finished training plan as seen
+pub(crate) fn set_training_plan_result_seen(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE training_plans
+        SET is_result_seen = 1, last_updated_at = ?2
+        WHERE id = ?1 AND status = 'finished' AND is_result_seen = 0",
+        params![training_plan_id, current_time],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
 // returns the next pending workout for the given game, car, and session date if one exists
 pub(crate) fn get_next_pending_workout(
     conn: &Connection,

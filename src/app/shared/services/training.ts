@@ -74,6 +74,10 @@ export class Training {
         return invoke('cancel_training_plan', { trainingPlanId });
     }
 
+    markTrainingPlanResultSeen(trainingPlanId: string): Promise<void> {
+        return invoke('mark_training_plan_result_seen', { trainingPlanId });
+    }
+
     // returns overall scores to display the skill and consistency scores
     getOverallScores(gameId: string): Promise<OverallScores> {
         return invoke('get_overall_scores', { gameId });

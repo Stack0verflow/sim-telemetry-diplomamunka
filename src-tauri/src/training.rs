@@ -17,6 +17,7 @@ use query::{
         get_next_pending_workout, get_training_plan_option_metrics, get_training_plan_status,
         get_unscored_finished_plan, is_active_plan_exists,
         save_generated_training_plan, set_training_plan_cancelled,
+        set_training_plan_result_seen,
         set_training_plan_final_score,
     },
     track_layouts::get_track_layout_by_id,
@@ -337,6 +338,27 @@ pub fn cancel_training_plan(state: State<'_, AppState>, training_plan_id: String
         .map_err(|error| error.to_string())?;
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn mark_training_plan_result_seen(state: State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+
+    // check the current status of the training plan to ensure it can be marked as seen
+    let status = get_training_plan_status(&conn, &training_plan_id)?;
+
+    if status != "finished" {
+        return Err(format!(
+            "Training plan '{training_plan_id}' is not finished"
+        ));
+    }
+
+    set_training_plan_result_seen(
+        &conn,
+        &training_plan_id,
+        &Utc::now().to_rfc3339(),
+    )
 }
 
 // generates a new training plan and saves it to the database

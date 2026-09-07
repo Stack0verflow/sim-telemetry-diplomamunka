@@ -162,6 +162,7 @@ describe('Training', () => {
             'getOverallFeedbacks',
             'generateTrainingPlan',
             'cancelTrainingPlan',
+            'markTrainingPlanResultSeen',
         ]);
         settings = { ...DEFAULT_USER_SETTINGS };
         const userService = jasmine.createSpyObj<User>('User', ['getSettings']);
@@ -197,6 +198,7 @@ describe('Training', () => {
         trainingService.getOverallFeedbacks.and.resolveTo(emptyFeedback);
         trainingService.generateTrainingPlan.and.resolveTo(generatedPlan);
         trainingService.cancelTrainingPlan.and.resolveTo();
+        trainingService.markTrainingPlanResultSeen.and.resolveTo();
 
         await TestBed.configureTestingModule({
             imports: [Training],
@@ -357,5 +359,192 @@ describe('Training', () => {
         expect(component.trainingWeeks).toBe(existingWeeks);
         expect(component.workouts).toBe(existingWorkouts);
         expect(console.error).toHaveBeenCalled();
+    });
+
+    it('builds the latest unseen finished review for the selected game and class', async () => {
+        await initializeComponent();
+
+        const olderPlan = {
+            ...generatedPlan.training_plan,
+            id: 'older-plan',
+            status: 'finished' as const,
+            focus_metric_final_score: 65,
+            ended_at: '2026-09-01T12:00:00Z',
+        };
+        const latestPlan = {
+            ...olderPlan,
+            id: 'latest-plan',
+            focus_metric_final_score: 75,
+            ended_at: '2026-09-03T12:00:00Z',
+        };
+        const otherClassPlan = {
+            ...latestPlan,
+            id: 'other-class-plan',
+            car_class: 'GT2',
+            ended_at: '2026-09-04T12:00:00Z',
+        };
+        component.trainingPlans = [olderPlan, otherClassPlan, latestPlan];
+        component.trainingWeeks = [
+            {
+                id: 'week-2',
+                training_id: 'latest-plan',
+                week_number: 2,
+                name: 'Week 2',
+                status: 'finished',
+                scheduled_start_date: '2026-08-08',
+                scheduled_end_date: '2026-08-14',
+            },
+            {
+                id: 'week-1',
+                training_id: 'latest-plan',
+                week_number: 1,
+                name: 'Week 1',
+                status: 'finished',
+                scheduled_start_date: '2026-08-01',
+                scheduled_end_date: '2026-08-07',
+            },
+        ];
+        component.workouts = [
+            {
+                id: 'workout-2',
+                training_week_id: 'week-1',
+                order_number: 2,
+                name: 'Second',
+                duration: 30,
+                status: 'finished',
+            },
+            {
+                id: 'workout-3',
+                training_week_id: 'week-2',
+                order_number: 1,
+                name: 'Third',
+                duration: 30,
+                status: 'finished',
+            },
+            {
+                id: 'workout-1',
+                training_week_id: 'week-1',
+                order_number: 1,
+                name: 'First',
+                duration: 30,
+                status: 'finished',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.plan.id).toBe('latest-plan');
+        expect(review?.weeks.map((w) => w.id)).toEqual(['week-1', 'week-2']);
+        expect(review?.workouts.map((w) => w.id)).toEqual([
+            'workout-1',
+            'workout-2',
+            'workout-3',
+        ]);
+        expect(review?.score_difference).toBe(20);
+        expect(review?.recommended_intensity).toBeNull();
+    });
+
+    it('does not fall back to an older unseen review when the latest result was seen', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                id: 'older-plan',
+                status: 'finished',
+                ended_at: '2026-09-01T12:00:00Z',
+            },
+            {
+                ...generatedPlan.training_plan,
+                id: 'latest-plan',
+                status: 'finished',
+                is_result_seen: true,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+    });
+
+    it('gives active training progress precedence over a finished review', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            generatedPlan.training_plan,
+            {
+                ...generatedPlan.training_plan,
+                id: 'finished-plan',
+                status: 'finished',
+                focus_metric_final_score: 80,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+    });
+
+    it('uses coaching style wording and waits to recommend intensity while the score is processing', async () => {
+        await initializeComponent();
+
+        settings = { ...settings, coaching_style: 'motivational' };
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.summary).toContain('Great work');
+        expect(review?.summary).toContain('being processed');
+        expect(review?.score_difference).toBeNull();
+        expect(review?.recommended_intensity).toBeNull();
+    });
+
+    it('uses score bands for intensity recommendations and analytical summaries', async () => {
+        await initializeComponent();
+
+        settings = {
+            ...settings,
+            coaching_style: 'analytical',
+            training_plan_intensity: 'medium',
+        };
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                focus_metric_final_score: 60,
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.summary).toContain('Baseline: 55/100');
+        expect(review?.summary).toContain('Difference: +5');
+        expect(review?.recommended_intensity).toBe('intense');
+
+        component.trainingPlans[0].focus_metric_final_score = 80;
+        expect(
+            component.getFinishedTrainingPlanReview()?.recommended_intensity,
+        ).toBe('light');
+    });
+
+    it('marks the reviewed plan as seen in local state', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'finished',
+                ended_at: '2026-09-02T12:00:00Z',
+            },
+        ];
+
+        component.markTrainingPlanResultSeenLocally('plan-a');
+
+        expect(component.trainingPlans[0].is_result_seen).toBeTrue();
     });
 });

@@ -21,6 +21,7 @@ import { Training as TrainingService } from '../../services/training';
 import { TrainingPlanOption } from '../../interfaces/TrainingPlanOption';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { TrainingPlanReview } from '../../interfaces/TrainingPlanReview';
 
 @Component({
     selector: 'app-training-card',
@@ -36,6 +37,7 @@ import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 })
 export class TrainingCard implements OnInit, OnChanges {
     @Input() trainingProgress!: TrainingProgress;
+    @Input() finishedPlanReview: TrainingPlanReview | null = null;
     @Input() customWorkoutClassList?: string = 'bg-3';
     @Input() gameId?: string;
     @Input() carClass?: string;
@@ -45,6 +47,7 @@ export class TrainingCard implements OnInit, OnChanges {
 
     @Output() generatePlan = new EventEmitter<string>();
     @Output() cancelPlan = new EventEmitter<string>();
+    @Output() trainingPlanResultSeen = new EventEmitter<string>();
 
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
@@ -113,6 +116,60 @@ export class TrainingCard implements OnInit, OnChanges {
     confirmTrainingPlan(): void {
         if (this.selectedWeaknessId) {
             this.generatePlan.emit(this.selectedWeaknessId);
+        }
+    }
+
+    // returns the list of workouts for the specified training week
+    getReviewWorkoutsForWeek(trainingWeekId: string): Workout[] {
+        return (
+            this.finishedPlanReview?.workouts.filter(
+                (w) => w.training_week_id === trainingWeekId,
+            ) || []
+        );
+    }
+
+    // converts the focus metric ID to a human-readable title by
+    // replacing underscores with spaces and capitalizing the first letter
+    getReviewMetricTitle(): string {
+        const metricId = this.finishedPlanReview?.plan.focus_metric_id || '';
+        const words = metricId.replaceAll('_', ' ');
+        return words.charAt(0).toUpperCase() + words.slice(1);
+    }
+
+    // returns the difference between the final and baseline focus metric scores as a string
+    getReviewScoreDifference(): string {
+        const difference = this.finishedPlanReview?.score_difference;
+        if (difference === null || difference === undefined) {
+            return '';
+        }
+
+        return difference >= 0 ? `+${difference}` : difference.toString();
+    }
+
+    // acknowledges the training plan review and optionally generates the next plan
+    async acknowledgeTrainingPlanReview(
+        generateNextPlan: boolean,
+    ): Promise<void> {
+        const trainingPlanId = this.finishedPlanReview?.plan.id;
+
+        if (!trainingPlanId) {
+            return;
+        }
+
+        try {
+            await this.trainingService.markTrainingPlanResultSeen(
+                trainingPlanId,
+            );
+            this.trainingPlanResultSeen.emit(trainingPlanId);
+
+            if (generateNextPlan) {
+                await this.createTrainingPlanOptions();
+            }
+        } catch (error) {
+            console.error(
+                'Failed to mark training plan result as seen:',
+                error,
+            );
         }
     }
 

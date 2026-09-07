@@ -36,7 +36,8 @@ describe('Training', () => {
                 command,
                 payload: payload as Record<string, unknown> | undefined,
             });
-            return command === 'cancel_training_plan'
+            return command === 'cancel_training_plan' ||
+                command === 'mark_training_plan_result_seen'
                 ? undefined
                 : generatedPlan;
         });
@@ -77,6 +78,17 @@ describe('Training', () => {
         expect(ipcCalls).toEqual([
             {
                 command: 'cancel_training_plan',
+                payload: { trainingPlanId: 'plan-a' },
+            },
+        ]);
+    });
+
+    it('marks a training plan result as seen with the plan ID', async () => {
+        await service.markTrainingPlanResultSeen('plan-a');
+
+        expect(ipcCalls).toEqual([
+            {
+                command: 'mark_training_plan_result_seen',
                 payload: { trainingPlanId: 'plan-a' },
             },
         ]);

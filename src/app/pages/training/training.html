@@ -127,6 +127,7 @@
 
             <app-training-card
                 [trainingProgress]="getCurrentTrainingProgress()"
+                [finishedPlanReview]="getFinishedTrainingPlanReview()"
                 [gameId]="getSelectedGameId()"
                 [carClass]="selectedCarClass"
                 [showAllWorkouts]="true"
@@ -134,6 +135,7 @@
                 [showCancelButton]="true"
                 (generatePlan)="generateTrainingPlan($event)"
                 (cancelPlan)="cancelTrainingPlan($event)"
+                (trainingPlanResultSeen)="markTrainingPlanResultSeenLocally($event)"
                 customWorkoutClassList="bg-4"
             ></app-training-card>
         </app-card>

@@ -34,7 +34,10 @@ use analysis::reanalyze_session;
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
 };
-use training::{cancel_training_plan, generate_training_plan, get_training_plan_options};
+use training::{
+    cancel_training_plan, generate_training_plan, get_training_plan_options,
+    mark_training_plan_result_seen,
+};
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -99,6 +102,7 @@ pub fn run() {
             get_training_plan_options,
             generate_training_plan,
             cancel_training_plan,
+            mark_training_plan_result_seen,
             reanalyze_session,
             load_corner_map_record,
             import_corner_map_record,
