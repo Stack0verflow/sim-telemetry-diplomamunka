@@ -3215,7 +3215,7 @@ dependencies = [
 
 [[package]]
 name = "sim-telemetry"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "acc_shared_memory_rs",
  "chrono",
