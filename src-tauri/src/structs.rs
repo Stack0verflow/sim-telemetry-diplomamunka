@@ -1,161 +1,16 @@
-use acc_shared_memory_rs::datatypes::{Vector3f, Wheels};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap, path::PathBuf, sync::{Arc, Mutex},
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
 };
-use tauri::async_runtime::JoinHandle;
+
+use crate::telemetry::model;
+use model::TelemetryRuntime;
 
 pub struct AppState {
-    pub listener: Mutex<Option<JoinHandle<()>>>,
-    pub session: Arc<Mutex<Option<Session>>>,
     pub db_connection: Arc<Mutex<Connection>>,
-    pub active_telemetry_file: Arc<Mutex<Option<PathBuf>>>,
-    pub session_type: Arc<Mutex<String>>,
-    pub is_session_online: Arc<Mutex<bool>>,
-    pub session_game_name: Arc<Mutex<String>>,
-    pub session_track_abbreviation: Arc<Mutex<String>>,
-    pub session_car_name: Arc<Mutex<String>>,
-}
-
-pub struct ActiveTelemetryLap {
-    pub lap_id: String,
-    pub lap_type: String,
-    pub path: PathBuf,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct TelemetryData {
-    pub physics: PhysicsData,
-    pub session: SessionData,
-    pub static_info: StaticData,
-    pub timestamp: u64,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct PhysicsData {
-    pub throttle: f32,
-    pub brake: f32,
-    pub fuel: f32,
-    pub gear: i32,
-    pub rpm: i32,
-    pub steering_angle: f32,
-    pub speed: f32,
-    pub tyre_temps: Wheels,
-    pub tc_level: i32,
-    pub tc_cut_level: i32,
-    pub engine_map: i32,
-    pub abs_level: i32,
-    pub heading: f32,
-    pub pitch: f32,
-    pub roll: f32,
-    pub is_pit_limiter_on: bool,
-    pub air_temp: f32,
-    pub road_temp: f32,
-    pub brake_bias: f32,
-    pub is_ignition_on: bool,
-    pub is_starter_engine_on: bool,
-    pub is_engine_running: bool,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct SessionData {
-    pub game_status: String,
-    pub session_type: String,
-    pub current_lap_time: i32,
-    pub is_valid_lap: bool,
-    pub delta_lap_time: i32,
-    pub last_lap_time: i32,
-    pub best_lap_time: i32,
-    pub completed_laps: i32,
-    pub session_time_left: f32,
-    pub is_pitting: bool,
-    pub is_in_pit_lane: bool,
-    pub current_sector: i32,
-    pub last_sector_time: i32,
-    pub tyre_compound: String,
-    pub normalized_track_position: f32,
-    pub active_cars: i32,
-    pub position: i32,
-    pub car_coordinates: Option<Vector3f>,
-    pub flag_type: String,
-    pub wind_speed: f32,
-    pub wind_direction: f32,
-    pub fuel_estimated_laps: f32,
-    pub track_grip: String,
-    pub rain_intensity: String,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct StaticData {
-    pub game_name: String,
-    pub car_model: String,
-    pub track_name: String,
-    pub max_rpm: i32,
-    pub max_fuel: f32,
-    pub is_online: bool,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct CleanedTelemetryData {
-    pub physics: CleanedPhysicsData,
-    pub session: CleanedSessionData,
-    pub static_info: CleanedStaticData,
-    pub timestamp: u64,
-    pub session_id: String,
-    pub lap_id: String,
-    pub lap_type: String,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct CleanedPhysicsData {
-    pub throttle: f32,
-    pub brake: f32,
-    pub fuel: f32,
-    pub gear: i32,
-    pub rpm: i32,
-    pub steering_angle: f32,
-    pub speed: f32,
-    pub tyre_temps: Wheels,
-    pub tc_level: i32,
-    pub tc_cut_level: i32,
-    pub engine_map: i32,
-    pub abs_level: i32,
-    pub heading: f32,
-    pub pitch: f32,
-    pub roll: f32,
-    pub is_pit_limiter_on: bool,
-    pub air_temp: f32,
-    pub road_temp: f32,
-    pub brake_bias: f32,
-    pub is_ignition_on: bool,
-    pub is_starter_engine_on: bool,
-    pub is_engine_running: bool,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct CleanedSessionData {
-    pub game_status: String,
-    pub is_pitting: bool,
-    pub is_in_pit_lane: bool,
-    pub current_sector: i32,
-    pub tyre_compound: String,
-    pub normalized_track_position: f32,
-    pub active_cars: i32,
-    pub position: i32,
-    pub car_coordinates: Option<Vector3f>,
-    pub flag_type: String,
-    pub wind_speed: f32,
-    pub wind_direction: f32,
-    pub fuel_estimated_laps: f32,
-    pub track_grip: String,
-    pub rain_intensity: String,
-}
-
-#[derive(Deserialize, Serialize, Clone, Debug)]
-pub struct CleanedStaticData {
-    pub max_rpm: i32,
-    pub max_fuel: f32,
+    pub telemetry: TelemetryRuntime,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]

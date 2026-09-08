@@ -7,6 +7,7 @@ import {
     SamplingRate,
 } from '../../shared/interfaces/User';
 import { User } from '../../shared/services/user';
+import { Telemetry } from '../../shared/interfaces/Telemetry';
 
 describe('LiveSession', () => {
     let component: LiveSession;
@@ -53,6 +54,45 @@ describe('LiveSession', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('uses safe display fallbacks for unavailable optional telemetry', () => {
+        component.currentTelemetry = {
+            physics: {
+                speed: 100,
+                throttle: 0.5,
+                brake: 0.25,
+                steering_angle: 0,
+                brake_bias: null,
+                tyre_temps: null,
+                is_engine_running: null,
+            },
+            session: {
+                game_status: 'Live',
+                session_type: 'Practice',
+                current_lap_time: 1000,
+                last_lap_time: 90000,
+                completed_laps: 0,
+                is_valid_lap: true,
+                normalized_track_position: 0.5,
+            },
+            static_info: {
+                game_name: 'Test',
+                car_model: 'car',
+                track_name: 'track',
+                max_rpm: null,
+                max_fuel: null,
+                is_online: false,
+            },
+            timestamp: 1,
+        } as Telemetry;
+
+        expect(component.getBrakeBiasValue()).toBe(0);
+        expect(component.getTyres().map((tyre) => tyre.temp)).toEqual([
+            0, 0, 0, 0,
+        ]);
+        expect(component.getMaxRpmValue()).toBe(0);
+        expect(component.getSpeedText()).toContain('100');
     });
 
     (['low', 'medium', 'high'] as SamplingRate[]).forEach((samplingRate) => {

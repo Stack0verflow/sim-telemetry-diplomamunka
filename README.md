@@ -21,6 +21,12 @@ Sim Telemetry
 
 ## Development tips
 
+### Adding a telemetry source
+
+Telemetry ingestion is organized under `src-tauri/src/telemetry`. The recorder, storage layer and Tauri commands consume only the normalized `SourceFrame` contract, game SDK types belong in that game's source adapter.
+
+To add a game, implement `TelemetrySource`, declare its process names and connector in a `TelemetrySourceDescriptor` and add that descriptor to the source registry. Add the game dependency behind an optional Cargo feature and map its identifiers, lap timing, units, statuses and optional capabilities in the adapter. The generic runtime must not contain game-specific branches. Add adapter mapping fixtures plus recorder compatibility tests before enabling the source by default.
+
 ### Starting the app locally
 
 Start the application locally:

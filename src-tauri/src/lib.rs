@@ -2,9 +2,9 @@ mod database;
 mod query;
 mod seed;
 mod structs;
+mod game_launch;
 mod telemetry;
 mod tracking;
-mod utils;
 mod startup;
 mod analysis;
 mod corner_maps;
@@ -27,7 +27,8 @@ use query::training::{
 use std::sync::{Arc, Mutex};
 use structs::AppState;
 use tauri::Manager;
-use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
+use game_launch::start_game;
+use telemetry::{load_lap_telemetry, start_session, stop_session, model::TelemetryRuntime};
 use tracking::initialize_game_tracking;
 use startup::{initialize_startup_window, set_launch_on_system_startup};
 use analysis::reanalyze_session;
@@ -64,15 +65,8 @@ pub fn run() {
 
             // set the app state
             app.manage(AppState {
-                listener: Mutex::new(None),
-                session: Arc::new(Mutex::new(None)),
                 db_connection: Arc::new(Mutex::new(conn)),
-                active_telemetry_file: Arc::new(Mutex::new(None)),
-                session_type: Arc::new(Mutex::new("".to_string())),
-                is_session_online: Arc::new(Mutex::new(false)),
-                session_game_name: Arc::new(Mutex::new("".to_string())),
-                session_track_abbreviation: Arc::new(Mutex::new("".to_string())),
-                session_car_name: Arc::new(Mutex::new("".to_string())),
+                telemetry: TelemetryRuntime::default(),
             });
 
             Ok(())

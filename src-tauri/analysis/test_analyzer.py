@@ -322,6 +322,39 @@ class AnalyzerTests(unittest.TestCase):
     def test_moving_average_preserves_length(self):
         self.assertEqual(len(ANALYZER.moving_average([0, 1, 2, 3])), 4)
 
+    def test_read_lap_keeps_core_analysis_without_world_coordinates(self):
+        # opening the file inside a temporary directory, because
+        # NamedTemporaryFile cannot be reopened while held on Windows
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "lap.jsonl.gz"
+            with gzip.open(path, "wt", encoding="utf-8") as telemetry_file:
+                for index in range(101):
+                    telemetry_file.write(json.dumps({
+                        "timestamp": index * 100,
+                        "physics": {
+                            "steering_angle": 0.1,
+                            "brake": 0.2,
+                            "throttle": 0.8,
+                            "speed": 100,
+                            "gear": None,
+                        },
+                        "session": {
+                            "normalized_track_position": index / 100,
+                            "car_coordinates": None,
+                        },
+                    }) + "\n")
+
+            loaded = ANALYZER.read_lap(
+                {"telemetry_path": str(path), "track_temperature": 25},
+                [index / 100 for index in range(101)],
+            )
+
+            self.assertIsNotNone(loaded)
+            self.assertFalse(loaded["has_world_coordinates"])
+            self.assertEqual(loaded["x"], [0.0] * 101)
+            self.assertEqual(len(loaded["speed"]), 101)
+            self.assertIsNone(ANALYZER.line_metric([loaded, loaded]))
+
     def test_empty_corner_map_uses_fallback(self):
         # opening the file inside a temporary directory, because
         # NamedTemporaryFile cannot be reopened while held on Windows
