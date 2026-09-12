@@ -8,15 +8,19 @@ import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
-import { Setup as SetupService } from '../../shared/services/setup';
 import { Training as TrainingService } from '../../shared/services/training';
 import { UnitConversion } from '../../shared/services/unit-conversion';
 import { OverallScores } from '../../shared/interfaces/OverallScores';
+import { AppInitialization } from '../../shared/services/app-initialization';
 
 describe('Dashboard', () => {
     let component: Dashboard;
     let fixture: ComponentFixture<Dashboard>;
     let trainingService: jasmine.SpyObj<TrainingService>;
+    let gameService: jasmine.SpyObj<GameService>;
+    let carService: jasmine.SpyObj<CarService>;
+    let appInitialization: jasmine.SpyObj<AppInitialization>;
+    let startupReady: Promise<void>;
 
     const scores: OverallScores = {
         current_skill_score: 1600,
@@ -26,12 +30,11 @@ describe('Dashboard', () => {
     };
 
     beforeEach(async () => {
-        const gameService = jasmine.createSpyObj<GameService>('Game', [
+        startupReady = Promise.resolve();
+        gameService = jasmine.createSpyObj<GameService>('Game', [
             'getAllGames',
         ]);
-        const carService = jasmine.createSpyObj<CarService>('Car', [
-            'getAllCars',
-        ]);
+        carService = jasmine.createSpyObj<CarService>('Car', ['getAllCars']);
         const trackService = jasmine.createSpyObj<TrackService>('Track', [
             'getAllTracks',
         ]);
@@ -42,15 +45,17 @@ describe('Dashboard', () => {
         const sessionService = jasmine.createSpyObj<SessionService>('Session', [
             'getAllSessions',
         ]);
-        const setupService = jasmine.createSpyObj<SetupService>('Setup', [
-            'getAllSetups',
-        ]);
         trainingService = jasmine.createSpyObj<TrainingService>('Training', [
             'getAllTrainingPlans',
             'getAllTrainingWeeks',
             'getAllWorkouts',
             'getOverallScores',
         ]);
+        appInitialization = jasmine.createSpyObj<AppInitialization>(
+            'AppInitialization',
+            ['waitForStartup', 'setStatus', 'finishLoading'],
+        );
+        appInitialization.waitForStartup.and.callFake(() => startupReady);
 
         gameService.getAllGames.and.resolveTo([
             {
@@ -69,7 +74,6 @@ describe('Dashboard', () => {
         carService.getAllCars.and.resolveTo([]);
         trackService.getAllTracks.and.resolveTo([]);
         layoutService.getAllTrackLayouts.and.resolveTo([]);
-        setupService.getAllSetups.and.resolveTo([]);
         sessionService.getAllSessions.and.resolveTo([
             {
                 id: 'session-a',
@@ -103,8 +107,11 @@ describe('Dashboard', () => {
                 { provide: TrackService, useValue: trackService },
                 { provide: TrackLayoutService, useValue: layoutService },
                 { provide: SessionService, useValue: sessionService },
-                { provide: SetupService, useValue: setupService },
                 { provide: TrainingService, useValue: trainingService },
+                {
+                    provide: AppInitialization,
+                    useValue: appInitialization,
+                },
                 {
                     provide: UnitConversion,
                     useValue: { convert: () => ({ value: 20, unit: '°C' }) },
@@ -116,6 +123,43 @@ describe('Dashboard', () => {
         component = fixture.componentInstance;
     });
 
+    it('waits for startup tracking before loading Dashboard data', async () => {
+        let completeStartup!: () => void;
+        startupReady = new Promise<void>((resolve) => {
+            completeStartup = resolve;
+        });
+
+        fixture.detectChanges();
+        await Promise.resolve();
+
+        expect(gameService.getAllGames).not.toHaveBeenCalled();
+
+        completeStartup();
+        await fixture.whenStable();
+
+        expect(gameService.getAllGames).toHaveBeenCalled();
+        expect(appInitialization.setStatus).toHaveBeenCalledWith(
+            'Loading Dashboard…',
+        );
+    });
+
+    it('keeps successful data and finishes loading when one request fails', async () => {
+        const error = new Error('Cars unavailable');
+        carService.getAllCars.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(component.games.length).toBe(2);
+        expect(component.cars).toEqual([]);
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to load Dashboard cars:',
+            error,
+        );
+        expect(appInitialization.finishLoading).toHaveBeenCalled();
+    });
+
     it('loads scores for the favorite game on initialization', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
@@ -123,6 +167,23 @@ describe('Dashboard', () => {
         expect(trainingService.getOverallScores).toHaveBeenCalledWith('game-a');
         expect(component.currentSkillScore).toBe(1600);
         expect(component.currentConsistencyScore).toBe(85);
+        expect(appInitialization.finishLoading).toHaveBeenCalled();
+    });
+
+    it('finishes loading when overall scores fail', async () => {
+        const error = new Error('Scores unavailable');
+        trainingService.getOverallScores.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to load overall scores:',
+            error,
+        );
+        expect(component.currentSkillScore).toBeNull();
+        expect(appInitialization.finishLoading).toHaveBeenCalled();
     });
 
     it('loads scores for a newly selected game', async () => {

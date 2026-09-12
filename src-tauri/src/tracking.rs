@@ -1,4 +1,12 @@
-use std::{env, fs, path::{Path, PathBuf}};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
 use uuid::Uuid;
 use chrono::Utc;
 
@@ -16,6 +24,11 @@ use crate::query;
 use query::setups::{is_setup_in_database, save_setup};
 use query::tracks::get_track_by_abbreviation;
 
+#[cfg(windows)]
+// constant used to create a process without a window on Windows
+// this is needed as we access the registry for tracking, and we don't want a console window to pop up
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 #[derive(Debug)]
 struct LocalSetup {
     name: String,
@@ -28,20 +41,26 @@ struct LocalSetup {
 }
 
 #[tauri::command]
-pub fn initialize_game_tracking(
-    state: State<'_, AppState>,
-    auto_detect_games: bool,
-) -> Result<(), String> {
-    let conn = state.db_connection.lock().map_err(|e| e.to_string())?;
-    let detected_games = track_installed_games(&conn, auto_detect_games)?;
+pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_games: bool) -> Result<(), String> {
+    // clone the database connection from the application state,
+    //so it can be used in the blocking task without holding a lock on the main thread
+    let db_connection = Arc::clone(&state.db_connection);
 
-    track_local_setups(&conn, detected_games)
+    // spawn a blocking task to track installed games and local setups
+    // this is necessary to avoid blocking the main thread while performing potentially slow I/O operations
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db_connection.lock()
+            .map_err(|e| e.to_string())?;
+
+        let detected_games = track_installed_games(&conn, auto_detect_games)?;
+
+        track_local_setups(&conn, detected_games)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-pub fn track_installed_games(
-    conn: &Connection,
-    auto_detect_games: bool,
-) -> Result<Vec<Game>, String> {
+pub fn track_installed_games(conn: &Connection, auto_detect_games: bool) -> Result<Vec<Game>, String> {
     // if auto-detect is disabled, return an empty vector
     if !auto_detect_games {
         println!("Auto-detect is disabled, skipping game detection");
@@ -238,6 +257,7 @@ fn get_registry_string_value(key: &str, value: &str) -> Option<String> {
     // /v specifies that we want to query a specific value, and not the whole key
     let output = std::process::Command::new("reg")
         .args(["query", key, "/v", value])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .ok()?;
 

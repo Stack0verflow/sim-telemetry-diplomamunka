@@ -1,0 +1,141 @@
+import { Injectable, signal } from '@angular/core';
+import { UserSettings } from '../interfaces/User';
+import { Game } from './game';
+import { Startup } from './startup';
+import { SystemTray } from './system-tray';
+
+@Injectable({
+    providedIn: 'root',
+})
+export class AppInitialization {
+    readonly loadingSignal = signal(true);
+    readonly statusSignal = signal('Starting application…');
+    readonly startupCompletePromise: Promise<void>;
+    resolveStartup!: () => void;
+    startupStarted = false;
+    startupCompleted = false;
+    initialPageCompleted = false;
+
+    readonly isLoading = this.loadingSignal.asReadonly();
+    readonly status = this.statusSignal.asReadonly();
+
+    constructor(
+        private gameService: Game,
+        private startupService: Startup,
+        private systemTrayService: SystemTray,
+    ) {
+        // initialize the startup complete promise to be resolved when startup is complete
+        this.startupCompletePromise = new Promise<void>((resolve) => {
+            this.resolveStartup = resolve;
+        });
+    }
+
+    /**
+     * Initializes the application with the given user settings.
+     * @param settings The user settings to use for initialization.
+     * @returns A promise that resolves when the initialization process is complete.
+     */
+    async initialize(settings: UserSettings): Promise<void> {
+        if (this.startupStarted) {
+            return this.waitForStartup();
+        }
+
+        this.startupStarted = true;
+        this.setStatus('Preparing system...');
+
+        // start the initialization process for system integration tasks
+        try {
+            await this.runStartupTask(
+                () => this.systemTrayService.initializeCloseHandler(),
+                'Failed to initialize system tray close handling:',
+            );
+            await this.runStartupTask(
+                () =>
+                    this.startupService.initializeWindow(
+                        settings.launch_in_background_on_system_startup,
+                    ),
+                'Failed to initialize startup window visibility:',
+            );
+            await this.runStartupTask(
+                () =>
+                    this.startupService.setLaunchOnSystemStartup(
+                        settings.launch_on_system_startup,
+                    ),
+                'Failed to synchronize launch on system startup:',
+            );
+
+            this.setStatus('Detecting games and setups…');
+            await this.runStartupTask(
+                () =>
+                    this.gameService.initializeGameTracking(
+                        settings.auto_detect_games,
+                    ),
+                'Failed to initialize game tracking:',
+            );
+        } finally {
+            this.completeStartup();
+        }
+    }
+
+    /**
+     * Waits for the startup process to complete.
+     * @returns A promise that resolves when the startup process is complete.
+     */
+    waitForStartup(): Promise<void> {
+        return this.startupCompletePromise;
+    }
+
+    /**
+     * Sets the current status of the startup process.
+     * @param status The status message to set.
+     */
+    setStatus(status: string): void {
+        this.statusSignal.set(status);
+    }
+
+    /**
+     * Marks the startup process as complete and resolves the startup promise.
+     */
+    completeStartup(): void {
+        if (this.startupCompleted) {
+            return;
+        }
+
+        this.startupCompleted = true;
+        this.resolveStartup();
+        this.updateLoadingState();
+    }
+
+    /**
+     * Marks the loading process as finished and updates the loading signal.
+     */
+    finishLoading(): void {
+        this.initialPageCompleted = true;
+        this.updateLoadingState();
+    }
+
+    /**
+     * Hides the loading screen after both startup and the initial page are complete.
+     */
+    updateLoadingState(): void {
+        if (this.startupCompleted && this.initialPageCompleted) {
+            this.loadingSignal.set(false);
+        }
+    }
+
+    /**
+     * Runs a startup task and logs an error message if it fails.
+     * @param task The startup task to run.
+     * @param errorMessage The error message to log if the task fails.
+     */
+    async runStartupTask(
+        task: () => Promise<void>,
+        errorMessage: string,
+    ): Promise<void> {
+        try {
+            await task();
+        } catch (error) {
+            console.error(errorMessage, error);
+        }
+    }
+}

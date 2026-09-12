@@ -125,6 +125,13 @@ img, nav {
     ));
 }
 
+/* Material progress spinner styling */
+:root {
+    @include mat.progress-spinner-overrides((
+        active-indicator-color: style-definitions.$main-color,
+    ));
+}
+
 mat-progress-bar {
     border-radius: style-definitions.$standard-border-radius;
 }
