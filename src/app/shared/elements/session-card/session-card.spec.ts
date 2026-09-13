@@ -1,72 +1,79 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { SessionCard } from './session-card';
-import { provideRouter } from '@angular/router';
+import { Lap } from '../../interfaces/Lap';
 import { Session } from '../../interfaces/Session';
 import { Common } from '../../services/common';
 import { UnitConversion } from '../../services/unit-conversion';
+import { UnitType } from '../../types/UnitConversion';
 
 describe('SessionCard', () => {
-    let component: SessionCard;
-    let fixture: ComponentFixture<SessionCard>;
+    let commonService: jasmine.SpyObj<Common>;
+    let unitConversionService: jasmine.SpyObj<UnitConversion>;
 
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({
-            imports: [SessionCard],
-            providers: [
-                provideRouter([]),
-                {
-                    provide: Common,
-                    useValue: {
-                        formatMsToHoursMinutesAndSeconds: () => '10:00',
-                    },
-                },
-                {
-                    provide: UnitConversion,
-                    useValue: {
-                        convert: () => ({ value: 25, unit: '°C' }),
-                    },
-                },
-            ],
-        }).compileComponents();
+    /**
+     * Creates a new `Lap` object with the specified parameters.
+     * @param number The lap number.
+     * @param time The lap time in milliseconds.
+     * @returns A new `Lap` object.
+     */
+    function makeLap(number: number, time: number): Lap {
+        return { lap_number: number, lap_time: time } as Lap;
+    }
 
-        fixture = TestBed.createComponent(SessionCard);
-
-        const session: Session = {
+    /**
+     * Creates a new `SessionCard` component instance.
+     * @returns A new `SessionCard` component instance.
+     */
+    function createComponent(): SessionCard {
+        const component = new SessionCard(commonService, unitConversionService);
+        component.session = {
             id: 'session-a',
-            user_id: null,
-            game_id: 'game-a',
-            layout_id: 'layout-a',
-            car_id: 'car-a',
-            status: 'completed',
-            length: 600_000,
-            session_type: 'practice',
-            is_online: false,
-            started_at: '2026-08-14T10:00:00Z',
-            ended_at: '2026-08-14T10:10:00Z',
-            conditions: 'dry',
+            length: 600000,
             average_temperature: 25,
-            analysis_status: 'completed',
-            analysis_generated_at: null,
-            reference_lap_id: null,
-            analysis_metrics: [],
-            analysis_feedback: [],
-            laps: [],
-        };
+            laps: [makeLap(1, 92000), makeLap(2, 90000)],
+        } as Session;
 
-        fixture.componentRef.setInput('session', session);
-        fixture.componentRef.setInput('gameName', 'Game A');
-        fixture.componentRef.setInput('trackName', 'Track A');
-        fixture.componentRef.setInput('carName', 'Car A');
+        return component;
+    }
 
-        // Avoid getBestLapTime() accessing laps[0]
-        fixture.componentRef.setInput('showBestLap', false);
+    beforeEach(() => {
+        commonService = jasmine.createSpyObj<Common>('Common', [
+            'formatMsToHoursMinutesAndSeconds',
+        ]);
+        unitConversionService = jasmine.createSpyObj<UnitConversion>(
+            'UnitConversion',
+            ['convert'],
+        );
 
-        component = fixture.componentInstance;
-        fixture.detectChanges();
+        commonService.formatMsToHoursMinutesAndSeconds.and.returnValue('10:00');
+        unitConversionService.convert.and.returnValue({
+            value: 77,
+            unit: '°F',
+        });
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
+    it('returns the fastest lap without changing its value', () => {
+        const component = createComponent();
+
+        expect(component.getBestLapTime()).toBe(90000);
+        expect(component.session.laps[0].lap_number).toBe(2);
+    });
+
+    it('formats session length through the common service', () => {
+        const component = createComponent();
+
+        expect(component.getSessionLength()).toBe('10:00');
+        expect(
+            commonService.formatMsToHoursMinutesAndSeconds,
+        ).toHaveBeenCalledWith(600000);
+    });
+
+    it('converts and formats the average temperature', () => {
+        const component = createComponent();
+
+        expect(component.getSessionAverageTemperature()).toBe('77.0 °F');
+        expect(unitConversionService.convert).toHaveBeenCalledWith(
+            25,
+            UnitType.TEMPERATURE,
+        );
     });
 });
