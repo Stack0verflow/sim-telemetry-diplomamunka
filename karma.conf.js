@@ -7,7 +7,6 @@ module.exports = function (config) {
             require('karma-chrome-launcher'),
             require('karma-jasmine-html-reporter'),
             require('karma-coverage'),
-            
         ],
         customLaunchers: {
             ChromeHeadlessNoSandbox: {
@@ -21,6 +20,15 @@ module.exports = function (config) {
         },
         client: {
             clearContext: false,
+        },
+        coverageReporter: {
+            dir: `${__dirname}/coverage`,
+            subdir: '.',
+            reporters: [
+                { type: 'html' },
+                { type: 'json-summary' },
+                { type: 'text-summary' },
+            ],
         },
         reporters: ['progress', 'kjhtml'],
         port: 9876,
