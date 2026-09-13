@@ -547,4 +547,87 @@ describe('Training', () => {
 
         expect(component.trainingPlans[0].is_result_seen).toBeTrue();
     });
+
+    it('returns game names in alphabetical order', async () => {
+        await initializeComponent();
+
+        component.games = [
+            {
+                id: 'z',
+                name: 'Zulu',
+                abbreviation: 'Z',
+                is_auto_detected: false,
+            },
+            {
+                id: 'a',
+                name: 'Alpha',
+                abbreviation: 'A',
+                is_auto_detected: false,
+            },
+        ];
+
+        expect(component.getGameNames()).toEqual(['Alpha', 'Zulu']);
+    });
+
+    it('updates game and car-class selections and refreshes feedback', async () => {
+        await initializeComponent();
+
+        const feedbackUpdate = spyOn(
+            component,
+            'updateFeedbacks',
+        ).and.resolveTo();
+        const preferredClass = spyOn(
+            component,
+            'getPreferredCarClass',
+        ).and.returnValue('Hypercar');
+
+        component.updateSelectedGame('Game B');
+
+        expect(component.selectedGame).toBe('Game B');
+        expect(component.selectedCarClass).toBe('Hypercar');
+        expect(preferredClass).toHaveBeenCalled();
+
+        component.updateSelectedCarClass('GT3');
+
+        expect(component.selectedCarClass).toBe('GT3');
+        expect(feedbackUpdate).toHaveBeenCalledTimes(2);
+    });
+
+    it('replaces generated hierarchy entries while preserving unrelated ones', async () => {
+        await initializeComponent();
+
+        const unrelatedPlan = {
+            ...generatedPlan.training_plan,
+            id: 'unrelated-plan',
+        };
+        const replacedWeek = { ...generatedPlan.weeks[0], name: 'Old week' };
+        const unrelatedWeek = {
+            ...generatedPlan.weeks[0],
+            id: 'unrelated-week',
+            training_id: 'unrelated-plan',
+        };
+        const replacedWorkout = {
+            ...generatedPlan.workouts[0],
+            name: 'Old workout',
+        };
+        const unrelatedWorkout = {
+            ...generatedPlan.workouts[0],
+            id: 'unrelated-workout',
+            training_week_id: 'unrelated-week',
+        };
+        component.trainingPlans = [generatedPlan.training_plan, unrelatedPlan];
+        component.trainingWeeks = [replacedWeek, unrelatedWeek];
+        component.workouts = [replacedWorkout, unrelatedWorkout];
+
+        await component.generateTrainingPlan('steering_smoothness');
+
+        expect(component.trainingPlans).toEqual([
+            unrelatedPlan,
+            generatedPlan.training_plan,
+        ]);
+        expect(component.trainingWeeks).toContain(unrelatedWeek);
+        expect(component.trainingWeeks).not.toContain(replacedWeek);
+        expect(component.workouts).toContain(unrelatedWorkout);
+        expect(component.workouts).not.toContain(replacedWorkout);
+    });
 });
