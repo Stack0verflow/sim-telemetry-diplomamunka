@@ -630,4 +630,327 @@ describe('Training', () => {
         expect(component.workouts).toContain(unrelatedWorkout);
         expect(component.workouts).not.toContain(replacedWorkout);
     });
+
+    it('handles favorite-game and car-class selection fallbacks', async () => {
+        await initializeComponent();
+
+        component.sessions = [];
+        expect(component.getFavoriteGame()).toBe('-');
+
+        component.sessions = [{ game_id: '', car_id: 'car-a' }] as never;
+        expect(component.getFavoriteGame()).toBe('-');
+
+        component.sessions = [
+            { game_id: 'game-a', car_id: 'car-a' },
+            { game_id: 'game-b', car_id: 'car-b' },
+            { game_id: 'game-b', car_id: 'car-b' },
+        ] as never;
+        expect(component.getFavoriteGame()).toBe('Game B');
+
+        component.sessions = [
+            { game_id: 'missing-game', car_id: 'car-a' },
+        ] as never;
+        expect(component.getFavoriteGame()).toBe('Unknown');
+
+        component.selectedGame = 'Missing Game';
+        expect(component.getSelectedGameId()).toBeUndefined();
+        expect(component.getCarClassOptions()).toEqual([]);
+        expect(component.getPreferredCarClass()).toBe('');
+
+        component.games.push({
+            id: 'unsupported-game',
+            name: 'Unsupported Game',
+            abbreviation: 'UNSUPPORTED',
+            is_auto_detected: false,
+        });
+        component.selectedGame = 'Unsupported Game';
+        expect(component.getCarClassOptions()).toEqual([]);
+        expect(component.getPreferredCarClass()).toBe('');
+    });
+
+    it('ignores unrelated or unknown cars when choosing a preferred class', async () => {
+        await initializeComponent();
+
+        component.selectedGame = 'Game A';
+        component.sessions = [
+            { game_id: 'game-b', car_id: 'car-b' },
+            { game_id: 'game-a', car_id: 'unknown-car' },
+            { game_id: 'game-a', car_id: 'car-unsupported' },
+        ] as never;
+        component.cars.push({
+            id: 'car-unsupported',
+            name: 'Unsupported Car',
+            class: 'Touring',
+        });
+
+        expect(component.getPreferredCarClass()).toBe('GT2');
+    });
+
+    it('skips invalid feedback selections and discards stale responses', async () => {
+        await initializeComponent();
+
+        const initialCallCount =
+            trainingService.getOverallFeedbacks.calls.count();
+
+        component.selectedGame = 'Missing Game';
+        component.selectedCarClass = 'GT3';
+        await component.updateFeedbacks();
+
+        component.selectedGame = 'Game A';
+        component.selectedCarClass = '';
+        await component.updateFeedbacks();
+
+        expect(trainingService.getOverallFeedbacks.calls.count()).toBe(
+            initialCallCount,
+        );
+
+        let resolveFeedback!: (feedback: AnalysisFeedbackGroup) => void;
+        trainingService.getOverallFeedbacks.and.returnValue(
+            new Promise((resolve) => {
+                resolveFeedback = resolve;
+            }),
+        );
+
+        component.selectedCarClass = 'GT3';
+        const pendingUpdate = component.updateFeedbacks();
+        component.feedbackRequestId++;
+        resolveFeedback({
+            strengths: [{ message: 'stale strength' } as never],
+            weaknesses: [{ message: 'stale weakness' } as never],
+            tips: [{ message: 'stale tip' } as never],
+        });
+        await pendingUpdate;
+
+        expect(component.strengthFeedbacks).toEqual([]);
+        expect(component.weaknessFeedbacks).toEqual([]);
+        expect(component.tipsFeedbacks).toEqual([]);
+    });
+
+    it('prefers an in-progress week and handles missing progress data', async () => {
+        await initializeComponent();
+
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                status: 'in progress',
+            },
+        ];
+        component.trainingWeeks = [
+            generatedPlan.weeks[1],
+            {
+                ...generatedPlan.weeks[0],
+                status: 'in progress',
+            },
+        ];
+        component.workouts = [
+            generatedPlan.workouts[1],
+            generatedPlan.workouts[0],
+            generatedPlan.workouts[3],
+        ];
+
+        const progress = component.getCurrentTrainingProgress();
+
+        expect(progress.training_week.id).toBe('week-1');
+        expect(progress.workouts.map((workout) => workout.id)).toEqual([
+            'workout-1',
+            'workout-2',
+        ]);
+
+        component.trainingPlans = [];
+        component.trainingWeeks = [];
+        component.workouts = [];
+
+        expect(component.getCurrentTrainingProgress()).toEqual({
+            training_plan: undefined,
+            training_week: undefined,
+            workouts: [],
+        } as never);
+    });
+
+    it('returns no finished review for incomplete selections or absent plans', async () => {
+        await initializeComponent();
+
+        component.selectedGame = 'Missing Game';
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+
+        component.selectedGame = 'Game A';
+        component.selectedCarClass = '';
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+
+        component.selectedCarClass = 'GT3';
+        component.trainingPlans = [];
+        expect(component.getFinishedTrainingPlanReview()).toBeNull();
+    });
+
+    it('uses plan timestamps and IDs to resolve finished-plan ordering', async () => {
+        await initializeComponent();
+
+        const sameEndTime = '2026-09-02T12:00:00Z';
+        component.trainingPlans = [
+            {
+                ...generatedPlan.training_plan,
+                id: 'plan-b',
+                status: 'finished',
+                focus_metric_baseline_score: null,
+                focus_metric_final_score: 80,
+                ended_at: sameEndTime,
+            },
+            {
+                ...generatedPlan.training_plan,
+                id: 'plan-a',
+                status: 'finished',
+                focus_metric_baseline_score: null,
+                focus_metric_final_score: 80,
+                ended_at: sameEndTime,
+            },
+        ];
+
+        const review = component.getFinishedTrainingPlanReview();
+
+        expect(review?.plan.id).toBe('plan-a');
+        expect(review?.score_difference).toBeNull();
+
+        expect(
+            component.getTrainingPlanEndTime({
+                ...generatedPlan.training_plan,
+                ended_at: undefined,
+                last_updated_at: '2026-09-03T12:00:00Z',
+            }),
+        ).toBe(Date.parse('2026-09-03T12:00:00Z'));
+        expect(
+            component.getTrainingPlanEndTime({
+                ...generatedPlan.training_plan,
+                ended_at: undefined,
+                last_updated_at: undefined,
+            }),
+        ).toBe(Date.parse(generatedPlan.training_plan.created_at));
+        expect(
+            component.getTrainingPlanEndTime({
+                ...generatedPlan.training_plan,
+                created_at: 'invalid',
+            }),
+        ).toBe(0);
+    });
+
+    it('covers every review-summary style, trend and score band', () => {
+        expect(
+            component.getTrainingPlanReviewSummary(
+                'pace_consistency',
+                null,
+                70,
+                'analytical',
+            ),
+        ).toContain('baseline comparison');
+        expect(
+            component.getTrainingPlanReviewSummary(
+                'braking_consistency',
+                50,
+                null,
+                'balanced',
+            ),
+        ).toContain('being processed');
+
+        const motivational = component.getTrainingPlanReviewSummary(
+            'throttle_smoothness',
+            70,
+            85,
+            'motivational',
+        );
+        expect(motivational).toContain('improved by 15 points');
+        expect(motivational).toContain('strong area');
+
+        const decreased = component.getTrainingPlanReviewSummary(
+            'racing_line_consistency',
+            75,
+            70,
+            'balanced',
+        );
+        expect(decreased).toContain('decreased by 5 points');
+        expect(decreased).toContain('still needs consistent practice');
+
+        const unchanged = component.getTrainingPlanReviewSummary(
+            'custom_metric',
+            60,
+            60,
+            'analytical',
+        );
+        expect(unchanged).toContain('Difference: 0');
+        expect(unchanged).toContain('remains a priority area');
+    });
+
+    it('returns recommendations for every metric and intensity band', () => {
+        expect(
+            component.getMetricPracticeRecommendation('steering_smoothness'),
+        ).toContain('turn-in');
+        expect(
+            component.getMetricPracticeRecommendation('throttle_smoothness'),
+        ).toContain('progressively');
+        expect(
+            component.getMetricPracticeRecommendation('pace_consistency'),
+        ).toContain('lap-time');
+        expect(
+            component.getMetricPracticeRecommendation('braking_consistency'),
+        ).toContain('braking points');
+        expect(
+            component.getMetricPracticeRecommendation(
+                'racing_line_consistency',
+            ),
+        ).toContain('apex');
+        expect(component.getMetricPracticeRecommendation('custom_metric')).toBe(
+            'continuing focused practice on custom metric.',
+        );
+
+        expect(
+            component.getRecommendedTrainingIntensity(null, 'medium'),
+        ).toBeNull();
+        expect(
+            component.getRecommendedTrainingIntensity(60, 'intense'),
+        ).toBeNull();
+        expect(component.getRecommendedTrainingIntensity(60, 'medium')).toBe(
+            'intense',
+        );
+        expect(
+            component.getRecommendedTrainingIntensity(61, 'medium'),
+        ).toBeNull();
+        expect(component.getRecommendedTrainingIntensity(61, 'light')).toBe(
+            'medium',
+        );
+        expect(component.getRecommendedTrainingIntensity(80, 'medium')).toBe(
+            'light',
+        );
+    });
+
+    it('does not generate a plan without both required selections', async () => {
+        component.selectedGame = 'Missing Game';
+        component.selectedCarClass = 'GT3';
+
+        await component.generateTrainingPlan('pace_consistency');
+
+        component.games = [
+            {
+                id: 'game-a',
+                name: 'Game A',
+                abbreviation: 'ACC',
+                is_auto_detected: false,
+            },
+        ];
+        component.selectedGame = 'Game A';
+        component.selectedCarClass = '';
+
+        await component.generateTrainingPlan('pace_consistency');
+
+        expect(trainingService.generateTrainingPlan).not.toHaveBeenCalled();
+    });
+
+    it('leaves unrelated plans unchanged when marking a result seen', () => {
+        component.trainingPlans = [
+            generatedPlan.training_plan,
+            { ...generatedPlan.training_plan, id: 'plan-b' },
+        ];
+
+        component.markTrainingPlanResultSeenLocally('plan-a');
+
+        expect(component.trainingPlans[0].is_result_seen).toBeTrue();
+        expect(component.trainingPlans[1].is_result_seen).toBeFalse();
+    });
 });
