@@ -115,7 +115,16 @@ Run all Rust unit and documentation tests from the project root:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Run one Rust test by name:
+To run all Rust unit tests with coverage, install `cargo-llvm-cov` once and generate an HTML report:
+
+```bash
+cargo +stable install cargo-llvm-cov --locked
+cargo llvm-cov --manifest-path src-tauri/Cargo.toml --all-features --html
+```
+
+The coverage report is generated at `src-tauri/target/llvm-cov/html/index.html`.
+
+Run one test by name:
 
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml analysis::tests::training_headers_filter_order_and_limit_sessions
