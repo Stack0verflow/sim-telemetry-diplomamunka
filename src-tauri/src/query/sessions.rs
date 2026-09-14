@@ -1,6 +1,5 @@
 use rusqlite::{params, Connection};
 use std::collections::HashMap;
-use tauri::State;
 
 use crate::query;
 use query::laps::save_laps;
@@ -9,8 +8,7 @@ use crate::structs::{AppState, Lap, Session};
 
 const SESSION_COLUMNS: &str = "id, user_id, game_id, layout_id, car_id, status, length, session_type, is_online, started_at, ended_at, conditions, average_temperature, analysis_status, analysis_generated_at, reference_lap_id, analysis_metrics, analysis_feedback";
 
-#[tauri::command]
-pub fn get_all_sessions(state: State<'_, AppState>) -> Result<Vec<Session>, String> {
+pub fn get_all_sessions(state: &AppState) -> Result<Vec<Session>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let sql = format!("SELECT {} FROM sessions", SESSION_COLUMNS);
@@ -318,4 +316,194 @@ pub fn get_layout_session_counts_by_game_and_car_class(conn: &Connection, game_i
         .map_err(|error| error.to_string())?;
 
     Ok(session_counts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::test_support::{database_with_connection, make_lap, make_session, state_with_connection};
+    use crate::structs::{AnalysisFeedback, AnalysisMetrics};
+
+    /**
+     * Creates an SQLite database connection with a session that has invalid analysis metrics.
+     *
+     * # Returns
+     * An in-memory SQLite database connection with a session that has invalid analysis metrics.
+     */
+    fn database_with_invalid_metrics() -> Connection {
+        let connection = database_with_connection();
+        save_session(&connection, make_session("bad", "2026-01-03")).unwrap();
+        connection.execute("UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'bad'", []).unwrap();
+
+        connection
+    }
+
+    /**
+     * Creates an SQLite database connection with a session that has invalid analysis feedback.
+     *
+     * # Returns
+     * An in-memory SQLite database connection with a session that has invalid analysis feedback.
+     */
+    fn database_with_invalid_feedback() -> Connection {
+        let connection = database_with_connection();
+        save_session(&connection, make_session("bad", "2026-01-03")).unwrap();
+        connection.execute("UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'bad'", []).unwrap();
+
+        connection
+    }
+
+    #[test]
+    fn session_round_trip_includes_laps_and_analysis_results() {
+        let connection = database_with_connection();
+
+        let mut stored = make_session("session-1", "2026-01-03");
+        stored.laps.push(make_lap("lap-1", "session-1"));
+        save_session(&connection, stored).unwrap();
+
+        let found = get_session_by_id(&connection, "session-1").unwrap();
+        assert_eq!(found.id, "session-1");
+        assert_eq!(found.laps.len(), 1);
+        assert_eq!(found.laps[0].id, "lap-1");
+        assert_eq!(get_all_laps_for_session(&connection, &found).unwrap().len(), 1);
+
+        let metrics = [AnalysisMetrics {
+            metrics_type: "pace consistency".into(), value: 82, raw_value: None,
+            unit: None, confidence: 0.9, sample_count: 3,
+        }];
+        let feedback = [AnalysisFeedback {
+            feedback_type: "strength".into(), message: "Good pace".into(), corner: None,
+            severity: None, confidence: 0.9, estimated_time_loss: None, evidence: None,
+            supporting_lap_ids: vec![], track_position_start: None, track_position_end: None,
+        }];
+
+        save_analysis_result(&connection, "session-1", Some("lap-1"), "2026-01-04", &metrics, &feedback).unwrap();
+
+        assert!(is_session_analysis_completed(&connection, "session-1").unwrap());
+
+        let found = get_session_by_id(&connection, "session-1").unwrap();
+        assert_eq!(found.reference_lap_id.as_deref(), Some("lap-1"));
+        assert_eq!(found.analysis_generated_at.as_deref(), Some("2026-01-04"));
+        assert_eq!(found.analysis_metrics[0].value, 82);
+        assert_eq!(found.analysis_feedback[0].message, "Good pace");
+
+        update_analysis_status(&connection, "session-1", "queued").unwrap();
+
+        assert!(!is_session_analysis_completed(&connection, "session-1").unwrap());
+
+        let all = get_all_sessions(&state_with_connection(connection)).unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].laps.len(), 1);
+        assert_eq!(all[0].analysis_status, "queued");
+    }
+
+    #[test]
+    fn session_queries_filter_by_model_date_status_and_car_class() {
+        let connection = database_with_connection();
+
+        for (id, ended_at) in [("old", "2026-01-02"), ("middle", "2026-01-03"),
+            ("new", "2026-01-04"), ("latest", "2026-01-05")] {
+            save_session(&connection, make_session(id, ended_at)).unwrap();
+        }
+
+        let mut other_layout = make_session("other-layout", "2026-01-06");
+        other_layout.layout_id = "layout-2".into();
+        save_session(&connection, other_layout).unwrap();
+
+        let mut other_car = make_session("other-car", "2026-01-06");
+        other_car.car_id = "car-2".into();
+        save_session(&connection, other_car).unwrap();
+
+        update_analysis_status(&connection, "latest", "queued").unwrap();
+
+        assert!(has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "2026-01-02").unwrap());
+        assert!(!has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "2026-01-04").unwrap());
+        assert!(!has_newer_completed_session(&connection, "other-game", "layout-1", "car-1", "2026-01-02").unwrap());
+
+        let headers = get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "2026-01-03", 2).unwrap();
+        assert_eq!(headers.iter().map(|header| header.0.as_str()).collect::<Vec<_>>(), ["middle", "old"]);
+        assert!(get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "2026-01-01", 2).unwrap().is_empty());
+
+        let counts = get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").unwrap();
+        assert_eq!(counts.get("layout-1"), Some(&4));
+        assert_eq!(counts.get("layout-2"), Some(&1));
+        assert!(get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "unknown").unwrap().is_empty());
+    }
+
+    #[test]
+    fn session_queries_report_missing_rows_tables_and_invalid_json() {
+        let connection = database_with_connection();
+
+        assert!(get_session_by_id(&connection, "missing").is_err());
+        assert!(is_session_analysis_completed(&connection, "missing").is_err());
+
+        save_session(&connection, make_session("session-1", "2026-01-03")).unwrap();
+        connection.execute("UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'session-1'", []).unwrap();
+
+        assert!(get_session_by_id(&connection, "session-1").is_err());
+        assert!(get_all_sessions(&state_with_connection(database_with_invalid_metrics())).is_err());
+
+        let connection = database_with_connection();
+        connection.execute_batch("DROP TABLE sessions; DROP TABLE laps;").unwrap();
+
+        let sample = make_session("missing", "2026-01-03");
+        assert!(get_session_by_id(&connection, "missing").is_err());
+        assert!(save_session(&connection, sample.clone()).is_err());
+        assert!(update_analysis_status(&connection, "missing", "queued").is_err());
+        assert!(save_analysis_result(&connection, "missing", None, "now", &[], &[]).is_err());
+        assert!(has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "now").is_err());
+        assert!(get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "now", 1).is_err());
+        assert!(get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").is_err());
+        assert!(get_all_laps_for_session(&connection, &sample).is_err());
+        assert!(get_all_sessions(&state_with_connection(connection)).is_err());
+    }
+
+    #[test]
+    fn session_queries_handle_lap_load_errors_and_duplicate_inserts() {
+        let connection = database_with_connection();
+        save_session(&connection, make_session("session-1", "2026-01-03")).unwrap();
+
+        assert!(save_session(&connection, make_session("session-1", "2026-01-03")).is_err());
+
+        connection.execute_batch("DROP TABLE laps;").unwrap();
+
+        assert!(get_session_by_id(&connection, "session-1").is_err());
+
+        let all = get_all_sessions(&state_with_connection(connection)).unwrap();
+        assert_eq!(all.len(), 1);
+        assert!(all[0].laps.is_empty());
+    }
+
+    #[test]
+    fn session_queries_reject_invalid_feedback_and_lap_rows() {
+        let connection = database_with_connection();
+        save_session(&connection, make_session("session-1", "2026-01-03")).unwrap();
+        connection.execute("UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'session-1'", []).unwrap();
+
+        assert!(get_session_by_id(&connection, "session-1").is_err());
+        assert!(get_all_sessions(&state_with_connection(database_with_invalid_feedback())).is_err());
+
+        let connection = database_with_connection();
+        save_session(&connection, make_session("session-1", "2026-01-03")).unwrap();
+        connection.execute_batch("INSERT INTO laps (id, session_id) VALUES ('bad-lap', 'session-1');").unwrap();
+
+        let sample = make_session("session-1", "2026-01-03");
+        assert!(get_all_laps_for_session(&connection, &sample).is_err());
+        assert!(get_session_by_id(&connection, "session-1").is_err());
+
+        let all = get_all_sessions(&state_with_connection(connection)).unwrap();
+        assert_eq!(all.len(), 1);
+        assert!(all[0].laps.is_empty());
+    }
+
+    #[test]
+    fn saving_a_session_reports_an_error_when_its_laps_cannot_be_saved() {
+        let connection = database_with_connection();
+        connection.execute_batch("DROP TABLE laps;").unwrap();
+
+        let mut stored = make_session("session-1", "2026-01-03");
+        stored.laps.push(make_lap("lap-1", "session-1"));
+
+        assert!(save_session(&connection, stored).is_err());
+        assert_eq!(connection.query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get::<_, i64>(0)).unwrap(), 1);
+    }
 }

@@ -6,3 +6,9 @@ pub mod setups;
 pub mod track_layouts;
 pub mod tracks;
 pub mod training;
+
+#[cfg(test)]
+/**
+ * Provides support functions and utilities for testing the query module.
+ */
+pub(crate) mod test_support;
