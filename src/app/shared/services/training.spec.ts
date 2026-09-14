@@ -48,6 +48,39 @@ describe('Training', () => {
 
     afterEach(() => clearMocks());
 
+    it('forwards all training data lookup commands', async () => {
+        await service.getAllTrainingPlans();
+        await service.getAllTrainingWeeks();
+        await service.getAllWorkouts();
+        await service.getAllDailyChallenges();
+        await service.getOverallFeedbacks('game-a', 'GT3', 'detailed');
+        await service.getTrainingPlanOptions('game-a', 'GT3');
+        await service.getOverallScores('game-a');
+
+        expect(ipcCalls).toEqual([
+            { command: 'get_all_training_plans', payload: {} },
+            { command: 'get_all_training_weeks', payload: {} },
+            { command: 'get_all_workouts', payload: {} },
+            { command: 'get_all_daily_challenges', payload: {} },
+            {
+                command: 'get_overall_feedbacks',
+                payload: {
+                    gameId: 'game-a',
+                    carClass: 'GT3',
+                    feedbackDetailLevel: 'detailed',
+                },
+            },
+            {
+                command: 'get_training_plan_options',
+                payload: { gameId: 'game-a', carClass: 'GT3' },
+            },
+            {
+                command: 'get_overall_scores',
+                payload: { gameId: 'game-a' },
+            },
+        ]);
+    });
+
     it('invokes plan generation with the complete argument payload', async () => {
         const result = await service.generateTrainingPlan(
             'game-a',

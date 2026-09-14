@@ -125,4 +125,20 @@ describe('AppInitialization', () => {
 
         expect(service.isLoading()).toBeFalse();
     });
+
+    it('does not repeat startup or completion work', async () => {
+        await service.initialize(DEFAULT_USER_SETTINGS);
+        await service.initialize(DEFAULT_USER_SETTINGS);
+        service.completeStartup();
+
+        expect(systemTrayService.initializeCloseHandler).toHaveBeenCalledTimes(
+            1,
+        );
+        expect(startupService.initializeWindow).toHaveBeenCalledTimes(1);
+        expect(startupService.setLaunchOnSystemStartup).toHaveBeenCalledTimes(
+            1,
+        );
+        expect(gameService.initializeGameTracking).toHaveBeenCalledTimes(1);
+        expect(service.startupCompleted).toBeTrue();
+    });
 });
