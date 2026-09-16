@@ -418,4 +418,31 @@ mod tests {
         assert_eq!(map_grip(AccTrackGripStatus::Wet), "low");
         assert_eq!(map_grip(AccTrackGripStatus::Flooded), "low");
     }
+
+    #[test]
+    /**
+     * Tests that ACC game statuses are correctly mapped to the corresponding GameStatus enum values.
+     */
+    fn acc_game_statuses_are_mapped_exhaustively() {
+        assert_eq!(map_game_status(AccStatus::Off), GameStatus::Off);
+        assert_eq!(map_game_status(AccStatus::Replay), GameStatus::Replay);
+        assert_eq!(map_game_status(AccStatus::Live), GameStatus::Live);
+        assert_eq!(map_game_status(AccStatus::Pause), GameStatus::Pause);
+    }
+
+    #[test]
+    /**
+     * Tests that ACC flag types are correctly mapped to the corresponding FlagType enum values.
+     */
+    fn acc_flags_are_mapped_exhaustively() {
+        assert_eq!(map_flag(AccFlagType::NoFlag), FlagType::NoFlag);
+        assert_eq!(map_flag(AccFlagType::BlueFlag), FlagType::Blue);
+        assert_eq!(map_flag(AccFlagType::YellowFlag), FlagType::Yellow);
+        assert_eq!(map_flag(AccFlagType::BlackFlag), FlagType::Black);
+        assert_eq!(map_flag(AccFlagType::WhiteFlag), FlagType::White);
+        assert_eq!(map_flag(AccFlagType::CheckeredFlag), FlagType::Checkered);
+        assert_eq!(map_flag(AccFlagType::PenaltyFlag), FlagType::Penalty);
+        assert_eq!(map_flag(AccFlagType::GreenFlag), FlagType::Green);
+        assert_eq!(map_flag(AccFlagType::OrangeFlag), FlagType::Orange);
+    }
 }

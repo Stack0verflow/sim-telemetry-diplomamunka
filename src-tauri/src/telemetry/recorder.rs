@@ -379,6 +379,29 @@ mod tests {
 
     #[test]
     /**
+     * Tests that the `cardinal_wind_direction` function correctly maps all wind direction sectors.
+     */
+    fn wind_direction_maps_every_cardinal_sector() {
+        for (degrees, expected) in [
+            (0.0_f32, "n"),
+            (45.0, "ne"),
+            (90.0, "e"),
+            (135.0, "se"),
+            (180.0, "s"),
+            (225.0, "sw"),
+            (270.0, "w"),
+            (315.0, "nw"),
+            (360.0, "n"),
+        ] {
+            assert_eq!(
+                cardinal_wind_direction(Some(degrees.to_radians())),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    /**
      * Tests that the `LapTracker` correctly detects the first timed lap and preserves accumulated invalidity.
      */
     fn lap_tracker_detects_first_timed_lap_and_preserves_accumulated_invalidity() {
@@ -398,5 +421,30 @@ mod tests {
 
         let transition = tracker.observe(&frame(50, 2, true));
         assert_eq!(transition.completed_lap, Some((2, true)));
+    }
+
+    #[test]
+    /**
+     * Tests that the `LapTracker` correctly handles initial frames and non-transitions.
+     */
+    fn lap_tracker_handles_initial_frames_and_non_transitions() {
+        let mut tracker = LapTracker::default();
+
+        assert_eq!(
+            tracker.observe(&frame(500, 0, false)),
+            LapTransition::default()
+        );
+        assert!(tracker.initialized);
+        assert!(tracker.current_lap_valid);
+
+        assert_eq!(
+            tracker.observe(&frame(1500, 0, true)),
+            LapTransition::default()
+        );
+        assert!(!tracker.first_timed_lap_started);
+
+        let transition = tracker.observe(&frame(100, 0, true));
+        assert!(transition.first_timed_lap_started);
+        assert_eq!(transition.completed_lap, None);
     }
 }

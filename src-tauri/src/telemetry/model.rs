@@ -478,3 +478,81 @@ pub struct SourceFrame {
     pub progress: LapProgress,
     pub environment: LapEnvironment,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vector_and_wheel_constructors_preserve_components() {
+        assert_eq!(
+            Vector3d::new(1.0, 2.0, 3.0),
+            Vector3d {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            }
+        );
+        assert_eq!(
+            WheelValues::new(1.0, 2.0, 3.0, 4.0),
+            WheelValues {
+                front_left: 1.0,
+                front_right: 2.0,
+                rear_left: 3.0,
+                rear_right: 4.0,
+            }
+        );
+    }
+
+    #[test]
+    fn live_sample_conversion_keeps_only_stored_fields_and_identity() {
+        let live: LiveTelemetrySample = serde_json::from_str(include_str!("fixtures/acc_live_sample.json")).unwrap();
+        let expected_physics = live.physics.clone();
+        let expected_status = live.session.game_status;
+        let expected_position = live.session.normalized_track_position;
+        let expected_rpm = live.static_info.max_rpm;
+        let expected_timestamp = live.timestamp;
+
+        let stored = live.into_stored("session-1".into(), "lap-1".into(), "timed".into());
+        assert_eq!(stored.physics, expected_physics);
+        assert_eq!(stored.session.game_status, expected_status);
+        assert_eq!(stored.session.normalized_track_position, expected_position);
+        assert_eq!(stored.static_info.max_rpm, expected_rpm);
+        assert_eq!(stored.timestamp, expected_timestamp);
+        assert_eq!(stored.session_id, "session-1");
+        assert_eq!(stored.lap_id, "lap-1");
+        assert_eq!(stored.lap_type, "timed");
+    }
+
+    #[test]
+    fn telemetry_enums_deserialize_known_and_unknown_values() {
+        assert_eq!(
+            serde_json::from_str::<GameStatus>(r#""Live""#).unwrap(),
+            GameStatus::Live
+        );
+        assert_eq!(
+            serde_json::from_str::<GameStatus>(r#""FutureStatus""#).unwrap(),
+            GameStatus::Unknown
+        );
+        assert_eq!(
+            serde_json::from_str::<FlagType>(r#""Yellow Flag""#).unwrap(),
+            FlagType::Yellow
+        );
+        assert_eq!(
+            serde_json::from_str::<FlagType>(r#""Future Flag""#).unwrap(),
+            FlagType::Unknown
+        );
+    }
+
+    #[test]
+    fn telemetry_capabilities_default_to_unsupported() {
+        let capabilities = TelemetryCapabilities::default();
+
+        assert!(!capabilities.sectors);
+        assert!(!capabilities.world_coordinates);
+        assert!(!capabilities.tyre_temperatures);
+        assert!(!capabilities.assists);
+        assert!(!capabilities.weather);
+        assert!(!capabilities.fuel);
+    }
+}

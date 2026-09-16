@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use rusqlite::Connection;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 use chrono::{DateTime, Duration, Local, Utc};
 use uuid::Uuid;
 
@@ -259,8 +259,7 @@ pub(crate) fn validate_car_class(conn: &Connection, game_id: &String, car_class:
     Ok(())
 }
 
-#[tauri::command]
-pub fn get_training_plan_options(state: State<'_, AppState>, game_id: String, car_class: String) -> Result<Vec<TrainingPlanOption>, String> {
+pub fn get_training_plan_options(state: &AppState, game_id: String, car_class: String) -> Result<Vec<TrainingPlanOption>, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -272,9 +271,8 @@ pub fn get_training_plan_options(state: State<'_, AppState>, game_id: String, ca
         .collect())
 }
 
-#[tauri::command]
 pub fn generate_training_plan(
-    state: State<'_, AppState>,
+    state: &AppState,
     game_id: String,
     car_class: String,
     focus_metric_id: String,
@@ -298,8 +296,7 @@ pub fn generate_training_plan(
     )
 }
 
-#[tauri::command]
-pub fn cancel_training_plan(state: State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+pub fn cancel_training_plan(state: &AppState, training_plan_id: String) -> Result<(), String> {
     let mut conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -340,8 +337,7 @@ pub fn cancel_training_plan(state: State<'_, AppState>, training_plan_id: String
     Ok(())
 }
 
-#[tauri::command]
-pub fn mark_training_plan_result_seen(state: State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+pub fn mark_training_plan_result_seen(state: &AppState, training_plan_id: String) -> Result<(), String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -798,5 +794,520 @@ fn display_metric_name(metric_name: &str) -> String {
     match characters.next() {
         Some(first) => first.to_uppercase().collect::<String>() + characters.as_str(),
         None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::sessions::save_session;
+    use crate::query::test_support::{
+        database_with_connection, make_session, make_training_plan, state_with_connection,
+    };
+    use crate::structs::AnalysisMetrics;
+
+    const TEST_LAYOUT_ID: &str = "6dc49cc9-df54-4c36-a524-9bbd028fb821";
+    const SECOND_LAYOUT_ID: &str = "3709dbbb-b78e-4c9c-9b7a-c1346141cd09";
+
+    /**
+     * Creates an `AnalysisMetrics` instance with the specified parameters.
+     *
+     * # Arguments
+     * * `name` - The name of the metric.
+     * * `value` - The value of the metric.
+     *
+     * # Returns
+     * * An `AnalysisMetrics` instance with the specified name and value and default values for other fields.
+     */
+    fn make_analysis_metrics(name: &str, value: i32) -> AnalysisMetrics {
+        AnalysisMetrics {
+            metrics_type: name.to_string(),
+            value,
+            raw_value: None,
+            unit: None,
+            confidence: 1.0,
+            sample_count: 10,
+        }
+    }
+
+    /**
+     * Adds the necessary track-related tables to the database.
+     *
+     * # Arguments
+     * * `conn` - The database connection.
+     */
+    fn add_track_tables(conn: &Connection) {
+        conn.execute_batch(
+            "CREATE TABLE tracks (
+                id TEXT PRIMARY KEY, name TEXT, abbreviation TEXT, is_clockwise INTEGER
+            );
+            CREATE TABLE track_layouts (
+                id TEXT PRIMARY KEY, track_id TEXT, name TEXT, length INTEGER, turns INTEGER
+            );
+            INSERT INTO tracks VALUES ('track-1', 'Test Track', 'test', 1);",
+        )
+        .unwrap();
+    }
+
+    /**
+     * Adds a track layout to the database.
+     *
+     * # Arguments
+     * * `conn` - The database connection.
+     * * `id` - The ID of the track layout.
+     * * `name` - The name of the track layout.
+     */
+    fn add_layout(conn: &Connection, id: &str, name: &str) {
+        conn.execute(
+            "INSERT INTO track_layouts VALUES (?1, 'track-1', ?2, 5000, 12)",
+            [id, name],
+        )
+        .unwrap();
+    }
+
+    /**
+     * Saves metric sessions for the specified track layout with the given score.
+     *
+     * # Arguments
+     * * `conn` - The database connection.
+     * * `layout_id` - The ID of the track layout.
+     * * `score` - The score to be assigned to the metric sessions.
+     */
+    fn save_metric_sessions(conn: &Connection, layout_id: &str, score: i32) {
+        for index in 0..3 {
+            let mut session = make_session(
+                &format!("metric-session-{index}"),
+                &format!("2026-01-0{}T00:00:00Z", index + 1),
+            );
+            session.layout_id = layout_id.to_string();
+            session.analysis_metrics = vec![make_analysis_metrics("pace consistency", score)];
+
+            save_session(conn, session).unwrap();
+        }
+    }
+
+    #[test]
+    fn workout_matching_duration_and_timestamp_helpers_cover_boundaries() {
+        assert!(workout_layout_matches("layout-1", None));
+        assert!(workout_layout_matches("layout-1", Some("layout-1")));
+        assert!(!workout_layout_matches("layout-1", Some("layout-2")));
+
+        assert!(!exceeds_required_workout_duration(1_000, 60_999, 1).unwrap());
+        assert!(exceeds_required_workout_duration(1_000, 61_000, 1).unwrap());
+        assert!(exceeds_required_workout_duration(1_000, 1_000, 0).unwrap());
+        assert!(exceeds_required_workout_duration(0, 0, -1)
+            .unwrap_err()
+            .contains("cannot be negative"));
+        assert!(exceeds_required_workout_duration(2, 1, 0)
+            .unwrap_err()
+            .contains("timestamps are invalid"));
+
+        assert_eq!(
+            telemetry_timestamp_to_rfc3339(0).unwrap(),
+            "1970-01-01T00:00:00+00:00"
+        );
+        assert!(telemetry_timestamp_to_rfc3339(u64::MAX)
+            .unwrap_err()
+            .contains("out of range"));
+        assert!(telemetry_timestamp_to_rfc3339(i64::MAX as u64)
+            .unwrap_err()
+            .contains("invalid"));
+    }
+
+    #[test]
+    fn embedded_configuration_loads_and_car_classes_are_validated() {
+        let car_classes = load_car_classes().unwrap();
+        assert!(car_classes["ACC"].contains(&"GT3".to_string()));
+        assert!(!load_layout_categories().unwrap().is_empty());
+
+        let conn = database_with_connection();
+        assert!(validate_car_class(&conn, &"game-1".to_string(), "GT3").is_ok());
+        assert!(validate_car_class(&conn, &"game-1".to_string(), "Unsupported")
+            .unwrap_err()
+            .contains("not supported"));
+
+        conn.execute(
+            "UPDATE games SET abbreviation = 'UNKNOWN' WHERE id = 'game-1'",
+            [],
+        )
+        .unwrap();
+
+        assert!(validate_car_class(&conn, &"game-1".to_string(), "GT3")
+            .unwrap_err()
+            .contains("No car classes are configured"));
+        assert!(validate_car_class(&conn, &"missing".to_string(), "GT3").is_err());
+    }
+
+    #[test]
+    fn stages_durations_roles_objectives_and_categories_cover_every_variant() {
+        assert_eq!(get_week_stages(40).len(), 4);
+        assert_eq!(get_week_stages(41).len(), 3);
+        assert_eq!(get_week_stages(60).len(), 3);
+        assert_eq!(get_week_stages(61).len(), 2);
+        assert_eq!(get_week_stages(79).len(), 2);
+        assert_eq!(get_week_stages(80), vec!["Maintenance"]);
+
+        assert_eq!(get_workout_durations(TrainingIntensity::Light, 1), vec![15, 20, 25]);
+        assert_eq!(get_workout_durations(TrainingIntensity::Light, 2), vec![20, 25]);
+        assert_eq!(get_workout_durations(TrainingIntensity::Medium, 2), vec![30, 35, 40]);
+        assert_eq!(get_workout_durations(TrainingIntensity::Intense, 2), vec![45, 50, 60]);
+        assert_eq!(get_workout_durations(TrainingIntensity::Dev, 1), vec![5, 5, 5]);
+
+        assert_eq!(get_workout_role(0, 3, false), "Technique Drill");
+        assert_eq!(get_workout_role(1, 3, false), "Consistency Run");
+        assert_eq!(get_workout_role(1, 3, true), "Validation Run");
+        assert_eq!(get_workout_role(2, 3, false), "Validation Run");
+
+        for metric_id in [
+            "steering_smoothness",
+            "throttle_smoothness",
+            "pace_consistency",
+            "braking_consistency",
+            "racing_line_consistency",
+            "unknown",
+        ] {
+            assert!(!get_technical_objective(metric_id).is_empty());
+        }
+
+        assert_eq!(get_preferred_layout_categories("steering_smoothness").len(), 3);
+        assert_eq!(get_preferred_layout_categories("throttle_smoothness").len(), 3);
+        assert_eq!(get_preferred_layout_categories("pace_consistency").len(), 4);
+        assert_eq!(get_preferred_layout_categories("braking_consistency").len(), 2);
+        assert_eq!(get_preferred_layout_categories("racing_line_consistency").len(), 4);
+        assert!(get_preferred_layout_categories("unknown").is_empty());
+    }
+
+    #[test]
+    fn plan_week_and_workout_copy_covers_all_coaching_styles() {
+        for style in [
+            CoachingStyle::Motivational,
+            CoachingStyle::Balanced,
+            CoachingStyle::Analytical,
+        ] {
+            assert!(!get_plan_title("Pace consistency", style).is_empty());
+            assert!(!get_plan_description("Pace consistency", 2, &[20, 30], style).is_empty());
+            assert!(!get_week_title(1, "Fundamentals", style).is_empty());
+            assert!(!get_week_description("Fundamentals", "Objective.", style).is_empty());
+            assert!(!get_workout_title("Pace consistency", "Technique Drill", style).is_empty());
+            assert!(!get_workout_description(
+                "Technique Drill",
+                &Some("Spa".to_string()),
+                20,
+                style
+            )
+            .is_empty());
+        }
+
+        assert!(get_plan_description(
+            "Pace consistency",
+            1,
+            &[20],
+            CoachingStyle::Balanced
+        )
+        .contains("1-week"));
+        assert!(get_plan_description(
+            "Pace consistency",
+            1,
+            &[],
+            CoachingStyle::Balanced
+        )
+        .contains("0 minutes"));
+        assert!(get_workout_description(
+            "Validation Run",
+            &None,
+            20,
+            CoachingStyle::Balanced
+        )
+        .contains("any track"));
+    }
+
+    #[test]
+    fn training_weeks_generate_expected_schedule_and_workout_roles() {
+        let (weeks, workouts) = generate_training_weeks(
+            "plan-1",
+            &["Fundamentals", "Evaluation"],
+            &[20, 25, 30],
+            &Some("layout-1".to_string()),
+            &Some("Spa".to_string()),
+            "2026-01-01T00:00:00Z",
+            "Pace consistency",
+            "Repeat references.",
+            CoachingStyle::Balanced,
+        );
+
+        assert_eq!(weeks.len(), 2);
+        assert_eq!(workouts.len(), 6);
+        assert_eq!(weeks[0].week_number, 1);
+        assert_eq!(weeks[1].week_number, 2);
+        assert_eq!(workouts[0].layout_id.as_deref(), Some("layout-1"));
+        assert!(workouts[0].name.contains("Technique Drill"));
+        assert!(workouts[1].name.contains("Consistency Run"));
+        assert!(workouts[4].name.contains("Validation Run"));
+        assert!(weeks[0].scheduled_start_date < weeks[1].scheduled_start_date);
+    }
+
+    #[test]
+    fn metric_display_and_training_options_cover_known_and_fallback_names() {
+        assert_eq!(get_metric_id("pace consistency"), "pace_consistency");
+        assert_eq!(display_metric_name("pace consistency"), "Pace consistency");
+        assert_eq!(display_metric_name(""), "");
+
+        for metric_name in [
+            "steering smoothness",
+            "throttle smoothness",
+            "pace consistency",
+            "braking consistency",
+            "racing line consistency",
+            "custom metric",
+        ] {
+            let option = create_training_plan_option(metric_name);
+            assert_eq!(option.id, metric_name.replace(' ', "_"));
+            assert!(!option.title.is_empty());
+            assert!(!option.description.is_empty());
+        }
+    }
+
+    #[test]
+    fn layout_selection_handles_no_preference_schema_errors_and_ranked_candidates() {
+        assert_eq!(
+            select_training_layout(
+                &Connection::open_in_memory().unwrap(),
+                "game-1",
+                "GT3",
+                "unknown"
+            )
+            .unwrap(),
+            None
+        );
+        assert!(select_training_layout(
+            &Connection::open_in_memory().unwrap(),
+            "game-1",
+            "GT3",
+            "pace_consistency"
+        )
+        .is_err());
+
+        let conn = database_with_connection();
+        add_track_tables(&conn);
+        add_layout(&conn, TEST_LAYOUT_ID, "First");
+        add_layout(&conn, SECOND_LAYOUT_ID, "Second");
+        conn.execute(
+            "INSERT INTO sessions (id, game_id, layout_id, car_id)
+             VALUES ('layout-session-1', 'game-1', ?1, 'car-1'),
+                    ('layout-session-2', 'game-1', ?1, 'car-1')",
+            [SECOND_LAYOUT_ID],
+        )
+        .unwrap();
+
+        assert_eq!(
+            select_training_layout(&conn, "game-1", "GT3", "pace_consistency").unwrap(),
+            Some(SECOND_LAYOUT_ID.to_string())
+        );
+    }
+
+    #[test]
+    fn plan_options_and_generation_save_a_complete_development_plan() {
+        let conn = database_with_connection();
+        add_track_tables(&conn);
+        add_layout(&conn, TEST_LAYOUT_ID, "Development Layout");
+        save_metric_sessions(&conn, TEST_LAYOUT_ID, 35);
+
+        let state = state_with_connection(conn);
+
+        let options = get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string())
+            .unwrap();
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].id, "pace_consistency");
+
+        let generated = generate_training_plan(
+            &state,
+            "game-1".to_string(),
+            "GT3".to_string(),
+            "pace_consistency".to_string(),
+            CoachingStyle::Balanced,
+            TrainingIntensity::Dev,
+        )
+        .unwrap();
+        assert_eq!(generated.weeks.len(), 1);
+        assert_eq!(generated.workouts.len(), 3);
+        assert!(generated.workouts.iter().all(|workout| workout.duration == 5));
+        assert_eq!(generated.workouts[0].layout_id.as_deref(), Some(TEST_LAYOUT_ID));
+        assert_eq!(generated.training_plan.focus_metric_baseline_score, Some(35));
+
+        let error = generate_training_plan(
+            &state,
+            "game-1".to_string(),
+            "GT3".to_string(),
+            "pace_consistency".to_string(),
+            CoachingStyle::Balanced,
+            TrainingIntensity::Medium,
+        )
+        .unwrap_err();
+        assert!(error.contains("already exists"));
+    }
+
+    #[test]
+    fn plan_generation_rejects_unsupported_classes_and_unavailable_metrics() {
+        let mut unsupported = database_with_connection();
+        assert!(generate_and_save_training_plan(
+            &mut unsupported,
+            &"game-1".to_string(),
+            "Unsupported",
+            "pace_consistency",
+            CoachingStyle::Balanced,
+            TrainingIntensity::Medium,
+        )
+        .unwrap_err()
+        .contains("not supported"));
+
+        let mut unavailable = database_with_connection();
+        assert!(generate_and_save_training_plan(
+            &mut unavailable,
+            &"game-1".to_string(),
+            "GT3",
+            "pace_consistency",
+            CoachingStyle::Balanced,
+            TrainingIntensity::Medium,
+        )
+        .unwrap_err()
+        .contains("not available"));
+    }
+
+    #[test]
+    fn cancelling_and_marking_results_validate_every_plan_status() {
+        let conn = database_with_connection();
+
+        for (id, status) in [
+            ("active", "not started"),
+            ("cancelled", "cancelled"),
+            ("finished", "finished"),
+            ("paused", "paused"),
+        ] {
+            let mut plan = make_training_plan(id);
+            plan.status = status.to_string();
+
+            save_generated_training_plan(&conn, &plan, &[], &[]).unwrap();
+        }
+
+        let state = state_with_connection(conn);
+
+        cancel_training_plan(&state, "active".to_string()).unwrap();
+        assert!(cancel_training_plan(&state, "active".to_string())
+            .unwrap_err()
+            .contains("already cancelled"));
+        assert!(cancel_training_plan(&state, "cancelled".to_string())
+            .unwrap_err()
+            .contains("already cancelled"));
+        assert!(cancel_training_plan(&state, "finished".to_string())
+            .unwrap_err()
+            .contains("already finished"));
+        assert!(cancel_training_plan(&state, "paused".to_string())
+            .unwrap_err()
+            .contains("cannot be cancelled"));
+
+        mark_training_plan_result_seen(&state, "finished".to_string()).unwrap();
+        assert!(mark_training_plan_result_seen(&state, "cancelled".to_string())
+            .unwrap_err()
+            .contains("is not finished"));
+        assert!(mark_training_plan_result_seen(&state, "missing".to_string()).is_err());
+    }
+
+    #[test]
+    fn finished_plan_score_resolution_handles_absent_metrics_and_available_scores() {
+        let no_plan = Arc::new(Mutex::new(database_with_connection()));
+        let target = make_session("target", "2026-01-01T00:00:00Z");
+
+        resolve_finished_training_plan_score(&no_plan, &target).unwrap();
+
+        let no_score_conn = database_with_connection();
+        let mut no_score_plan = make_training_plan("no-score");
+        no_score_plan.status = "finished".to_string();
+        no_score_plan.ended_at = Some("2026-01-05T00:00:00Z".to_string());
+
+        save_generated_training_plan(&no_score_conn, &no_score_plan, &[], &[]).unwrap();
+
+        let no_score = Arc::new(Mutex::new(no_score_conn));
+
+        resolve_finished_training_plan_score(&no_score, &target).unwrap();
+
+        let stored_score: Option<i32> = no_score
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT focus_metric_final_score FROM training_plans WHERE id = 'no-score'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_score, None);
+
+        let scored_conn = database_with_connection();
+
+        save_metric_sessions(&scored_conn, "layout-1", 72);
+
+        let mut scored_plan = make_training_plan("scored");
+        scored_plan.status = "finished".to_string();
+        scored_plan.ended_at = Some("2026-01-05T00:00:00Z".to_string());
+
+        save_generated_training_plan(&scored_conn, &scored_plan, &[], &[]).unwrap();
+
+        let scored = Arc::new(Mutex::new(scored_conn));
+
+        resolve_finished_training_plan_score(&scored, &target).unwrap();
+
+        let stored_score: Option<i32> = scored
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT focus_metric_final_score FROM training_plans WHERE id = 'scored'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_score, Some(72));
+    }
+
+    #[test]
+    fn state_backed_training_operations_report_poisoned_database_locks() {
+        let state = state_with_connection(database_with_connection());
+
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = state.db_connection.lock().unwrap();
+            panic!("poison training database lock");
+        }));
+
+        assert_eq!(
+            get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string())
+                .unwrap_err(),
+            "Database lock was poisoned"
+        );
+        assert_eq!(
+            generate_training_plan(
+                &state,
+                "game-1".to_string(),
+                "GT3".to_string(),
+                "pace_consistency".to_string(),
+                CoachingStyle::Balanced,
+                TrainingIntensity::Medium,
+            )
+            .unwrap_err(),
+            "Database lock was poisoned"
+        );
+        assert_eq!(
+            cancel_training_plan(&state, "plan".to_string()).unwrap_err(),
+            "Database lock was poisoned"
+        );
+        assert_eq!(
+            mark_training_plan_result_seen(&state, "plan".to_string()).unwrap_err(),
+            "Database lock was poisoned"
+        );
+        assert_eq!(
+            resolve_finished_training_plan_score(
+                &state.db_connection,
+                &make_session("target", "2026-01-01T00:00:00Z")
+            )
+            .unwrap_err(),
+            "Database lock was poisoned"
+        );
     }
 }

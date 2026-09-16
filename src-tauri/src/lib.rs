@@ -25,10 +25,6 @@ use analysis::reanalyze_session;
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
 };
-use training::{
-    cancel_training_plan, generate_training_plan, get_training_plan_options,
-    mark_training_plan_result_seen,
-};
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -163,6 +159,56 @@ fn get_overall_feedbacks(state: tauri::State<'_, AppState>, game_id: String, car
  */
 fn get_overall_scores(state: tauri::State<'_, AppState>, game_id: String) -> Result<structs::OverallScores, String> {
     query::training::get_overall_scores(state.inner(), game_id)
+}
+
+#[tauri::command]
+/**
+ * Retrieves training plan options for the specified game and car class from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_training_plan_options(state: tauri::State<'_, AppState>, game_id: String, car_class: String) -> Result<Vec<structs::TrainingPlanOption>, String> {
+    training::get_training_plan_options(state.inner(), game_id, car_class)
+}
+
+#[tauri::command]
+/**
+ * Generates a training plan for the specified game, car class, focus metric, coaching style and training plan intensity.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn generate_training_plan(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+    car_class: String,
+    focus_metric_id: String,
+    coaching_style: structs::CoachingStyle,
+    training_plan_intensity: structs::TrainingIntensity,
+) -> Result<structs::GeneratedTrainingPlan, String> {
+    training::generate_training_plan(
+        state.inner(),
+        game_id,
+        car_class,
+        focus_metric_id,
+        coaching_style,
+        training_plan_intensity,
+    )
+}
+
+#[tauri::command]
+/**
+ * Cancels the specified training plan.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn cancel_training_plan(state: tauri::State<'_, AppState>,training_plan_id: String) -> Result<(), String> {
+    training::cancel_training_plan(state.inner(), training_plan_id)
+}
+
+#[tauri::command]
+/**
+ * Marks the result of the specified training plan as seen.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+    training::mark_training_plan_result_seen(state.inner(), training_plan_id)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -395,4 +395,101 @@ mod tests {
         // clean up the temporary directory after the test
         fs::remove_dir_all(directory).unwrap();
     }
+
+    #[test]
+    /**
+     * Tests that telemetry file helpers correctly handle round-trip writing and reading of samples.
+     */
+    fn telemetry_file_helpers_round_trip_samples() {
+        let directory = create_temp_directory();
+        let file_name = get_lap_telemetry_file_name("session", "timed", "lap");
+
+        assert_eq!(file_name, "session_session_lap_timed_lap.jsonl");
+
+        let path = directory.join(file_name);
+        let sample: StoredTelemetrySample = serde_json::from_str(
+            include_str!("fixtures/acc_stored_sample.jsonl").trim(),
+        )
+        .unwrap();
+
+        append_telemetry_to_file(&path, &sample).unwrap();
+        append_telemetry_to_file(&path, &sample).unwrap();
+
+        let compressed_path = compress_file(&path).unwrap();
+        assert!(!path.exists());
+        assert_eq!(compressed_path, path.with_extension("jsonl.gz"));
+
+        let loaded = load_telemetry_file(&compressed_path).unwrap();
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0].timestamp, sample.timestamp);
+        assert_eq!(loaded[1].lap_id, sample.lap_id);
+
+        delete_file_if_exists(&compressed_path).unwrap();
+        assert!(!compressed_path.exists());
+
+        // ensure that deleting a non-existent file does not cause an error
+        delete_file_if_exists(&compressed_path).unwrap();
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    /**
+     * Tests that storage helpers correctly handle missing and irrelevant paths.
+     */
+    fn storage_helpers_handle_missing_and_irrelevant_paths() {
+        let directory = create_temp_directory();
+        let missing = directory.join("missing.jsonl.gz");
+
+        assert!(load_telemetry_file(&missing).is_err());
+        assert!(compress_file(&missing).is_err());
+        assert_eq!(
+            get_session_telemetry_time_range_in_directory(&missing, "session").unwrap(),
+            None
+        );
+
+        fs::write(directory.join("unrelated.txt"), "ignored").unwrap();
+        fs::create_dir(directory.join("session_session_lap_timed_directory.jsonl.gz")).unwrap();
+
+        assert_eq!(
+            get_session_telemetry_time_range_in_directory(&directory, "session").unwrap(),
+            None
+        );
+        assert!(append_telemetry_to_file(
+            &directory,
+            &serde_json::from_str(
+                include_str!("fixtures/acc_stored_sample.jsonl").trim()
+            )
+            .unwrap()
+        )
+        .is_err());
+        assert!(delete_file_if_exists(&directory).is_err());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    /**
+     * Tests that the time range reporting correctly identifies malformed matching files.
+     */
+    fn time_range_reports_malformed_matching_file() {
+        let directory = create_temp_directory();
+        let path = directory.join("session_test_lap_timed_bad.jsonl.gz");
+        let output = fs::File::create(&path).unwrap();
+
+        let mut encoder = GzEncoder::new(output, Compression::default());
+        writeln!(encoder).unwrap();
+        writeln!(encoder, "not-json").unwrap();
+        encoder.finish().unwrap();
+
+        let error = get_session_telemetry_time_range_in_directory(&directory, "test")
+            .unwrap_err();
+        assert!(error.contains("line 2"));
+        assert!(error.contains("session_test_lap_timed_bad.jsonl.gz"));
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
 }

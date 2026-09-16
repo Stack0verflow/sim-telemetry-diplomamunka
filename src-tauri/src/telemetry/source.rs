@@ -168,6 +168,13 @@ mod tests {
         Err(TelemetrySourceError::unavailable("not used"))
     }
 
+    /**
+     * Returns the error message as a string.
+     */
+    fn error_message(error: &dyn std::error::Error) -> String {
+        error.to_string()
+    }
+
     const FIRST: TelemetrySourceDescriptor = TelemetrySourceDescriptor {
         game_abbreviation: "FIRST",
         process_names: &["first.exe"],
@@ -204,5 +211,27 @@ mod tests {
         let matches = matching_sources(["SECOND-ALT.EXE"].into_iter(), &[FIRST, SECOND]);
         assert_eq!(matches.len(), 1);
         assert_eq!(matches[0].game_abbreviation, "SECOND");
+    }
+
+    #[test]
+    /**
+     * Tests that the source error constructors correctly set the message and display.
+     */
+    fn source_error_constructors_set_message_and_display() {
+        let cases = [
+            TelemetrySourceError::unavailable("unavailable"),
+            TelemetrySourceError::transient("transient"),
+            TelemetrySourceError::disconnected("disconnected"),
+            TelemetrySourceError::new(TelemetrySourceErrorKind::Fatal, "fatal"),
+        ];
+
+        assert_eq!(cases[0].kind, TelemetrySourceErrorKind::Unavailable);
+        assert_eq!(cases[1].kind, TelemetrySourceErrorKind::Transient);
+        assert_eq!(cases[2].kind, TelemetrySourceErrorKind::Disconnected);
+        assert_eq!(cases[3].kind, TelemetrySourceErrorKind::Fatal);
+        assert_eq!(cases[0].message, "unavailable");
+        assert_eq!(cases[1].to_string(), "transient");
+
+        assert_eq!(error_message(&cases[3]), "fatal");
     }
 }

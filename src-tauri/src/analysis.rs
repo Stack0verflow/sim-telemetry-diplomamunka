@@ -497,3 +497,54 @@ pub(crate) fn resolve_analysis_file(app_handle: &AppHandle, file_name: &str) -> 
 
     development.is_file().then_some(development)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::test_support::make_session;
+
+    #[test]
+    fn training_queue_runs_one_session_and_retains_only_the_newest_pending_one() {
+        let key = format!("test:{}", Uuid::new_v4());
+
+        let first = make_session("first", "2026-01-01T00:00:00Z");
+        let middle = make_session("middle", "2026-01-02T00:00:00Z");
+        let older = make_session("older", "2025-12-31T00:00:00Z");
+        let newest = make_session("newest", "2026-01-03T00:00:00Z");
+
+        assert_eq!(enqueue_training(&key, first).unwrap().id, "first");
+        assert!(enqueue_training(&key, middle).is_none());
+        assert!(enqueue_training(&key, older).is_none());
+
+        assert_eq!(finish_or_continue_training(&key).unwrap().id, "middle");
+
+        assert!(enqueue_training(&key, newest).is_none());
+        assert_eq!(finish_or_continue_training(&key).unwrap().id, "newest");
+        assert!(finish_or_continue_training(&key).is_none());
+        assert!(finish_or_continue_training(&key).is_none());
+
+        let restarted = make_session("restarted", "2026-01-04T00:00:00Z");
+        assert_eq!(enqueue_training(&key, restarted).unwrap().id, "restarted");
+        assert!(finish_or_continue_training(&key).is_none());
+    }
+
+    #[test]
+    fn training_queues_are_independent_per_model_key() {
+        let first_key = format!("test:first:{}", Uuid::new_v4());
+        let second_key = format!("test:second:{}", Uuid::new_v4());
+
+        assert!(enqueue_training(
+            &first_key,
+            make_session("first", "2026-01-01T00:00:00Z")
+        )
+        .is_some());
+        assert!(enqueue_training(
+            &second_key,
+            make_session("second", "2026-01-01T00:00:00Z")
+        )
+        .is_some());
+
+        assert!(finish_or_continue_training(&first_key).is_none());
+        assert!(finish_or_continue_training(&second_key).is_none());
+    }
+}
