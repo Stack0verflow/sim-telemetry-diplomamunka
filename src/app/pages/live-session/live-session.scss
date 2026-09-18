@@ -111,6 +111,13 @@ section {
     line-height: 0.85;
 }
 
+.track-unavailable {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
 .track-layout {
     display: flex;
     justify-self: center;
