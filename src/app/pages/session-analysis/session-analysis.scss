@@ -73,10 +73,6 @@
 
 .metrics-grid, .feedback-grid {
     grid-auto-rows: 1fr;
-
-    .metrics-card, .feedback-card {
-        display: grid;
-    }
 }
 
 mat-list-item {
