@@ -1,5 +1,4 @@
 use rusqlite::{params, Connection, OptionalExtension};
-use tauri::State;
 use std::collections::{HashMap, HashSet};
 use chrono::{Duration, Utc};
 
@@ -34,8 +33,7 @@ pub enum FeedbackDetailLevel {
     Detailed,
 }
 
-#[tauri::command]
-pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<TrainingPlan>, String> {
+pub fn get_all_training_plans(state: &AppState) -> Result<Vec<TrainingPlan>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -69,8 +67,7 @@ pub fn get_all_training_plans(state: State<'_, AppState>) -> Result<Vec<Training
     Ok(training_plans)
 }
 
-#[tauri::command]
-pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<TrainingWeek>, String> {
+pub fn get_all_training_weeks(state: &AppState) -> Result<Vec<TrainingWeek>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -100,8 +97,7 @@ pub fn get_all_training_weeks(state: State<'_, AppState>) -> Result<Vec<Training
     Ok(training_weeks)
 }
 
-#[tauri::command]
-pub fn get_all_workouts(state: State<'_, AppState>) -> Result<Vec<Workout>, String> {
+pub fn get_all_workouts(state: &AppState) -> Result<Vec<Workout>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -131,8 +127,7 @@ pub fn get_all_workouts(state: State<'_, AppState>) -> Result<Vec<Workout>, Stri
     Ok(workouts)
 }
 
-#[tauri::command]
-pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyChallenge>, String> {
+pub fn get_all_daily_challenges(state: &AppState) -> Result<Vec<DailyChallenge>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -159,8 +154,7 @@ pub fn get_all_daily_challenges(state: State<'_, AppState>) -> Result<Vec<DailyC
     Ok(daily_challenges)
 }
 
-#[tauri::command]
-pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
+pub fn get_overall_feedbacks(state: &AppState, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
     validate_car_class(&conn, &game_id, &car_class)?;
@@ -169,8 +163,7 @@ pub fn get_overall_feedbacks(state: State<'_, AppState>, game_id: String, car_cl
     Ok(aggregate_overall_feedback(&sessions, feedback_detail_level))
 }
 
-#[tauri::command]
-pub fn get_overall_scores(state: State<'_, AppState>, game_id: String) -> Result<OverallScores, String> {
+pub fn get_overall_scores(state: &AppState, game_id: String) -> Result<OverallScores, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -927,4 +920,453 @@ pub(crate) fn set_training_plan_final_score(
     )
     .map(|updated| updated == 1)
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::sessions::save_session;
+    use crate::query::test_support::{database_with_connection, make_training_plan, make_session, state_with_connection, make_training_week, make_workout};
+    use crate::structs::AnalysisMetrics;
+
+    /**
+     * Creates an `AnalysisMetrics` instance with the specified parameters.
+     *
+     * # Arguments
+     * * `name` - The name of the metric.
+     * * `value` - The value of the metric.
+     * * `confidence` - The confidence level of the metric.
+     *
+     * # Returns
+     * An `AnalysisMetrics` instance with the specified name, value and confidence.
+     */
+    fn make_metric(name: &str, value: i32, confidence: f32) -> AnalysisMetrics {
+        AnalysisMetrics {
+            metrics_type: name.into(), value, raw_value: None, unit: None,
+            confidence, sample_count: 10,
+        }
+    }
+
+    /**
+     * Creates a vector of `RecentSessionMetrics` instances based on the provided values.
+     *
+     * # Arguments
+     * * `values` - A slice of tuples containing the name, value and confidence of each metric.
+     *
+     * # Returns
+     * A vector of `RecentSessionMetrics` instances with the specified metrics.
+     */
+    fn recent_metrics(values: &[(&str, i32, f32)]) -> Vec<RecentSessionMetrics> {
+        (0..3).map(|_| RecentSessionMetrics {
+            metrics: values.iter().map(|(name, score, confidence)| make_metric(name, *score, *confidence)).collect(),
+        }).collect()
+    }
+
+    /**
+     * Saves multiple sessions with the specified analysis metrics.
+     *
+     * # Arguments
+     * * `connection` - The database connection to use for saving the sessions.
+     * * `values` - A slice of tuples containing the name, value and confidence of each metric.
+     */
+    fn save_sessions_with_metrics(connection: &Connection, values: &[(&str, i32, f32)]) {
+        for index in 0..3 {
+            let mut stored = make_session(&format!("session-{index}"), &format!("2026-01-0{}", index + 1));
+            stored.analysis_metrics = values.iter().map(|(name, score, confidence)| make_metric(name, *score, *confidence)).collect();
+
+            save_session(connection, stored).unwrap();
+        }
+    }
+
+    #[test]
+    fn training_lists_return_saved_rows_and_report_missing_tables() {
+        let connection = database_with_connection();
+
+        let training_plan = make_training_plan("plan-1");
+        let training_week = make_training_week("week-1", "plan-1");
+        let training_workout = make_workout("workout-1", "week-1");
+
+        save_generated_training_plan(&connection, &training_plan, &[training_week], &[training_workout]).unwrap();
+        connection.execute_batch("INSERT INTO daily_challenges VALUES
+            ('challenge-1', 'Pace challenge', 'Complete laps', 'laps', 'layout-1', 10, 3, NULL);").unwrap();
+
+        let app_state = state_with_connection(connection);
+
+        let plans = get_all_training_plans(&app_state).unwrap();
+        assert_eq!(plans.len(), 1);
+        assert_eq!(plans[0].id, "plan-1");
+        assert_eq!(plans[0].car_class, "GT3");
+
+        let weeks = get_all_training_weeks(&app_state).unwrap();
+        assert_eq!(weeks.len(), 1);
+        assert_eq!(weeks[0].training_id, "plan-1");
+
+        let workouts = get_all_workouts(&app_state).unwrap();
+        assert_eq!(workouts.len(), 1);
+        assert_eq!(workouts[0].duration, 20);
+
+        let challenges = get_all_daily_challenges(&app_state).unwrap();
+        assert_eq!(challenges.len(), 1);
+        assert_eq!(challenges[0].challenge_type, "laps");
+        assert_eq!(challenges[0].current_value, 3);
+
+        let missing = state_with_connection(Connection::open_in_memory().unwrap());
+        assert!(get_all_training_plans(&missing).is_err());
+        assert!(get_all_training_weeks(&missing).is_err());
+        assert!(get_all_workouts(&missing).is_err());
+        assert!(get_all_daily_challenges(&missing).is_err());
+    }
+
+    #[test]
+    fn recent_metrics_and_overall_outputs_filter_sessions() {
+        let connection = database_with_connection();
+        save_sessions_with_metrics(&connection, &[
+            ("pace consistency", 45, 0.9),
+            ("steering smoothness", 85, 0.8),
+            ("throttle smoothness", 70, 0.7),
+        ]);
+
+        let mut excluded = make_session("excluded", "2026-01-04");
+        excluded.car_id = "car-2".into();
+        excluded.analysis_metrics = vec![make_metric("pace consistency", 100, 1.0)];
+        save_session(&connection, excluded).unwrap();
+
+        let all = get_recent_session_metrics(&connection, "game-1", None, None).unwrap();
+        assert_eq!(all.len(), 4);
+
+        let gt3 = get_recent_session_metrics(&connection, "game-1", Some("GT3"), None).unwrap();
+        assert_eq!(gt3.len(), 3);
+
+        let before = get_recent_session_metrics(&connection, "game-1", Some("GT3"), Some("2026-01-03")).unwrap();
+        assert_eq!(before.len(), 2);
+        assert!(get_recent_session_metrics(&connection, "other-game", None, None).unwrap().is_empty());
+
+        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        assert_eq!(options.len(), 1);
+        assert_eq!(options[0].name, "pace consistency");
+        assert_eq!(get_aggregated_metric_score(&connection, "game-1", "GT3", "pace_consistency").unwrap(), Some(45));
+        assert_eq!(get_aggregated_metric_score(&connection, "game-1", "GT3", "unknown").unwrap(), None);
+
+        let state = state_with_connection(connection);
+
+        let brief = get_overall_feedbacks(&state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap();
+        assert_eq!(brief.strengths.len(), 1);
+        assert_eq!(brief.weaknesses.len(), 1);
+        assert_eq!(brief.tips.len(), 2);
+
+        let detailed = get_overall_feedbacks(&state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Detailed).unwrap();
+        assert!(detailed.strengths[0].message.contains("well-established"));
+
+        let scores = get_overall_scores(&state, "game-1".into()).unwrap();
+        assert!(scores.current_skill_score.is_some());
+        assert!(scores.current_consistency_score.is_some());
+        assert!(scores.previous_skill_score.is_some());
+        assert!(get_overall_feedbacks(&state, "game-1".into(), "unsupported".into(), FeedbackDetailLevel::Brief).is_err());
+    }
+
+    #[test]
+    fn metric_queries_handle_insufficient_sessions_invalid_json_and_bad_schema() {
+        let connection = database_with_connection();
+        save_session(&connection, make_session("few", "2026-01-02")).unwrap();
+
+        assert!(get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap().is_empty());
+        assert!(get_overall_feedbacks(&state_with_connection(database_with_connection()), "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap().tips.is_empty());
+
+        connection.execute("UPDATE sessions SET analysis_metrics = 'invalid' WHERE id = 'few'", []).unwrap();
+        assert!(get_recent_session_metrics(&connection, "game-1", None, None).unwrap_err().contains("few"));
+
+        let state = state_with_connection(Connection::open_in_memory().unwrap());
+        assert!(get_overall_scores(&state, "game-1".into()).is_err());
+        assert!(get_training_plan_option_metrics(&Connection::open_in_memory().unwrap(), &"game-1".into(), "GT3").is_err());
+        assert!(get_aggregated_metric_score(&Connection::open_in_memory().unwrap(), "game-1", "GT3", "pace_consistency").is_err());
+    }
+
+    #[test]
+    fn aggregation_covers_weakness_midrange_and_strength_options() {
+        for (score, expected) in [(55, 55), (70, 70), (90, 90)] {
+            let connection = database_with_connection();
+            save_sessions_with_metrics(&connection, &[("pace consistency", score, 1.0)]);
+
+            let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+            assert_eq!(options.len(), 1);
+            assert_eq!(options[0].score, expected);
+        }
+
+        let sessions = recent_metrics(&[("pace consistency", 30, 1.0), ("steering smoothness", 95, 1.0)]);
+
+        let all = aggregate_metrics(&sessions);
+        assert_eq!(all.len(), 2);
+        assert_eq!(calculate_profile_scores(&sessions).1, Some(30));
+        assert!(calculate_profile_scores(&[]).0.is_none());
+        assert_eq!(confidence_weighted_score(all.iter().filter(|metric| metric.score == 30)), Some(30.0));
+        assert_eq!(confidence_weighted_score([AggregatedMetric {
+            name: "no-confidence".into(), score: 50, confidence: 0.0, session_count: 3,
+        }].iter()), None);
+
+        let balanced = aggregate_overall_feedback(&sessions, FeedbackDetailLevel::Balanced);
+        assert_eq!(balanced.strengths.len(), 1);
+        assert_eq!(balanced.weaknesses.len(), 1);
+        assert_eq!(balanced.weaknesses[0].severity.as_deref(), Some("high"));
+        assert!(aggregate_overall_feedback(&[], FeedbackDetailLevel::Brief).tips.is_empty());
+
+        let duplicate = RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0), make_metric("duplicate", 100, 1.0)] };
+        let repeated = vec![duplicate, RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0)] },
+            RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0)] }];
+
+        assert_eq!(aggregate_metrics(&repeated)[0].score, 10);
+        assert!(aggregate_metrics(&recent_metrics(&[("zero", 80, 0.0)])).is_empty());
+        assert!(aggregate_metrics(&[RecentSessionMetrics { metrics: vec![make_metric("rare", 50, 1.0)] }]).is_empty());
+    }
+
+    #[test]
+    fn feedback_messages_cover_all_detail_levels_and_coaching_variants() {
+        for name in ["steering smoothness", "throttle smoothness", "pace consistency",
+            "braking consistency", "racing line consistency", "other metric"] {
+            assert!(!create_brief_tip_message(name).is_empty());
+            assert!(!create_balanced_tip_message(name).is_empty());
+            assert!(!create_coaching_action(name, true).is_empty());
+            assert!(!create_coaching_action(name, false).is_empty());
+        }
+
+        let strong = AggregatedMetric { name: "pace consistency".into(), score: 88, confidence: 0.9, session_count: 3 };
+        let weak = AggregatedMetric { name: "pace consistency".into(), score: 55, confidence: 0.9, session_count: 3 };
+
+        for level in [FeedbackDetailLevel::Brief, FeedbackDetailLevel::Balanced, FeedbackDetailLevel::Detailed] {
+            assert!(!create_strength_message(&strong, level).is_empty());
+            assert!(!create_weakness_message(&weak, level).is_empty());
+            assert!(!create_tip_message(&weak, level).is_empty());
+        }
+
+        assert_eq!(create_feedback_from_metric(&weak, "weakness", "Improve".into()).severity.as_deref(), Some("medium"));
+        assert_eq!(create_feedback_from_metric(&strong, "strength", "Good".into()).severity.as_deref(), Some("low"));
+        assert_eq!(display_metric_name("pace consistency"), "Pace consistency");
+        assert_eq!(display_metric_name(""), "");
+    }
+
+    #[test]
+    fn plan_lifecycle_finishes_workout_and_records_final_score() {
+        let connection = database_with_connection();
+        let training_plan = make_training_plan("plan-1");
+        let training_week = make_training_week("week-1", "plan-1");
+        let training_workout = make_workout("workout-1", "week-1");
+
+        save_generated_training_plan(&connection, &training_plan, &[training_week], &[training_workout]).unwrap();
+
+        assert!(is_active_plan_exists(&connection, "game-1", "GT3").unwrap());
+        assert!(!is_active_plan_exists(&connection, "game-1", "GT4").unwrap());
+        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "not started");
+        assert_eq!(get_training_plan_status(&connection, "missing").unwrap_err(), "Training plan 'missing' was not found");
+        assert!(get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().is_some());
+        assert!(get_next_pending_workout(&connection, "game-1", "car-2", "2026-01-02").unwrap().is_none());
+
+        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
+        assert_eq!(pending.workout_id, "workout-1");
+        assert_eq!(pending.duration, 20);
+        assert!(complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").unwrap());
+        assert!(complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").is_err());
+        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "finished");
+        assert!(!is_active_plan_exists(&connection, "game-1", "GT3").unwrap());
+        assert_eq!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02").unwrap(), Some(("plan-1".into(), "pace_consistency".into())));
+        assert!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-04").unwrap().is_none());
+        assert!(set_training_plan_final_score(&connection, "plan-1", 77, "2026-01-04").unwrap());
+        assert!(!set_training_plan_final_score(&connection, "plan-1", 80, "2026-01-05").unwrap());
+        assert!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02").unwrap().is_none());
+
+        set_training_plan_result_seen(&connection, "plan-1", "2026-01-05").unwrap();
+        assert!(get_all_training_plans(&state_with_connection(connection)).unwrap()[0].is_result_seen);
+    }
+
+    #[test]
+    fn plan_progress_can_leave_another_week_pending_and_cancel_active_weeks() {
+        let connection = database_with_connection();
+        let training_plan = make_training_plan("plan-1");
+        let first_week = make_training_week("week-1", "plan-1");
+        let mut second_week = make_training_week("week-2", "plan-1");
+        second_week.week_number = 2;
+        second_week.scheduled_start_date = "2026-01-08".into();
+
+        save_generated_training_plan(&connection, &training_plan, &[first_week, second_week],
+            &[make_workout("workout-1", "week-1"), make_workout("workout-2", "week-2")]).unwrap();
+
+        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
+        assert!(!complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").unwrap());
+
+        set_training_plan_cancelled(&connection, "plan-1", "2026-01-04").unwrap();
+        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "cancelled");
+        assert!(get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-10").unwrap().is_none());
+
+        let weeks = get_all_training_weeks(&state_with_connection(connection)).unwrap();
+        assert_eq!(weeks.iter().find(|week| week.id == "week-2").unwrap().status, "cancelled");
+    }
+
+    #[test]
+    fn plan_queries_report_missing_tables_and_duplicate_inserts() {
+        let connection = database_with_connection();
+        let training_plan = make_training_plan("plan-1");
+
+        save_generated_training_plan(&connection, &training_plan, &[], &[]).unwrap();
+
+        assert!(save_generated_training_plan(&connection, &training_plan, &[], &[]).is_err());
+
+        let missing = Connection::open_in_memory().unwrap();
+        assert!(is_active_plan_exists(&missing, "game-1", "GT3").is_err());
+        assert!(get_training_plan_status(&missing, "plan-1").is_err());
+        assert!(set_training_plan_cancelled(&missing, "plan-1", "now").is_err());
+        assert!(set_training_plan_result_seen(&missing, "plan-1", "now").is_err());
+        assert!(get_next_pending_workout(&missing, "game-1", "car-1", "now").is_err());
+        assert!(get_unscored_finished_plan(&missing, "game-1", "GT3", "now").is_err());
+        assert!(set_training_plan_final_score(&missing, "plan-1", 50, "now").is_err());
+        assert!(save_generated_training_plan(&missing, &training_plan, &[], &[]).is_err());
+    }
+
+    #[test]
+    fn training_options_rank_and_limit_multiple_candidates() {
+        let connection = database_with_connection();
+        save_sessions_with_metrics(&connection, &[
+            ("braking consistency", 59, 1.0), ("pace consistency", 40, 1.0),
+            ("steering smoothness", 50, 1.0), ("throttle smoothness", 55, 1.0),
+            ("racing line consistency", 70, 1.0),
+        ]);
+
+        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        assert_eq!(options.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
+            ["pace consistency", "steering smoothness", "throttle smoothness"]);
+
+        let connection = database_with_connection();
+        save_sessions_with_metrics(&connection, &[
+            ("pace consistency", 65, 1.0), ("braking consistency", 66, 1.0),
+            ("steering smoothness", 67, 1.0), ("throttle smoothness", 68, 1.0),
+            ("racing line consistency", 90, 1.0),
+        ]);
+
+        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        assert_eq!(options.len(), 3);
+        assert_eq!(options[0].name, "pace consistency");
+        assert_eq!(options[2].name, "steering smoothness");
+
+        assert!(get_training_plan_option_metrics(&connection, &"game-1".into(), "invalid-class").is_err());
+    }
+
+    #[test]
+    fn aggregation_clamps_scores_confidence_and_excludes_sparse_metrics() {
+        let sessions = recent_metrics(&[("too high", 150, 2.0), ("too low", -20, -1.0)]);
+        let metrics = aggregate_metrics(&sessions);
+
+        assert_eq!(metrics.len(), 1);
+        assert_eq!(metrics[0].name, "too high");
+        assert_eq!(metrics[0].score, 100);
+        assert_eq!(metrics[0].confidence, 1.0);
+        assert_eq!(confidence_weighted_score(metrics.iter()), Some(100.0));
+
+        let mix = [AggregatedMetric { name: "a".into(), score: 20, confidence: 2.0, session_count: 3 },
+            AggregatedMetric { name: "b".into(), score: 80, confidence: -1.0, session_count: 3 }];
+        assert_eq!(confidence_weighted_score(mix.iter()), Some(20.0));
+        assert!(calculate_profile_scores(&recent_metrics(&[("zero", 50, 0.0)])).0.is_none());
+    }
+
+    #[test]
+    fn training_list_and_metric_queries_reject_invalid_row_types() {
+        for (table, list_query) in [
+            ("training_plans", 0), ("training_weeks", 1), ("workouts", 2),
+            ("daily_challenges", 3),
+        ] {
+            let connection = database_with_connection();
+            match table {
+                "training_plans" => connection.execute_batch("INSERT INTO training_plans
+                    (id, game_id, car_class, focus_metric_id, is_result_seen, name, status, created_at)
+                    VALUES (NULL, 'game-1', 'GT3', 'pace', 0, 'Plan', 'not started', 'now');").unwrap(),
+                "training_weeks" => connection.execute_batch("INSERT INTO training_weeks
+                    (id, training_id, week_number, name, status, scheduled_start_date, scheduled_end_date)
+                    VALUES (NULL, 'plan-1', 1, 'Week', 'not started', 'now', 'later');").unwrap(),
+                "workouts" => connection.execute_batch("INSERT INTO workouts
+                    (id, training_week_id, order_number, name, duration, status)
+                    VALUES (NULL, 'week-1', 1, 'Work', 20, 'not started');").unwrap(),
+                _ => connection.execute_batch("INSERT INTO daily_challenges
+                    (id, name, description, type, target_value, current_value)
+                    VALUES (NULL, 'Challenge', 'Do laps', 'laps', 10, 0);").unwrap(),
+            }
+
+            let app_state = state_with_connection(connection);
+            assert!(match list_query {
+                0 => get_all_training_plans(&app_state).is_err(),
+                1 => get_all_training_weeks(&app_state).is_err(),
+                2 => get_all_workouts(&app_state).is_err(),
+                _ => get_all_daily_challenges(&app_state).is_err(),
+            });
+        }
+
+        let connection = database_with_connection();
+        save_session(&connection, make_session("bad", "2026-01-02")).unwrap();
+        connection.execute_batch("UPDATE sessions SET id = NULL WHERE id = 'bad';").unwrap();
+
+        assert!(get_recent_session_metrics(&connection, "game-1", None, None).is_err());
+    }
+
+    #[test]
+    fn completion_reports_each_unavailable_progress_stage() {
+        let make_pending = || {
+            let connection = database_with_connection();
+            save_generated_training_plan(&connection, &make_training_plan("plan-1"),
+                &[make_training_week("week-1", "plan-1")], &[make_workout("workout-1", "week-1")]).unwrap();
+            let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
+
+            (connection, pending)
+        };
+
+        let (connection, pending) = make_pending();
+        connection.execute_batch("UPDATE workouts SET status = 'finished';").unwrap();
+        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
+            .unwrap_err().contains("no longer available"));
+
+        let (connection, pending) = make_pending();
+        connection.execute_batch("UPDATE training_weeks SET status = 'cancelled';").unwrap();
+        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
+            .unwrap_err().contains("no longer active"));
+
+        let (connection, pending) = make_pending();
+        connection.execute_batch("UPDATE training_plans SET status = 'cancelled';").unwrap();
+        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
+            .unwrap_err().contains("no longer active"));
+
+        let (connection, pending) = make_pending();
+        connection.execute_batch("DROP TABLE workouts;").unwrap();
+        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end").is_err());
+    }
+
+    #[test]
+    fn generated_plan_save_reports_week_and_workout_insert_errors() {
+        let connection = database_with_connection();
+        let duplicated_week = make_training_week("week-1", "plan-1");
+        assert!(save_generated_training_plan(&connection, &make_training_plan("plan-1"),
+            &[duplicated_week.clone(), duplicated_week], &[]).is_err());
+
+        let connection = database_with_connection();
+        let duplicated_workout = make_workout("workout-1", "week-1");
+        assert!(save_generated_training_plan(&connection, &make_training_plan("plan-1"),
+            &[make_training_week("week-1", "plan-1")], &[duplicated_workout.clone(), duplicated_workout]).is_err());
+    }
+
+    #[test]
+    fn overall_outputs_handle_empty_data_and_poisoned_database_locks() {
+        let app_state = state_with_connection(database_with_connection());
+
+        let scores = get_overall_scores(&app_state, "game-1".into()).unwrap();
+        assert_eq!(scores.current_skill_score, None);
+        assert_eq!(scores.previous_skill_score, None);
+        assert_eq!(scores.current_consistency_score, None);
+        assert_eq!(scores.previous_consistency_score, None);
+
+        let feedback = get_overall_feedbacks(&app_state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Balanced).unwrap();
+        assert!(feedback.strengths.is_empty());
+        assert!(feedback.weaknesses.is_empty());
+        assert!(feedback.tips.is_empty());
+
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = app_state.db_connection.lock().unwrap();
+            panic!("poison database lock for training query tests");
+        }));
+
+        assert_eq!(get_overall_scores(&app_state, "game-1".into()).unwrap_err(), "Database lock was poisoned");
+        assert_eq!(get_overall_feedbacks(&app_state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap_err(), "Database lock was poisoned");
+    }
 }

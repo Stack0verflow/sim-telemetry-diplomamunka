@@ -161,7 +161,7 @@ export class Training implements OnInit {
         const selectedGameId = this.getSelectedGameId();
 
         if (!selectedGameId || options.length === 0) {
-            return '';
+            return '-';
         }
 
         const classesByCarId = new Map(

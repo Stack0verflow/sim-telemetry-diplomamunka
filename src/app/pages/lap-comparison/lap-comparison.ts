@@ -904,11 +904,11 @@ export class LapComparison implements OnInit {
 
         const checkpointsA = this.getTelemetryValueCheckpoints(
             this.lapTelemetryA,
-            (data) => data.physics.gear,
+            (data) => data.physics.gear ?? Number.NaN,
         );
         const checkpointsB = this.getTelemetryValueCheckpoints(
             this.lapTelemetryB,
-            (data) => data.physics.gear,
+            (data) => data.physics.gear ?? Number.NaN,
         );
 
         if (checkpointsA.length < 2 || checkpointsB.length < 2) {
@@ -958,11 +958,11 @@ export class LapComparison implements OnInit {
 
         const checkpointsA = this.getTelemetryValueCheckpoints(
             this.lapTelemetryA,
-            (data) => data.physics.rpm,
+            (data) => data.physics.rpm ?? Number.NaN,
         );
         const checkpointsB = this.getTelemetryValueCheckpoints(
             this.lapTelemetryB,
-            (data) => data.physics.rpm,
+            (data) => data.physics.rpm ?? Number.NaN,
         );
 
         if (checkpointsA.length < 2 || checkpointsB.length < 2) {

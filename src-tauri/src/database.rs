@@ -296,3 +296,121 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /**
+     * Returns the number of rows in the specified table.
+     *
+     * # Parameters
+     * - `conn`: The database connection.
+     * - `table`: The name of the table.
+     *
+     * # Returns
+     * The number of rows in the table.
+     */
+    fn row_count(conn: &Connection, table: &str) -> i64 {
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn migrations_create_the_complete_schema_and_are_idempotent() {
+        let conn = Connection::open_in_memory().unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+
+        for table in [
+            "users",
+            "games",
+            "tracks",
+            "track_layouts",
+            "cars",
+            "setups",
+            "setup_values",
+            "sessions",
+            "laps",
+            "training_plans",
+            "training_weeks",
+            "workouts",
+            "daily_challenges",
+        ] {
+            let exists: bool = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+                    [table],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert!(exists, "missing table {table}");
+        }
+
+        for index in [
+            "idx_setups_unique_values",
+            "idx_training_plans_active_game_class",
+        ] {
+            let exists: bool = conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?1)",
+                    [index],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert!(exists, "missing index {index}");
+        }
+    }
+
+    #[test]
+    fn seeding_populates_every_seed_collection_and_is_idempotent() {
+        let conn = Connection::open_in_memory().unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_seeding(&conn).unwrap();
+        run_seeding(&conn).unwrap();
+
+        assert_eq!(row_count(&conn, "games"), GAMES.len() as i64);
+        assert_eq!(row_count(&conn, "tracks"), TRACKS.len() as i64);
+        assert_eq!(
+            row_count(&conn, "track_layouts"),
+            TRACK_LAYOUTS.len() as i64
+        );
+        assert_eq!(row_count(&conn, "cars"), CARS.len() as i64);
+
+        let abbreviation: String = conn
+            .query_row(
+                "SELECT abbreviation FROM games WHERE id = ?1",
+                [GAMES[0].id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(abbreviation, GAMES[0].abbreviation);
+    }
+
+    #[test]
+    fn migrations_and_seeding_report_database_errors() {
+        let conn = Connection::open_in_memory().unwrap();
+
+        conn
+            .execute("CREATE TABLE setups (unexpected TEXT)", [])
+            .unwrap();
+
+        let error = run_migrations(&conn).unwrap_err();
+        assert!(error.contains("no such column: game_id"));
+
+        for table in ["games", "tracks", "track_layouts", "cars"] {
+            let seed_conn = Connection::open_in_memory().unwrap();
+
+            run_migrations(&seed_conn).unwrap();
+
+            seed_conn
+                .execute(&format!("DROP TABLE {table}"), [])
+                .unwrap();
+
+            let error = run_seeding(&seed_conn).unwrap_err();
+            assert!(error.contains(&format!("no such table: {table}")));
+        }
+    }
+}

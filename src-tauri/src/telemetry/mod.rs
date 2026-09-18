@@ -1,0 +1,145 @@
+pub(crate) mod model;
+mod recorder;
+mod runtime;
+mod source;
+mod sources;
+mod storage;
+
+use chrono::{DateTime, Utc};
+use tauri::{AppHandle, State};
+use uuid::Uuid;
+
+use crate::{
+    analysis::spawn_session_analysis, query::{
+        games::get_game_by_state, sessions::save_session, track_layouts::get_track_layout_by_state,
+    }, structs::{AppState, Game, Session, TrackLayout}, telemetry::model::{ListenerTaskOutput, SamplingRate}, training::spawn_workout_progress_check,
+};
+
+pub use storage::load_lap_telemetry;
+pub(crate) use storage::{find_timed_lap_telemetry_path, get_session_telemetry_time_range};
+
+#[tauri::command]
+pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle, sampling_rate: SamplingRate) -> Result<(), String> {
+    // finalize any previously finished telemetry session before starting a new one
+    if let Some(finished) = state.telemetry.take_finished().await? {
+        finalize_listener_output(&state, &app_handle, finished)?;
+    }
+
+    // create a new telemetry session object
+    let session = Session {
+        id: Uuid::new_v4().to_string(),
+        user_id: None,
+        game_id: String::new(),
+        layout_id: String::new(),
+        car_id: String::new(),
+        status: "started".to_string(),
+        length: 0,
+        session_type: String::new(),
+        is_online: false,
+        started_at: Utc::now().to_rfc3339(),
+        ended_at: String::new(),
+        conditions: String::new(),
+        average_temperature: 0.0,
+        analysis_status: "not_started".to_string(),
+        analysis_generated_at: None,
+        reference_lap_id: None,
+        analysis_metrics: vec![],
+        analysis_feedback: vec![],
+        laps: vec![],
+    };
+
+    // start the telemetry listener with the new session
+    state.telemetry.start(app_handle, sampling_rate, session)?;
+    println!("Telemetry session started; waiting for a supported running game");
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> Result<(), String> {
+    // stop the current telemetry session and finalize its output if available
+    if let Some(output) = state.telemetry.stop().await? {
+        finalize_listener_output(&state, &app_handle, output)?;
+    }
+
+    Ok(())
+}
+
+// finalizes the listener output by processing the recorded session and saving it to the database
+fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle, output: ListenerTaskOutput) -> Result<(), String> {
+    // if there is no recording, return
+    let Some(recording) = output.recorder else {
+        return Ok(());
+    };
+
+    let mut session = recording.session;
+    // if there are no completed laps, return
+    if session.laps.is_empty() {
+        return Ok(());
+    }
+
+    // prepare session for finalization
+    let identity = recording.identity
+        .ok_or_else(|| "Recorded telemetry is missing its game identity".to_string())?;
+    session.ended_at = Utc::now().to_rfc3339();
+    session.status = "finished".to_string();
+    session.session_type = identity.session_type;
+    session.is_online = identity.is_online;
+
+    let start = DateTime::parse_from_rfc3339(&session.started_at)
+        .map_err(|e| format!("Invalid session start timestamp: {e}"))?
+        .with_timezone(&Utc);
+    let end = DateTime::parse_from_rfc3339(&session.ended_at)
+        .map_err(|e| format!("Invalid session end timestamp: {e}"))?
+        .with_timezone(&Utc);
+    session.length = (end - start).num_milliseconds();
+
+    let first_conditions = session.laps[0].track_conditions.clone();
+    session.conditions = if session.laps
+        .iter()
+        .all(|lap| lap.track_conditions == first_conditions)
+    {
+        first_conditions
+    } else {
+        "changable".to_string()
+    };
+
+    session.average_temperature = session.laps
+        .iter()
+        .map(|lap| lap.air_temperature)
+        .sum::<f32>()
+        / session.laps.len() as f32;
+    session.analysis_status = "queued".to_string();
+
+    // save session to the database
+    {
+        let db_connection = state.db_connection
+            .lock()
+            .map_err(|e| e.to_string())?;
+
+        let game: Game = get_game_by_state(&db_connection, &identity.game_abbreviation)?;
+        let layout: TrackLayout = get_track_layout_by_state(
+            &db_connection,
+            &identity.track_abbreviation,
+            Some(identity.layout_name),
+        )?;
+
+        session.game_id = game.id;
+        session.layout_id = layout.id;
+        session.car_id = identity.car_id;
+
+        save_session(&db_connection, session.clone())?;
+    }
+
+    println!("Session ended with {} completed lap(s)", session.laps.len());
+
+    // spawn analysis and progress check tasks
+    spawn_session_analysis(
+        app_handle.clone(),
+        state.db_connection.clone(),
+        session.clone(),
+    );
+    spawn_workout_progress_check(app_handle.clone(), state.db_connection.clone(), session);
+
+    Ok(())
+}

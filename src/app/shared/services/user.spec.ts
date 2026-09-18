@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { User } from './user';
 import { UserSettings } from '../interfaces/User';
+import { environment } from '../../../environments/environment';
 
 describe('User', () => {
     let service: User;
     const storageKey = 'userSettings';
+    const guestUsernameKey = 'guestUsername';
     const fontTokens = [
         'xxl',
         'xl',
@@ -44,21 +46,20 @@ describe('User', () => {
         TestBed.configureTestingModule({});
         service = TestBed.inject(User);
         localStorage.removeItem(storageKey);
+        localStorage.removeItem(guestUsernameKey);
     });
 
     // clean up persisted settings and root appearance attributes after each test
     afterEach(() => {
         localStorage.removeItem(storageKey);
+        localStorage.removeItem(guestUsernameKey);
         delete document.documentElement.dataset['theme'];
         delete document.documentElement.dataset['accentColor'];
+        document.documentElement.classList.remove('animations-disabled');
         document.documentElement.style.removeProperty('color-scheme');
         fontTokens.forEach((token) =>
             document.documentElement.style.removeProperty(`--font-${token}`),
         );
-    });
-
-    it('should be created', () => {
-        expect(service).toBeTruthy();
     });
 
     it('should load valid settings from local storage', () => {
@@ -258,5 +259,103 @@ describe('User', () => {
                 ],
             ).toBe(accentColor);
         });
+    });
+
+    it('stores and retrieves the guest username', () => {
+        expect(service.getGuestUsername()).toBe('');
+
+        service.saveGuestUsername('Test Driver');
+
+        expect(service.getGuestUsername()).toBe('Test Driver');
+    });
+
+    it('tracks the unit preference after settings are saved', () => {
+        expect(service.getUnitPreference()).toBe('metric');
+
+        service.saveSettings(validSettings);
+
+        expect(service.getUnitPreference()).toBe('imperial');
+    });
+
+    it('toggles the animations-disabled root class', () => {
+        service.applyAnimationPreference(false);
+        expect(
+            document.documentElement.classList.contains('animations-disabled'),
+        ).toBeTrue();
+
+        service.applyAnimationPreference(true);
+        expect(
+            document.documentElement.classList.contains('animations-disabled'),
+        ).toBeFalse();
+    });
+
+    it('excludes developer training intensity outside developer mode', () => {
+        const originalDeveloperTools = environment.developerTools;
+        environment.developerTools = false;
+
+        try {
+            expect(service.getAllowedTrainingIntensities()).toEqual([
+                'light',
+                'medium',
+                'intense',
+            ]);
+        } finally {
+            environment.developerTools = originalDeveloperTools;
+        }
+
+        expect(service.getAllowedTrainingIntensities()).toContain('dev');
+    });
+
+    it('recognizes records but rejects arrays and null', () => {
+        expect(service.isRecord({ setting: true })).toBeTrue();
+        expect(service.isRecord([])).toBeFalse();
+        expect(service.isRecord(null)).toBeFalse();
+        expect(service.isRecord('settings')).toBeFalse();
+    });
+
+    it('uses valid primitive values and rejects invalid ones', () => {
+        expect(service.booleanOrDefault(false, true)).toBeFalse();
+        expect(service.booleanOrDefault('false', true)).toBeTrue();
+
+        expect(service.numberOrDefault(0, 10)).toBe(0);
+        expect(service.numberOrDefault(Number.POSITIVE_INFINITY, 10)).toBe(10);
+        expect(service.numberOrDefault('10', 5)).toBe(5);
+
+        expect(service.numberInRangeOrDefault(18, 12, 12, 24)).toBe(18);
+        expect(service.numberInRangeOrDefault(18.5, 12, 12, 24)).toBe(12);
+        expect(service.numberInRangeOrDefault(25, 12, 12, 24)).toBe(12);
+        expect(service.numberInRangeOrDefault('18', 12, 12, 24)).toBe(12);
+
+        expect(
+            service.fixedValueOrDefault('dark', ['light', 'dark'], 'light'),
+        ).toBe('dark');
+        expect(
+            service.fixedValueOrDefault('blue', ['light', 'dark'], 'light'),
+        ).toBe('light');
+        expect(service.fixedValueOrDefault(1, ['light', 'dark'], 'light')).toBe(
+            'light',
+        );
+    });
+
+    it('normalizes non-object settings to defaults', () => {
+        expect(service.normalizeSettings(null)).toEqual(
+            jasmine.objectContaining({
+                unit: 'metric',
+                theme: 'dark',
+                font_size: 18,
+            }),
+        );
+        expect(service.normalizeSettings([])).toEqual(
+            jasmine.objectContaining({
+                unit: 'metric',
+                theme: 'dark',
+                font_size: 18,
+            }),
+        );
+    });
+
+    it('formats font-size values without unnecessary trailing zeros', () => {
+        expect(service.formatFontSize(12)).toBe('12');
+        expect(service.formatFontSize(1.234567)).toBe('1.2346');
     });
 });

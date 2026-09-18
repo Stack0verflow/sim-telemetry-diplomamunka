@@ -1,4 +1,18 @@
 <app-menu class="bg-2"></app-menu>
 <main id="app-main" class="bg-1">
-  <router-outlet />
+    <router-outlet />
 </main>
+
+@if (appInitialization.isLoading()) {
+    <div
+        id="startup-loading"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+    >
+        <mat-spinner diameter="80" strokeWidth="5"></mat-spinner>
+        <p class="font-main text-no-margin text-center">
+            {{ appInitialization.status() }}
+        </p>
+    </div>
+}

@@ -10,14 +10,13 @@ import { Session } from '../../shared/interfaces/Session';
 import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Car } from '../../shared/interfaces/Car';
-import { Setup } from '../../shared/interfaces/Setup';
+import { AppInitialization } from '../../shared/services/app-initialization';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Car as CarService } from '../../shared/services/car';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
-import { Setup as SetupService } from '../../shared/services/setup';
 import { Training as TrainingService } from '../../shared/services/training';
 import { DataField } from '../../shared/elements/data-field/data-field';
 import { DatePipe } from '@angular/common';
@@ -62,7 +61,6 @@ export class Dashboard implements OnInit {
     cars: Car[] = [];
     tracks: Track[] = [];
     trackLayouts: TrackLayout[] = [];
-    setups: Setup[] = [];
     sessions: Session[] = [];
     trainingPlans: TrainingPlan[] = [];
     trainingWeeks: TrainingWeek[] = [];
@@ -83,18 +81,32 @@ export class Dashboard implements OnInit {
         private carService: CarService,
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
-        private setupService: SetupService,
         private sessionService: SessionService,
         private trainingService: TrainingService,
         private unitConversionService: UnitConversion,
+        private appInitialization: AppInitialization,
     ) {}
 
     async ngOnInit(): Promise<void> {
-        await this.loadInitialData();
-        this.selectedGameForStats = this.getFavoriteGame(false);
-        this.selectedGameForTraining = this.getFavoriteGame(false);
-        this.selectedCarClassForTraining = this.getPreferredCarClass();
-        await this.updateOverallScores();
+        try {
+            // wait for the application to finish its startup process before loading the dashboard
+            await this.appInitialization.waitForStartup();
+            this.appInitialization.setStatus('Loading Dashboard…');
+
+            // load the initial data required for the dashboard
+            await this.loadInitialData();
+            this.selectedGameForStats = this.getFavoriteGame(false);
+            this.selectedGameForTraining = this.getFavoriteGame(false);
+            this.selectedCarClassForTraining = this.getPreferredCarClass();
+
+            // update the overall scores based on the loaded data
+            await this.updateOverallScores();
+        } catch (error) {
+            console.error('Failed to initialize Dashboard:', error);
+        } finally {
+            // mark the application loading as finished
+            this.appInitialization.finishLoading();
+        }
     }
 
     async loadInitialData(): Promise<void> {
@@ -103,24 +115,56 @@ export class Dashboard implements OnInit {
             this.cars,
             this.tracks,
             this.trackLayouts,
-            this.setups,
             this.sessions,
             this.trainingPlans,
             this.trainingWeeks,
             this.workouts,
         ] = await Promise.all([
-            this.gameService.getAllGames(),
-            this.carService.getAllCars(),
-            this.trackService.getAllTracks(),
-            this.trackLayoutService.getAllTrackLayouts(),
-            this.setupService.getAllSetups(),
-            this.sessionService.getAllSessions(),
-            this.trainingService.getAllTrainingPlans(),
-            this.trainingService.getAllTrainingWeeks(),
-            this.trainingService.getAllWorkouts(),
+            this.loadDashboardData('games', () =>
+                this.gameService.getAllGames(),
+            ),
+            this.loadDashboardData('cars', () => this.carService.getAllCars()),
+            this.loadDashboardData('tracks', () =>
+                this.trackService.getAllTracks(),
+            ),
+            this.loadDashboardData('track layouts', () =>
+                this.trackLayoutService.getAllTrackLayouts(),
+            ),
+            this.loadDashboardData('sessions', () =>
+                this.sessionService.getAllSessions(),
+            ),
+            this.loadDashboardData('training plans', () =>
+                this.trainingService.getAllTrainingPlans(),
+            ),
+            this.loadDashboardData('training weeks', () =>
+                this.trainingService.getAllTrainingWeeks(),
+            ),
+            this.loadDashboardData('workouts', () =>
+                this.trainingService.getAllWorkouts(),
+            ),
         ]);
 
         this.sessions.sort((a, b) => (a.ended_at < b.ended_at ? 1 : -1));
+    }
+
+    /**
+     * Loads the specified dashboard data, handling any errors that occur during the loading process.
+     * Loading the data with this method ensures that any errors are caught and logged,
+     * preventing the application from crashing.
+     * @param dataName The name of the data being loaded.
+     * @param load A function that returns a promise resolving to the data array.
+     * @returns A promise resolving to the loaded data array, or an empty array if loading fails.
+     */
+    async loadDashboardData<T>(
+        dataName: string,
+        load: () => Promise<T[]>,
+    ): Promise<T[]> {
+        try {
+            return await load();
+        } catch (error) {
+            console.error(`Failed to load Dashboard ${dataName}:`, error);
+            return [];
+        }
     }
 
     getInstalledGames(): Game[] {
@@ -381,7 +425,7 @@ export class Dashboard implements OnInit {
         const selectedGameId = this.getSelectedGameIdForTraining();
 
         if (!selectedGameId || options.length === 0) {
-            return '';
+            return '-';
         }
 
         const classesByCarId = new Map(

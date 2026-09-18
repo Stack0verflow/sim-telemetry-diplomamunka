@@ -1,4 +1,12 @@
-use std::{env, fs, path::{Path, PathBuf}};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
 use uuid::Uuid;
 use chrono::Utc;
 
@@ -16,6 +24,11 @@ use crate::query;
 use query::setups::{is_setup_in_database, save_setup};
 use query::tracks::get_track_by_abbreviation;
 
+#[cfg(windows)]
+// constant used to create a process without a window on Windows
+// this is needed as we access the registry for tracking, and we don't want a console window to pop up
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 #[derive(Debug)]
 struct LocalSetup {
     name: String,
@@ -28,20 +41,26 @@ struct LocalSetup {
 }
 
 #[tauri::command]
-pub fn initialize_game_tracking(
-    state: State<'_, AppState>,
-    auto_detect_games: bool,
-) -> Result<(), String> {
-    let conn = state.db_connection.lock().map_err(|e| e.to_string())?;
-    let detected_games = track_installed_games(&conn, auto_detect_games)?;
+pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_games: bool) -> Result<(), String> {
+    // clone the database connection from the application state,
+    //so it can be used in the blocking task without holding a lock on the main thread
+    let db_connection = Arc::clone(&state.db_connection);
 
-    track_local_setups(&conn, detected_games)
+    // spawn a blocking task to track installed games and local setups
+    // this is necessary to avoid blocking the main thread while performing potentially slow I/O operations
+    tauri::async_runtime::spawn_blocking(move || {
+        let conn = db_connection.lock()
+            .map_err(|e| e.to_string())?;
+
+        let detected_games = track_installed_games(&conn, auto_detect_games)?;
+
+        track_local_setups(&conn, detected_games)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-pub fn track_installed_games(
-    conn: &Connection,
-    auto_detect_games: bool,
-) -> Result<Vec<Game>, String> {
+pub fn track_installed_games(conn: &Connection, auto_detect_games: bool) -> Result<Vec<Game>, String> {
     // if auto-detect is disabled, return an empty vector
     if !auto_detect_games {
         println!("Auto-detect is disabled, skipping game detection");
@@ -238,6 +257,7 @@ fn get_registry_string_value(key: &str, value: &str) -> Option<String> {
     // /v specifies that we want to query a specific value, and not the whole key
     let output = std::process::Command::new("reg")
         .args(["query", key, "/v", value])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         .ok()?;
 
@@ -1077,4 +1097,561 @@ fn is_setup_already_in_database(
     values_hash: &str,
 ) -> bool {
     is_setup_in_database(conn, game_id, track_id, car_id, values_hash).unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::test_support::database_with_connection;
+
+    /**
+     * Creates a new `Game` instance with the specified parameters.
+     *
+     * # Parameters
+     * - `id`: The ID of the game.
+     * - `abbreviation`: The abbreviation of the game.
+     * - `location`: The optional location of the game.
+     *
+     * # Returns
+     * A new `Game` instance with the specified ID, abbreviation and optional location.
+     */
+    fn make_game(id: &str, abbreviation: &str, location: Option<&Path>) -> Game {
+        Game {
+            id: id.to_string(),
+            name: abbreviation.to_string(),
+            abbreviation: abbreviation.to_string(),
+            location: location.map(|path| path.to_string_lossy().into_owned()),
+            is_auto_detected: false,
+            version: None,
+        }
+    }
+
+    /**
+     * Creates a temporary directory.
+     *
+     * # Returns
+     * A `PathBuf` representing the path to the newly created temporary directory.
+     */
+    fn temporary_directory() -> PathBuf {
+        let directory = std::env::temp_dir().join(format!(
+            "sim-telemetry-tracking-test-{}",
+            Uuid::new_v4()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+
+        directory
+    }
+
+    /**
+     * Creates a new `SetupValueWithoutId` instance with the specified parameters.
+     *
+     * # Parameters
+     * - `category`: The category of the setup value.
+     * - `key`: The key of the setup value.
+     * - `value`: The value of the setup value.
+     * - `unit`: The optional unit of the setup value.
+     *
+     * # Returns
+     * A new `SetupValueWithoutId` instance with the specified category, key, value and optional unit.
+     */
+    fn make_setup_value(
+        category: &str,
+        key: &str,
+        value: f32,
+        unit: Option<&str>,
+    ) -> SetupValueWithoutId {
+        SetupValueWithoutId {
+            category: category.to_string(),
+            key: key.to_string(),
+            value,
+            additional_value: None,
+            unit: unit.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn steam_key_values_manifests_and_supported_names_are_parsed() {
+        let fields = parse_steam_key_values(
+            "\"name\"\t\"Assetto Corsa Competizione\"\ninvalid\n\"buildid\" \"123\"",
+        );
+        assert_eq!(fields.len(), 2);
+        assert_eq!(
+            get_steam_field_by_key(&fields, "name").as_deref(),
+            Some("Assetto Corsa Competizione")
+        );
+        assert_eq!(get_steam_field_by_key(&fields, "missing"), None);
+
+        assert!(is_steam_appmanifest(Path::new("appmanifest_805550.acf")));
+        assert!(!is_steam_appmanifest(Path::new("manifest_805550.acf")));
+        assert!(!is_steam_appmanifest(Path::new("appmanifest_805550.txt")));
+
+        assert_eq!(normalize_name("Le Mans: Ultimate!"), "lemansultimate");
+        assert_eq!(
+            seed_game_by_name("ASSETTO-CORSA COMPETIZIONE")
+                .unwrap()
+                .abbreviation,
+            "ACC"
+        );
+        assert!(seed_game_by_name("Unsupported Game").is_none());
+    }
+
+    #[test]
+    fn path_and_detected_game_filters_preserve_first_unique_values() {
+        let mut paths = vec![
+            PathBuf::from("first"),
+            PathBuf::from("first"),
+            PathBuf::from("second"),
+        ];
+        filter_duplicate_paths(&mut paths);
+
+        assert_eq!(paths, vec![PathBuf::from("first"), PathBuf::from("second")]);
+
+        let mut games = vec![
+            make_game("first", "ACC", Some(Path::new("location"))),
+            make_game("duplicate", "ACC", Some(Path::new("location"))),
+            make_game("other-location", "ACC", Some(Path::new("other"))),
+            make_game("other-game", "LMU", Some(Path::new("location"))),
+        ];
+        filter_duplicate_detected_games(&mut games);
+
+        assert_eq!(games.len(), 3);
+        assert_eq!(games[0].id, "first");
+        assert_eq!(games[1].id, "other-location");
+        assert_eq!(games[2].id, "other-game");
+    }
+
+    #[test]
+    fn steam_library_roots_include_configured_paths_once() {
+        let directory = temporary_directory();
+        let steam_root = directory.join("Steam");
+        let extra_root = directory.join("ExtraLibrary");
+
+        fs::create_dir_all(steam_root.join("steamapps")).unwrap();
+        fs::create_dir_all(&extra_root).unwrap();
+
+        let escaped_steam = steam_root.to_string_lossy().replace('\u{5c}', "\\\\");
+        let escaped_extra = extra_root.to_string_lossy().replace('\u{5c}', "\\\\");
+
+        fs::write(
+            steam_root.join("steamapps").join("libraryfolders.vdf"),
+            format!(
+                "\"path\" \"{escaped_steam}\"\n\"path\" \"{escaped_extra}\""
+            ),
+        )
+        .unwrap();
+
+        let roots = get_steam_library_roots(&steam_root);
+        assert_eq!(roots, vec![steam_root, extra_root]);
+
+        let missing_root = directory.join("MissingSteam");
+        assert_eq!(get_steam_library_roots(&missing_root), vec![missing_root]);
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn installed_game_tracking_handles_disabled_and_live_discovery_paths() {
+        let conn = database_with_connection();
+
+        assert!(track_installed_games(&conn, false).unwrap().is_empty());
+
+        let detected = track_installed_games(&conn, true).unwrap();
+        assert!(detected.iter().all(|game| {
+            game.is_auto_detected
+                && game.location.as_deref().is_some_and(|path| Path::new(path).exists())
+        }));
+
+        let acc_roots = get_acc_setups_roots();
+        assert!(acc_roots.iter().all(|path| path.is_dir()));
+
+        let acc_setups = track_acc_setups(&make_game("acc", "ACC", None));
+        assert!(acc_setups.iter().all(|setup| {
+            setup.game_id == "acc"
+                && setup.car_id.is_some()
+                && setup.file.extension().is_some_and(|extension| {
+                    extension.to_string_lossy().eq_ignore_ascii_case("json")
+                })
+        }));
+
+        assert!(env_path(&format!("MISSING_ENVIRONMENT_VARIABLE_{}", Uuid::new_v4())).is_none());
+    }
+
+    #[test]
+    fn detected_games_are_updated_and_database_errors_are_reported() {
+        let conn = database_with_connection();
+
+        let detected = Game {
+            id: "game-1".to_string(),
+            name: "Assetto Corsa Competizione".to_string(),
+            abbreviation: "ACC".to_string(),
+            location: Some("C:\\Games\\ACC".to_string()),
+            is_auto_detected: true,
+            version: Some("42".to_string()),
+        };
+
+        update_detected_game(&conn, &detected).unwrap();
+        update_detected_game(&conn, &detected).unwrap();
+
+        let stored: (String, bool, String) = conn
+            .query_row(
+                "SELECT location, is_auto_detected, version FROM games WHERE id = 'game-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(stored, ("C:\\Games\\ACC".to_string(), true, "42".to_string()));
+
+        let missing_table = Connection::open_in_memory().unwrap();
+        assert!(update_detected_game(&missing_table, &detected).is_err());
+    }
+
+    #[test]
+    fn acc_and_lmu_setup_collectors_accept_only_expected_files() {
+        let directory = temporary_directory();
+
+        let acc_root = directory.join("acc");
+        let acc_track = acc_root.join("car-1").join("spa");
+
+        fs::create_dir_all(&acc_track).unwrap();
+        fs::write(acc_root.join("ignored.txt"), "ignored").unwrap();
+        fs::write(acc_root.join("car-1").join("ignored.txt"), "ignored").unwrap();
+        fs::write(acc_track.join("Dry.JSON"), "{}").unwrap();
+        fs::write(acc_track.join("ignored.txt"), "ignored").unwrap();
+        fs::create_dir(acc_track.join("directory.json")).unwrap();
+
+        let acc_game = make_game("acc-game", "ACC", None);
+        let mut acc_setups = Vec::new();
+        collect_acc_setup_files(&acc_root, &acc_game, &mut acc_setups);
+        collect_acc_setup_files(&directory.join("missing"), &acc_game, &mut acc_setups);
+
+        assert_eq!(acc_setups.len(), 1);
+        assert_eq!(acc_setups[0].name, "Dry");
+        assert_eq!(acc_setups[0].track_abbreviation, "spa");
+        assert_eq!(acc_setups[0].car_id.as_deref(), Some("car-1"));
+
+        let lmu_root = directory.join("lmu");
+        let lmu_track = lmu_root.join("monza");
+
+        fs::create_dir_all(&lmu_track).unwrap();
+        fs::write(lmu_root.join("ignored.txt"), "ignored").unwrap();
+        fs::write(lmu_track.join("Race.SVM"), "[GENERAL]\nFuel=20").unwrap();
+        fs::write(lmu_track.join("ignored.json"), "{}").unwrap();
+        fs::create_dir(lmu_track.join("directory.svm")).unwrap();
+
+        let lmu_game = make_game("lmu-game", "LMU", None);
+        let mut lmu_setups = Vec::new();
+        collect_lmu_setup_files(&lmu_root, &lmu_game, &mut lmu_setups);
+        collect_lmu_setup_files(&directory.join("missing"), &lmu_game, &mut lmu_setups);
+
+        assert_eq!(lmu_setups.len(), 1);
+        assert_eq!(lmu_setups[0].name, "Race");
+        assert_eq!(lmu_setups[0].track_abbreviation, "monza");
+        assert!(lmu_setups[0].car_id.is_none());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn local_lmu_setup_tracking_saves_each_values_hash_once() {
+        let directory = temporary_directory();
+        let settings = directory
+            .join("UserData")
+            .join("player")
+            .join("Settings")
+            .join("spa");
+
+        fs::create_dir_all(&settings).unwrap();
+        fs::write(
+            settings.join("Race.svm"),
+            "metadata=ignored\n[GENERAL]\nFuelSetting=20//litres\n[SUSPENSION]\nSpringRate=(1,2)",
+        )
+        .unwrap();
+
+        let conn = database_with_connection();
+        conn.execute(
+            "CREATE TABLE tracks (id TEXT PRIMARY KEY, name TEXT, abbreviation TEXT, is_clockwise INTEGER)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)",
+            [],
+        )
+        .unwrap();
+
+        let lmu_game = make_game("game-1", "LMU", Some(&directory));
+        assert_eq!(track_local_setup_files_for_game(&lmu_game).len(), 1);
+
+        track_local_setups(&conn, vec![lmu_game.clone()]).unwrap();
+        track_local_setups(&conn, vec![lmu_game]).unwrap();
+
+        let setup_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM setups", [], |row| row.get(0))
+            .unwrap();
+        let value_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM setup_values", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(setup_count, 1);
+        assert_eq!(value_count, 3);
+
+        assert!(track_lmu_setups(&make_game("missing", "LMU", None)).is_empty());
+        assert!(track_local_setup_files_for_game(&make_game("other", "OTHER", None)).is_empty());
+        assert!(track_local_setups(&conn, vec![]).is_ok());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn acc_setup_parser_flattens_supported_sections_and_ignores_metadata() {
+        let directory = temporary_directory();
+        let path = directory.join("setup.json");
+
+        fs::write(
+            &path,
+            r#"{
+                "carName":"ignored",
+                "basicSetup":{
+                    "tyres":{"tyrePressure":[49,50,51,52],"toeOutLinear":1.5,"enabled":true},
+                    "electronics":{"tC1Map":2},
+                    "unsupported":{"value":99}
+                },
+                "advancedSetup":{
+                    "aeroBalance":{"rideHeight":[1,2]},
+                    "strategy":{"pitStrategy":[{"fuelToAdd":30}]}
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let values = parse_acc_setup(&path);
+        assert_eq!(values.len(), 9);
+        assert!(values.iter().any(|value| {
+            value.category == "Tyres" && value.key == "Tyre Pressure LF" && value.value == 49.0
+        }));
+        assert!(values.iter().any(|value| {
+            value.category == "Strategy"
+                && value.key == "Pit Strategy 1 Fuel To Add"
+                && value.value == 30.0
+        }));
+
+        let acc_game = make_game("acc", "ACC", None);
+        assert_eq!(parse_setup_file(&path, &acc_game).len(), values.len());
+
+        let (hashed_values, hash) = get_setup_value_hash_for_setup_file(&path, &acc_game);
+        assert_eq!(hashed_values.len(), values.len());
+        assert_eq!(hash.len(), 16);
+
+        let malformed = directory.join("malformed.json");
+        fs::write(&malformed, "not-json").unwrap();
+
+        assert!(parse_acc_setup(&malformed).is_empty());
+        assert!(parse_acc_setup(&directory.join("missing.json")).is_empty());
+        assert!(parse_setup_file(&path, &make_game("other", "OTHER", None)).is_empty());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn acc_category_array_and_key_helpers_cover_all_shapes() {
+        for (source, expected) in [
+            ("tyres", Some("Tyres")),
+            ("alignment", Some("Suspension")),
+            ("electronics", Some("Electronics")),
+            ("strategy", Some("Strategy")),
+            ("mechanicalBalance", Some("Mechanical")),
+            ("dampers", Some("Dampers")),
+            ("aeroBalance", Some("Aero")),
+            ("drivetrain", Some("Drive")),
+            ("unknown", None),
+        ] {
+            assert_eq!(acc_setup_category(source), expected);
+        }
+
+        assert_eq!(acc_array_position_label(4, 0), "LF");
+        assert_eq!(acc_array_position_label(4, 1), "RF");
+        assert_eq!(acc_array_position_label(4, 2), "LR");
+        assert_eq!(acc_array_position_label(4, 3), "RR");
+        assert_eq!(acc_array_position_label(2, 0), "Front");
+        assert_eq!(acc_array_position_label(2, 1), "Rear");
+        assert_eq!(acc_array_position_label(3, 2), "3");
+
+        assert_eq!(join_setup_key("", "Key"), "Key");
+        assert_eq!(join_setup_key("Parent", "Key"), "Parent Key");
+        assert_eq!(key_to_setup_key("toeOutLinear"), "Toe Out Linear");
+        assert_eq!(key_to_setup_key("casterLF"), "Caster LF");
+        assert_eq!(key_to_setup_key("LFPressure"), "LF Pressure");
+        assert_eq!(key_to_setup_key("tC1Map"), "T C1 Map");
+        assert_eq!(key_to_setup_key(""), "");
+        assert_eq!(capitalize_setup_key_word("word"), "Word");
+        assert_eq!(capitalize_setup_key_word(""), "");
+
+        let mut values = Vec::new();
+        collect_acc_setup_values("Tyres", "", &serde_json::json!(5), &mut values);
+        collect_acc_setup_values("Tyres", "Enabled", &Value::Bool(true), &mut values);
+        collect_acc_setup_values(
+            "Tyres",
+            "Nested",
+            &serde_json::json!([{"value": 3}, null]),
+            &mut values,
+        );
+
+        assert_eq!(values.len(), 1);
+        assert_eq!(values[0].key, "Nested 1 Value");
+    }
+
+    #[test]
+    fn lmu_setup_parser_handles_sections_comments_lists_and_ignored_values() {
+        let directory = temporary_directory();
+        let path = directory.join("setup.svm");
+
+        fs::write(
+            &path,
+            "Before=99\n[GENERAL]\nFuelSetting=20//litres\nText=\"ignored\"\nEmpty=\nMalformed\n[UNKNOWN]\nIgnored=4\n[SUSPENSION]\nSpringRate=(1, 2, bad, 3); comment\n[FRONTLEFT]\nPackers=4 5//extra",
+        )
+        .unwrap();
+
+        let values = parse_lmu_setup(&path);
+        assert_eq!(values.len(), 5);
+        assert!(values.iter().any(|value| {
+            value.category == "Strategy"
+                && value.key == "Fuel Setting"
+                && value.value == 20.0
+                && value.additional_value.as_deref() == Some("litres")
+        }));
+        assert!(values.iter().any(|value| {
+            value.category == "Suspension"
+                && value.key == "Spring Rate 3"
+                && value.value == 3.0
+        }));
+        assert!(values.iter().any(|value| {
+            value.category == "Front Left" && value.key == "Packers" && value.value == 4.0
+        }));
+
+        assert_eq!(parse_setup_file(&path, &make_game("lmu", "LMU", None)).len(), 5);
+        assert!(parse_lmu_setup(&directory.join("missing.svm")).is_empty());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn lmu_section_category_and_number_helpers_cover_all_formats() {
+        assert_eq!(lmu_setup_section_name("[ GENERAL ]").as_deref(), Some("GENERAL"));
+        assert!(lmu_setup_section_name("GENERAL").is_none());
+        assert!(lmu_setup_section_name("[GENERAL").is_none());
+
+        for (source, expected) in [
+            ("suspension", Some("Suspension")),
+            ("controls", Some("Electronics")),
+            ("engine", Some("Electronics")),
+            ("general", Some("Strategy")),
+            ("leftfender", Some("Aero")),
+            ("rightfender", Some("Aero")),
+            ("frontwing", Some("Aero")),
+            ("rightwing", Some("Aero")),
+            ("bodyaero", Some("Aero")),
+            ("driveline", Some("Drive")),
+            ("frontleft", Some("Front Left")),
+            ("frontright", Some("Front Right")),
+            ("rearleft", Some("Rear Left")),
+            ("rearright", Some("Rear Right")),
+            ("basic", Some("Other")),
+            ("unknown", None),
+        ] {
+            assert_eq!(lmu_setup_category(source), expected);
+        }
+
+        assert_eq!(parse_lmu_setup_number_values("42").0, vec![42.0]);
+        assert_eq!(
+            parse_lmu_setup_number_values("(1, 2, invalid, 3)").0,
+            vec![1.0, 2.0, 3.0]
+        );
+        assert!(parse_lmu_setup_number_values("").0.is_empty());
+        assert!(parse_lmu_setup_number_values("\"text\"").0.is_empty());
+        assert!(parse_lmu_setup_number_values("invalid").0.is_empty());
+        assert_eq!(
+            split_lmu_setup_value_parts("77//117 kgf (98%)"),
+            ("77", "117 kgf (98%)".to_string())
+        );
+        assert_eq!(
+            split_lmu_setup_value_parts("77; comment"),
+            ("77", String::new())
+        );
+    }
+
+    #[test]
+    fn setup_hash_is_stable_order_independent_and_normalizes_zero() {
+        let first = make_setup_value("Tyres", "Pressure", 25.5, Some("psi"));
+        let second = make_setup_value("Aero", "Wing", 3.0, None);
+
+        let hash = calculate_setup_value_hash(vec![first.clone(), second.clone()]);
+        assert_eq!(hash, calculate_setup_value_hash(vec![second.clone(), first.clone()]));
+        assert_ne!(hash, calculate_setup_value_hash(vec![first]));
+        assert_ne!(hash, calculate_setup_value_hash(vec![second]));
+
+        assert_eq!(canonical_float_bits(-0.0), canonical_float_bits(0.0));
+        assert_eq!(canonical_float_bits(1.5), 1.5_f32.to_bits());
+
+        let mut direct_hash = 0xcbf29ce484222325_u64;
+        write_hash_part(&mut direct_hash, "value");
+
+        assert_ne!(direct_hash, 0xcbf29ce484222325_u64);
+    }
+
+    #[test]
+    fn setup_database_lookup_handles_matches_misses_null_cars_and_errors() {
+        let conn = database_with_connection();
+        conn.execute(
+            "INSERT INTO setups VALUES (
+                'setup-1', 'Setup', NULL, 'game-1', 'track-1', 'car-1', 'dry',
+                'setup.json', 'hash-car', '2026-01-01', '2026-01-01', 0
+            )",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO setups VALUES (
+                'setup-2', 'Setup', NULL, 'game-1', 'track-1', NULL, 'dry',
+                'setup.svm', 'hash-null', '2026-01-01', '2026-01-01', 0
+            )",
+            [],
+        )
+        .unwrap();
+
+        assert!(is_setup_already_in_database(
+            &conn,
+            "game-1",
+            "track-1",
+            Some("car-1"),
+            "hash-car"
+        ));
+        assert!(is_setup_already_in_database(
+            &conn,
+            "game-1",
+            "track-1",
+            None,
+            "hash-null"
+        ));
+        assert!(!is_setup_already_in_database(
+            &conn,
+            "game-1",
+            "track-1",
+            Some("other"),
+            "hash-car"
+        ));
+
+        let missing_table = Connection::open_in_memory().unwrap();
+
+        assert!(!is_setup_already_in_database(
+            &missing_table,
+            "game-1",
+            "track-1",
+            None,
+            "hash"
+        ));
+    }
 }

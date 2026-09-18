@@ -21,6 +21,12 @@ Sim Telemetry
 
 ## Development tips
 
+### Adding a telemetry source
+
+Telemetry ingestion is organized under `src-tauri/src/telemetry`. The recorder, storage layer and Tauri commands consume only the normalized `SourceFrame` contract, game SDK types belong in that game's source adapter.
+
+To add a game, implement `TelemetrySource`, declare its process names and connector in a `TelemetrySourceDescriptor` and add that descriptor to the source registry. Add the game dependency behind an optional Cargo feature and map its identifiers, lap timing, units, statuses and optional capabilities in the adapter. The generic runtime must not contain game-specific branches. Add adapter mapping fixtures plus recorder compatibility tests before enabling the source by default.
+
 ### Starting the app locally
 
 Start the application locally:
@@ -109,7 +115,16 @@ Run all Rust unit and documentation tests from the project root:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Run one Rust test by name:
+To run all Rust unit tests with coverage, install `cargo-llvm-cov` once and generate an HTML report:
+
+```bash
+cargo +stable install cargo-llvm-cov --locked
+cargo llvm-cov --manifest-path src-tauri/Cargo.toml --all-features --html
+```
+
+The coverage report is generated at `src-tauri/target/llvm-cov/html/index.html`.
+
+Run one test by name:
 
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml analysis::tests::training_headers_filter_order_and_limit_sessions

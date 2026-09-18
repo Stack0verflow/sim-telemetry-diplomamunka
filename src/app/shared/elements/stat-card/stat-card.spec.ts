@@ -16,10 +16,6 @@ describe('StatCard', () => {
         fixture.detectChanges();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
-    });
-
     it('classifies positive and negative changes', () => {
         component.statValue = 11;
         component.previousStatValue = 10;
@@ -54,6 +50,7 @@ describe('StatCard', () => {
         expect(component.getStatText()).toBe('—');
         expect(component.hasComparison()).toBeFalse();
         expect(component.getStatImprovement()).toBe('');
+        expect(component.getStatImprovementClass()).toBe('neutral');
     });
 
     it('treats zero as a valid score', () => {

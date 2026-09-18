@@ -437,12 +437,13 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
     }
 
     getSpeedText(): string {
-        if (!this.currentTelemetry?.physics.is_engine_running) {
+        const physics = this.currentTelemetry?.physics;
+        if (!physics || physics.is_engine_running === false) {
             return 'ENGINE<br/>OFF';
         }
 
         const speed = this.unitConversionService.convert(
-            this.currentTelemetry.physics.speed,
+            physics.speed,
             UnitType.SPEED,
         );
         return `<span class="font-xxl">${Math.round(speed.value)}</span><br/><span class="font-h2">${speed.unit}</span>`;
@@ -478,7 +479,7 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
 
     getBrakeBiasValue(): number {
         return (
-            Number(this.currentTelemetry?.physics.brake_bias.toFixed(2)) ?? 0
+            Number(this.currentTelemetry?.physics.brake_bias?.toFixed(2)) || 0
         );
     }
 
@@ -547,20 +548,22 @@ export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
         return [
             {
                 position: 'Front Left',
-                temp: this.currentTelemetry?.physics.tyre_temps.front_left ?? 0,
+                temp:
+                    this.currentTelemetry?.physics.tyre_temps?.front_left ?? 0,
             },
             {
                 position: 'Front Right',
                 temp:
-                    this.currentTelemetry?.physics.tyre_temps.front_right ?? 0,
+                    this.currentTelemetry?.physics.tyre_temps?.front_right ?? 0,
             },
             {
                 position: 'Rear Left',
-                temp: this.currentTelemetry?.physics.tyre_temps.rear_left ?? 0,
+                temp: this.currentTelemetry?.physics.tyre_temps?.rear_left ?? 0,
             },
             {
                 position: 'Rear Right',
-                temp: this.currentTelemetry?.physics.tyre_temps.rear_right ?? 0,
+                temp:
+                    this.currentTelemetry?.physics.tyre_temps?.rear_right ?? 0,
             },
         ];
     }

@@ -1,49 +1,162 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { SetupCard } from './setup-card';
-import { provideRouter } from '@angular/router';
 import { Setup } from '../../interfaces/Setup';
 
 describe('SetupCard', () => {
-    let component: SetupCard;
-    let fixture: ComponentFixture<SetupCard>;
-
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({
-            imports: [SetupCard],
-            providers: [provideRouter([])],
-        }).compileComponents();
-
-        const setup: Setup = {
-            id: 'setup-a',
-            name: 'Test Setup',
+    /**
+     * Creates a new `Setup` object with the specified parameters.
+     * @param id The ID of the setup.
+     * @param value The value for the setup's tyre pressure.
+     * @returns A new `Setup` object.
+     */
+    function makeSetup(id: string, value = 1): Setup {
+        return {
+            id,
+            name: `Setup ${id}`,
             user_id: null,
             game_id: 'game-a',
             track_id: 'track-a',
             car_id: 'car-a',
             conditions: 'dry',
-            created_at: '2026-08-14T00:00:00Z',
-            last_updated_at: '2026-08-14T00:00:00Z',
+            created_at: '2026-09-01',
+            last_updated_at: '2026-09-01',
             is_synced: false,
             source_path: '',
-            values_hash: 'hash-a',
-            values: [],
+            values_hash: '',
+            values: [
+                { category: 'Tyres', key: 'pressure', value },
+                { category: 'Alignment', key: 'camber', value: -3.5 },
+            ],
         };
+    }
 
-        fixture = TestBed.createComponent(SetupCard);
+    /**
+     * Creates a new `SetupCard` component instance.
+     * @returns A new `SetupCard` component instance.
+     */
+    function createComponent(): SetupCard {
+        const component = new SetupCard();
+        component.setup = makeSetup('a');
+        component.favoriteSetups = [];
+        component.setupsToCompare = [];
 
-        fixture.componentRef.setInput('setup', setup);
-        fixture.componentRef.setInput('favoriteSetups', []);
-        fixture.componentRef.setInput('setupsToCompare', []);
-        fixture.componentRef.setInput('gameName', 'Game A');
-        fixture.componentRef.setInput('trackName', 'Track A');
-        fixture.componentRef.setInput('carName', 'Car A');
+        return component;
+    }
 
-        component = fixture.componentInstance;
-        fixture.detectChanges();
+    it('emits close and delete actions', () => {
+        const component = createComponent();
+
+        const close = spyOn(component.close, 'emit');
+        const deleteSetup = spyOn(component.delete, 'emit');
+
+        component.closeCard();
+        component.deleteSetup();
+
+        expect(close).toHaveBeenCalled();
+        expect(deleteSetup).toHaveBeenCalled();
     });
 
-    it('should create', () => {
-        expect(component).toBeTruthy();
+    it('groups setup values by category', () => {
+        const component = createComponent();
+        component.setup.values.push({
+            category: 'Tyres',
+            key: 'toe',
+            value: 0.1,
+        });
+
+        const groups = component.getGroupedValues();
+
+        expect(groups.map((group) => group.category)).toEqual([
+            'Tyres',
+            'Alignment',
+        ]);
+        expect(groups[0].items.length).toBe(2);
+        expect(groups[1].items.length).toBe(1);
+    });
+
+    it('reports favorite and comparison selection state', () => {
+        const component = createComponent();
+
+        expect(component.isSetupFavorite()).toBeFalse();
+        expect(component.isSetupSelectedToCompare()).toBeFalse();
+
+        component.favoriteSetups = [component.setup.id];
+        component.setupsToCompare = [component.setup];
+
+        expect(component.isSetupFavorite()).toBeTrue();
+        expect(component.isSetupSelectedToCompare()).toBeTrue();
+    });
+
+    it('toggles and emits synchronization state', () => {
+        const component = createComponent();
+
+        const emit = spyOn(component.updateSyncStatus, 'emit');
+
+        component.toggleSyncStatus();
+        expect(component.setup.is_synced).toBeTrue();
+        expect(emit).toHaveBeenCalledWith(true);
+
+        component.toggleSyncStatus();
+        expect(emit).toHaveBeenCalledWith(false);
+    });
+
+    it('adds and removes the setup from favorites', () => {
+        const component = createComponent();
+
+        const emit = spyOn(component.updateFavoriteSetups, 'emit');
+
+        component.toggleFavoriteStatus();
+        expect(component.favoriteSetups).toEqual(['a']);
+        expect(emit).toHaveBeenCalledWith(['a']);
+
+        component.toggleFavoriteStatus();
+        expect(component.favoriteSetups).toEqual([]);
+        expect(emit).toHaveBeenCalledWith([]);
+    });
+
+    it('adds and removes the setup from comparison', () => {
+        const component = createComponent();
+
+        const emit = spyOn(component.updateCompareStatus, 'emit');
+
+        component.toggleCompareStatus();
+        expect(component.setupsToCompare).toEqual([component.setup]);
+        expect(emit).toHaveBeenCalledWith([component.setup]);
+
+        component.toggleCompareStatus();
+        expect(component.setupsToCompare).toEqual([]);
+        expect(emit).toHaveBeenCalledWith([]);
+    });
+
+    it('emits an oversized comparison without changing a full selection', () => {
+        const component = createComponent();
+        const existing = [makeSetup('b'), makeSetup('c'), makeSetup('d')];
+        component.setupsToCompare = existing;
+
+        const emit = spyOn(component.updateCompareStatus, 'emit');
+
+        component.toggleCompareStatus();
+
+        expect(component.setupsToCompare).toBe(existing);
+        expect(emit).toHaveBeenCalledWith([component.setup, ...existing]);
+    });
+
+    it('detects differing comparison values only when enabled', () => {
+        const component = createComponent();
+        component.setupsToCompare = [makeSetup('a', 1), makeSetup('b', 2)];
+
+        expect(component.isValueDifferent('pressure')).toBeFalse();
+
+        component.showDifferences = true;
+        expect(component.isValueDifferent('pressure')).toBeTrue();
+        expect(component.isValueDifferent('camber')).toBeFalse();
+    });
+
+    it('rounds finite values and preserves non-finite values', () => {
+        const component = createComponent();
+
+        expect(component.getRoundedValue(1.236)).toBe(1.24);
+        expect(component.getRoundedValue(Number.POSITIVE_INFINITY)).toBe(
+            Number.POSITIVE_INFINITY,
+        );
     });
 });

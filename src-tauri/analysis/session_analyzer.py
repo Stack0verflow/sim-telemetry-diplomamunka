@@ -174,11 +174,36 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
         "throttle": "physics.throttle",
         "speed": "physics.speed",
         "gear": "physics.gear",
-        "x": "session.car_coordinates.x",
-        "z": "session.car_coordinates.z",
         "time": "elapsed_ms",
     }
     data = {name: interpolate(samples, key, positions) for name, key in fields.items()}
+
+    # world coordinates are an optional telemetry capability
+    # only expose a racing line when enough coordinate samples cover the lap, and
+    # zero-filled arrays keep the rest of the deterministic analyzer shape stable
+    coordinate_samples = [
+        sample for sample in samples
+        if isinstance(sample.get("session", {}).get("car_coordinates"), dict)
+        and isinstance(sample["session"]["car_coordinates"].get("x"), (int, float))
+        and isinstance(sample["session"]["car_coordinates"].get("z"), (int, float))
+    ]
+
+    # calculate the coverage of the coordinate samples along the track
+    coordinate_coverage = (
+        max(sample["session"]["normalized_track_position"] for sample in coordinate_samples)
+        - min(sample["session"]["normalized_track_position"] for sample in coordinate_samples)
+        if coordinate_samples else 0.0
+    )
+
+    # if there are enough coordinate samples and the coverage is sufficient, consider the lap to have world coordinates
+    has_world_coordinates = len(coordinate_samples) >= 100 and coordinate_coverage >= 0.80
+
+    if has_world_coordinates:
+        data["x"] = interpolate(coordinate_samples, "session.car_coordinates.x", positions)
+        data["z"] = interpolate(coordinate_samples, "session.car_coordinates.z", positions)
+    else:
+        data["x"] = [0.0] * len(positions)
+        data["z"] = [0.0] * len(positions)
 
     # if any of the interpolated values are empty, return None
     if any(not values for values in data.values()):
@@ -216,6 +241,7 @@ def read_lap(lap: dict, positions: list[float]) -> dict | None:
         "tyre_compound": most_common_value("session.tyre_compound", "unknown"),
         "grip_level": str(lap.get("grip_level") or most_common_value("session.track_grip", "unknown")),
         "rain_intensity": most_common_value("session.rain_intensity", "none"),
+        "has_world_coordinates": has_world_coordinates,
     }
 
 # loads corner data from a JSON file
@@ -385,8 +411,10 @@ def detected_braking_zones(reference: dict) -> list[dict]:
 
 # calculates the racing line consistency metric based on the spread of x and z coordinates across multiple laps
 def line_metric(laps: list[dict]) -> dict | None:
-    # if there are fewer than 2 laps or all laps have zero x-coordinates, return None
-    if len(laps) < 2 or all(all(value == 0 for value in lap["x"]) for lap in laps):
+    # only coordinate-capable laps participate in line metric calculation
+    # older analyzer fixtures have no capability marker and remain compatible by default
+    laps = [lap for lap in laps if lap.get("has_world_coordinates", True)]
+    if len(laps) < 2:
         return None
 
     spreads = []
@@ -563,8 +591,13 @@ def analyze(request: dict) -> dict:
         matching.sort(key=lambda item: (item["estimated_time_loss"] or 0, item["confidence"]), reverse=True)
         ranked.extend(matching[:3])
 
-    # if the request contains the required keys and corners are available, attempt to enhance the feedback using a local ML model
-    if all(request.get(key) for key in ("game_id", "car_id", "ended_at", "model_directory")) and corners:
+    # if the request contains the required keys, and corners and loaded laps with world coordinates are available,
+    # attempt to enhance the feedback using a local ML model
+    if (
+        all(request.get(key) for key in ("game_id", "car_id", "ended_at", "model_directory"))
+        and corners
+        and all(lap.get("has_world_coordinates") for lap in loaded_laps)
+    ):
         try:
             from ml_analyzer import enhance_feedback
 

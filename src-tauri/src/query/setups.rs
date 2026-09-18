@@ -1,10 +1,8 @@
 use rusqlite::{params, Connection};
-use tauri::State;
 
 use crate::structs::{AppState, Setup, SetupValue, SetupValueWithoutId};
 
-#[tauri::command]
-pub fn get_all_setups(state: State<'_, AppState>) -> Result<Vec<Setup>, String> {
+pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -174,4 +172,91 @@ fn convert_values_to_values_without_ids(values: Vec<SetupValue>) -> Vec<SetupVal
     }
 
     values_without_ids
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::query::test_support::{database_with_connection, make_setup, state_with_connection};
+
+    #[test]
+    fn setup_round_trip_reads_values_and_matches_nullable_car_id() {
+        let connection = database_with_connection();
+        save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
+        save_setup(&connection, make_setup("setup-2", None)).unwrap();
+
+        assert!(is_setup_in_database(&connection, "game-1", "track-1", Some("car-1"), "hash-1").unwrap());
+        assert!(is_setup_in_database(&connection, "game-1", "track-1", None, "hash-1").unwrap());
+        assert!(!is_setup_in_database(&connection, "game-1", "other-track", None, "hash-1").unwrap());
+        assert!(!is_setup_in_database(&connection, "game-1", "track-1", Some("car-2"), "hash-1").unwrap());
+
+        let all = get_all_setups(&state_with_connection(connection)).unwrap();
+        assert_eq!(all.len(), 2);
+
+        let first = all.iter().find(|setup| setup.id == "setup-1").unwrap();
+        assert_eq!(first.name, "Dry setup");
+        assert_eq!(first.game_id, "game-1");
+        assert_eq!(first.car_id.as_deref(), Some("car-1"));
+        assert_eq!(first.values.len(), 1);
+        assert_eq!(first.values[0].category, "tyres");
+        assert_eq!(first.values[0].key, "pressure");
+        assert_eq!(first.values[0].value, 25.5);
+        assert_eq!(first.values[0].unit.as_deref(), Some("psi"));
+    }
+
+    #[test]
+    fn setup_value_conversion_handles_empty_and_populated_values() {
+        assert!(convert_values_to_values_without_ids(vec![]).is_empty());
+
+        let converted = convert_values_to_values_without_ids(vec![SetupValue {
+            setup_id: "setup-1".into(), category: "suspension".into(), key: "camber".into(),
+            value: -2.0, additional_value: Some("front".into()), unit: Some("degrees".into()),
+        }]);
+
+        assert_eq!(converted.len(), 1);
+        assert_eq!(converted[0].additional_value.as_deref(), Some("front"));
+        assert_eq!(converted[0].value, -2.0);
+    }
+
+    #[test]
+    fn setup_queries_report_missing_tables_and_duplicate_values() {
+        let connection = database_with_connection();
+        assert!(get_all_setups(&state_with_connection(Connection::open_in_memory().unwrap())).is_err());
+        assert!(is_setup_in_database(&Connection::open_in_memory().unwrap(), "game-1", "track-1", None, "hash-1").is_err());
+
+        save_setup(&connection, make_setup("setup-1", None)).unwrap();
+        assert!(save_setup(&connection, make_setup("setup-1", None)).is_err());
+
+        let duplicate_value = make_setup("another", None).values.remove(0);
+        assert!(save_setup_values(&connection, "setup-1".into(), vec![duplicate_value]).is_err());
+
+        connection.execute_batch("DROP TABLE setup_values;").unwrap();
+        assert!(save_setup_values(&connection, "setup-1".into(), vec![]).is_err());
+        assert!(save_setup(&connection, make_setup("setup-2", None)).is_err());
+        assert!(get_all_values_for_setup(&connection, &make_setup("setup-1", None)).is_err());
+
+        let all = get_all_setups(&state_with_connection(connection)).unwrap();
+        assert_eq!(all.len(), 2);
+        assert!(all.iter().all(|setup| setup.values.is_empty()));
+    }
+
+    #[test]
+    fn setup_queries_report_invalid_column_types() {
+        let connection = database_with_connection();
+        connection.execute_batch("DROP TABLE setups; CREATE TABLE setups (
+            id INTEGER, name TEXT, user_id TEXT, game_id TEXT, track_id TEXT, car_id TEXT,
+            conditions TEXT, source_path TEXT, values_hash TEXT, created_at TEXT,
+            last_updated_at TEXT, is_synced INTEGER
+        ); INSERT INTO setups VALUES (1, 'Name', NULL, 'game-1', 'track-1', NULL, 'dry',
+            'setup.json', 'hash-1', 'now', 'now', 0);").unwrap();
+
+        assert!(get_all_setups(&state_with_connection(connection)).is_err());
+
+        let connection = database_with_connection();
+        connection.execute_batch("DROP TABLE setup_values; CREATE TABLE setup_values (
+            setup_id TEXT, category INTEGER, key TEXT, value REAL, additional_value TEXT, unit TEXT
+        ); INSERT INTO setup_values VALUES ('setup-1', 1, 'pressure', 25.5, NULL, 'psi');").unwrap();
+
+        assert!(get_all_values_for_setup(&connection, &make_setup("setup-1", None)).is_err());
+    }
 }

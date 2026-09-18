@@ -1,13 +1,11 @@
 use std::path::Path;
-
 use rusqlite::{params, Connection};
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::structs::{AppState, Game};
 
-#[tauri::command]
-pub fn get_all_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
+pub fn get_all_games(state: &AppState) -> Result<Vec<Game>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
@@ -22,7 +20,7 @@ pub fn get_all_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
                 abbreviation: row.get(2)?,
                 location: row.get(3)?,
                 is_auto_detected: row.get(4)?,
-                version: row.get(5)?
+                version: row.get(5)?,
             })
         })
         .map_err(|e| e.to_string())?
@@ -32,9 +30,8 @@ pub fn get_all_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
     Ok(games)
 }
 
-#[tauri::command]
 pub fn update_game_location(
-    state: State<'_, AppState>,
+    state: &AppState,
     game_id: String,
     location: String,
 ) -> Result<Game, String> {
@@ -128,4 +125,228 @@ pub fn get_game_by_id(conn: &Connection, id: &String) -> Result<Game, String> {
         .map_err(|e| e.to_string())?;
 
     Ok(game)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::query::test_support::state_with_connection as test_state;
+
+    /**
+     * Creates the `games` table in the provided SQLite connection.
+     */
+    fn create_games_table(connection: &Connection) {
+        connection
+            .execute_batch(
+                "CREATE TABLE games (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    abbreviation TEXT NOT NULL,
+                    location TEXT,
+                    is_auto_detected INTEGER NOT NULL,
+                    version TEXT
+                );",
+            )
+            .unwrap();
+    }
+
+    /**
+     * Creates an `AppState` with the given game inserted into an in-memory SQLite database.
+     *
+     * # Arguments
+     * * `game` - A reference to the `Game` struct to be inserted into the in-memory database.
+     *
+     * # Returns
+     * An `AppState` containing the in-memory database with the given game.
+     */
+    pub(crate) fn create_state_with_game(game: &Game) -> AppState {
+        let connection = Connection::open_in_memory().unwrap();
+        create_games_table(&connection);
+
+        connection
+            .execute(
+                "INSERT INTO games
+                    (id, name, abbreviation, location, is_auto_detected, version)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    game.id,
+                    game.name,
+                    game.abbreviation,
+                    game.location,
+                    game.is_auto_detected,
+                    game.version,
+                ],
+            )
+            .unwrap();
+
+        test_state(connection)
+    }
+
+    /**
+     * Creates a sample `Game` instance.
+     */
+    fn make_game() -> Game {
+        Game {
+            id: "game-1".to_string(),
+            name: "Test Game".to_string(),
+            abbreviation: "TG".to_string(),
+            location: Some("old-location".to_string()),
+            is_auto_detected: true,
+            version: Some("1.2.3".to_string()),
+        }
+    }
+
+    #[test]
+    fn game_queries_return_the_stored_game() {
+        let expected = make_game();
+        let state = create_state_with_game(&expected);
+
+        let games = get_all_games(&state).unwrap();
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].id, expected.id);
+        assert_eq!(games[0].name, expected.name);
+        assert_eq!(games[0].abbreviation, expected.abbreviation);
+        assert_eq!(games[0].location, expected.location);
+        assert!(games[0].is_auto_detected);
+        assert_eq!(games[0].version, expected.version);
+
+        let connection = state.db_connection.lock().unwrap();
+        assert_eq!(
+            get_game_by_id(&connection, &expected.id).unwrap().name,
+            expected.name
+        );
+        assert_eq!(
+            get_game_by_state(&connection, &expected.abbreviation)
+                .unwrap()
+                .id,
+            expected.id
+        );
+    }
+
+    #[test]
+    fn game_queries_report_missing_rows_and_tables() {
+        let expected = make_game();
+        let state = create_state_with_game(&expected);
+        let connection = state.db_connection.lock().unwrap();
+
+        assert!(get_game_by_id(&connection, &"missing".to_string()).is_err());
+        assert!(get_game_by_state(&connection, &"missing".to_string()).is_err());
+        drop(connection);
+
+        let missing_table = Connection::open_in_memory().unwrap();
+        assert!(get_game_by_id(&missing_table, &expected.id).is_err());
+        assert!(get_game_by_state(&missing_table, &expected.abbreviation).is_err());
+        assert!(get_all_games(&test_state(missing_table)).is_err());
+    }
+
+    #[test]
+    fn get_all_games_reports_invalid_column_types() {
+        let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE games (
+                    id INTEGER, name TEXT, abbreviation TEXT, location TEXT,
+                    is_auto_detected INTEGER, version TEXT
+                 );
+                 INSERT INTO games VALUES (1, 'Game', 'G', NULL, 0, NULL);",
+            )
+            .unwrap();
+
+        assert!(get_all_games(&test_state(connection)).is_err());
+    }
+
+    #[test]
+    fn update_game_location_trims_and_saves_an_existing_directory() {
+        let directory = std::env::temp_dir().join(format!(
+            "sim-telemetry-game-query-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let expected = make_game();
+        let state = create_state_with_game(&expected);
+
+        let updated =
+            update_game_location(&state, expected.id, format!("  {}  ", directory.display()))
+                .unwrap();
+
+        assert_eq!(
+            updated.location,
+            Some(directory.to_string_lossy().into_owned())
+        );
+        assert!(!updated.is_auto_detected);
+
+        // clean up the temporary directory after the test
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn update_game_location_reports_invalid_locations_and_unknown_games() {
+        let missing_directory = std::env::temp_dir().join(format!(
+            "sim-telemetry-missing-game-query-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+
+        let expected = make_game();
+        let state = create_state_with_game(&expected);
+
+        let error = update_game_location(
+            &state,
+            expected.id.clone(),
+            missing_directory.to_string_lossy().into_owned(),
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            format!(
+                "The selected game folder does not exist: {}",
+                missing_directory.display()
+            )
+        );
+
+        let directory = std::env::temp_dir().join(format!(
+            "sim-telemetry-game-query-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let error = update_game_location(
+            &state,
+            "missing".to_string(),
+            directory.to_string_lossy().into_owned(),
+        )
+        .unwrap_err();
+
+        assert_eq!(error, "The selected game could not be found");
+
+        let missing_table_state = test_state(Connection::open_in_memory().unwrap());
+
+        assert!(update_game_location(
+            &missing_table_state,
+            expected.id,
+            directory.to_string_lossy().into_owned(),
+        )
+        .is_err());
+
+        // clean up the temporary directory after the test
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn game_queries_handle_empty_tables_and_invalid_rows() {
+        let connection = Connection::open_in_memory().unwrap();
+        create_games_table(&connection);
+
+        assert!(get_all_games(&test_state(connection)).unwrap().is_empty());
+
+        let connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch("CREATE TABLE games (
+            id INTEGER, name TEXT, abbreviation TEXT, location TEXT,
+            is_auto_detected INTEGER, version TEXT
+        ); INSERT INTO games VALUES (1, 'Game', 'G', NULL, 0, NULL);").unwrap();
+
+        assert!(get_game_by_id(&connection, &"1".to_string()).is_err());
+        assert!(get_game_by_state(&connection, &"G".to_string()).is_err());
+    }
 }

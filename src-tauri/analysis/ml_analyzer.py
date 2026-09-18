@@ -257,7 +257,9 @@ def _build_rows(
 
             # read the telemetry data for the lap
             loaded = read_lap(enriched, positions)
-            if loaded is None:
+
+            # if the telemetry data could not be loaded or does not have world coordinates, skip this lap
+            if loaded is None or not loaded.get("has_world_coordinates", True):
                 continue
 
             # extract feature rows for each corner in the corner map

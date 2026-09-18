@@ -2,9 +2,9 @@ mod database;
 mod query;
 mod seed;
 mod structs;
+mod game_launch;
 mod telemetry;
 mod tracking;
-mod utils;
 mod startup;
 mod analysis;
 mod corner_maps;
@@ -14,33 +14,202 @@ mod training;
 mod system_tray;
 
 use database::init_database;
-use query::cars::get_all_cars;
-use query::games::{get_all_games, select_game_folder, update_game_location};
-use query::sessions::get_all_sessions;
-use query::setups::get_all_setups;
-use query::track_layouts::get_all_track_layouts;
-use query::tracks::get_all_tracks;
-use query::training::{
-    get_all_daily_challenges, get_all_training_plans, get_all_training_weeks, get_all_workouts,
-    get_overall_feedbacks, get_overall_scores,
-};
+use query::games::select_game_folder;
 use std::sync::{Arc, Mutex};
 use structs::AppState;
 use tauri::Manager;
-use telemetry::{load_lap_telemetry, start_game, start_session, stop_session};
+use telemetry::{load_lap_telemetry, start_session, stop_session, model::TelemetryRuntime};
 use tracking::initialize_game_tracking;
 use startup::{initialize_startup_window, set_launch_on_system_startup};
 use analysis::reanalyze_session;
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
 };
-use training::{
-    cancel_training_plan, generate_training_plan, get_training_plan_options,
-    mark_training_plan_result_seen,
-};
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
+
+#[tauri::command]
+/**
+ * Starts the specified game by its ID.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn start_game(state: tauri::State<'_, AppState>, game_id: String) -> Result<(), String> {
+    game_launch::start_game(state.inner(), game_id)
+}
+
+#[tauri::command]
+/**
+ * Retrieves all cars from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_cars(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Car>, String> {
+    query::cars::get_all_cars(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all games from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_games(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Game>, String> {
+    query::games::get_all_games(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Updates the location of the specified game in the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn update_game_location(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+    location: String,
+) -> Result<structs::Game, String> {
+    query::games::update_game_location(state.inner(), game_id, location)
+}
+
+#[tauri::command]
+/**
+ * Retrieves all tracks from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_tracks(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Track>, String> {
+    query::tracks::get_all_tracks(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all track layouts from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_track_layouts(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<structs::TrackLayout>, String> {
+    query::track_layouts::get_all_track_layouts(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all sessions from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_sessions(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Session>, String> {
+    query::sessions::get_all_sessions(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all setups from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_setups(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Setup>, String> {
+    query::setups::get_all_setups(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all training plans from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_training_plans(state: tauri::State<'_, AppState>) -> Result<Vec<structs::TrainingPlan>, String> {
+    query::training::get_all_training_plans(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all training weeks from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_training_weeks(state: tauri::State<'_, AppState>) -> Result<Vec<structs::TrainingWeek>, String> {
+    query::training::get_all_training_weeks(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all workouts from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_workouts(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Workout>, String> {
+    query::training::get_all_workouts(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves all daily challenges from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_all_daily_challenges(state: tauri::State<'_, AppState>) -> Result<Vec<structs::DailyChallenge>, String> {
+    query::training::get_all_daily_challenges(state.inner())
+}
+
+#[tauri::command]
+/**
+ * Retrieves overall feedbacks for the specified game and car class from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_overall_feedbacks(state: tauri::State<'_, AppState>, game_id: String, car_class: String, feedback_detail_level: query::training::FeedbackDetailLevel) -> Result<structs::AnalysisFeedbackGroup, String> {
+    query::training::get_overall_feedbacks(state.inner(), game_id, car_class, feedback_detail_level)
+}
+
+#[tauri::command]
+/**
+ * Retrieves overall scores for the specified game from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_overall_scores(state: tauri::State<'_, AppState>, game_id: String) -> Result<structs::OverallScores, String> {
+    query::training::get_overall_scores(state.inner(), game_id)
+}
+
+#[tauri::command]
+/**
+ * Retrieves training plan options for the specified game and car class from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn get_training_plan_options(state: tauri::State<'_, AppState>, game_id: String, car_class: String) -> Result<Vec<structs::TrainingPlanOption>, String> {
+    training::get_training_plan_options(state.inner(), game_id, car_class)
+}
+
+#[tauri::command]
+/**
+ * Generates a training plan for the specified game, car class, focus metric, coaching style and training plan intensity.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn generate_training_plan(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+    car_class: String,
+    focus_metric_id: String,
+    coaching_style: structs::CoachingStyle,
+    training_plan_intensity: structs::TrainingIntensity,
+) -> Result<structs::GeneratedTrainingPlan, String> {
+    training::generate_training_plan(
+        state.inner(),
+        game_id,
+        car_class,
+        focus_metric_id,
+        coaching_style,
+        training_plan_intensity,
+    )
+}
+
+#[tauri::command]
+/**
+ * Cancels the specified training plan.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn cancel_training_plan(state: tauri::State<'_, AppState>,training_plan_id: String) -> Result<(), String> {
+    training::cancel_training_plan(state.inner(), training_plan_id)
+}
+
+#[tauri::command]
+/**
+ * Marks the result of the specified training plan as seen.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+    training::mark_training_plan_result_seen(state.inner(), training_plan_id)
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -64,15 +233,8 @@ pub fn run() {
 
             // set the app state
             app.manage(AppState {
-                listener: Mutex::new(None),
-                session: Arc::new(Mutex::new(None)),
                 db_connection: Arc::new(Mutex::new(conn)),
-                active_telemetry_file: Arc::new(Mutex::new(None)),
-                session_type: Arc::new(Mutex::new("".to_string())),
-                is_session_online: Arc::new(Mutex::new(false)),
-                session_game_name: Arc::new(Mutex::new("".to_string())),
-                session_track_abbreviation: Arc::new(Mutex::new("".to_string())),
-                session_car_name: Arc::new(Mutex::new("".to_string())),
+                telemetry: TelemetryRuntime::default(),
             });
 
             Ok(())
