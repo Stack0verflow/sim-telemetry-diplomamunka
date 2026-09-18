@@ -425,7 +425,7 @@ export class Dashboard implements OnInit {
         const selectedGameId = this.getSelectedGameIdForTraining();
 
         if (!selectedGameId || options.length === 0) {
-            return '';
+            return '-';
         }
 
         const classesByCarId = new Map(
