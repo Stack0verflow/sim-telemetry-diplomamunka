@@ -509,7 +509,7 @@ describe('Dashboard', () => {
         expect(component.getPreferredCarClass()).toBe('GT2');
 
         component.selectedGameForTraining = 'Missing';
-        expect(component.getPreferredCarClass()).toBe('');
+        expect(component.getPreferredCarClass()).toBe('-');
     });
 
     it('logs initialization failures and always releases the loading screen', async () => {

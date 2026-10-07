@@ -655,7 +655,7 @@ describe('Training', () => {
         component.selectedGame = 'Missing Game';
         expect(component.getSelectedGameId()).toBeUndefined();
         expect(component.getCarClassOptions()).toEqual([]);
-        expect(component.getPreferredCarClass()).toBe('');
+        expect(component.getPreferredCarClass()).toBe('-');
 
         component.games.push({
             id: 'unsupported-game',
@@ -665,7 +665,7 @@ describe('Training', () => {
         });
         component.selectedGame = 'Unsupported Game';
         expect(component.getCarClassOptions()).toEqual([]);
-        expect(component.getPreferredCarClass()).toBe('');
+        expect(component.getPreferredCarClass()).toBe('-');
     });
 
     it('ignores unrelated or unknown cars when choosing a preferred class', async () => {
