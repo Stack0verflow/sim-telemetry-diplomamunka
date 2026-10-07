@@ -1,5 +1,6 @@
-import { Component, inject } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, Component, inject, Injector } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet, Scroll } from '@angular/router';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { filter, take } from 'rxjs';
 import { Menu } from './shared/menu/menu';
@@ -14,6 +15,8 @@ import { AppInitialization } from './shared/services/app-initialization';
 export class AppComponent {
     readonly appInitialization = inject(AppInitialization);
     readonly router = inject(Router);
+    private readonly document = inject(DOCUMENT);
+    private readonly injector = inject(Injector);
 
     constructor() {
         // the dashboard page keeps the startup overlay visible until its own data is ready
@@ -34,6 +37,28 @@ export class AppComponent {
                 if (path !== '/dashboard') {
                     this.appInitialization.finishLoading();
                 }
+            });
+
+        // listen for scroll events to handle anchor navigation
+        this.router.events
+            .pipe(filter((event): event is Scroll => event instanceof Scroll))
+            .subscribe((event) => {
+                // if there is no anchor, do nothing
+                if (!event.anchor) {
+                    return;
+                }
+
+                // if there is an anchor, scroll to it after the next render
+                const anchor = event.anchor;
+                afterNextRender(
+                    () => {
+                        this.document.getElementById(anchor)?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                        });
+                    },
+                    { injector: this.injector },
+                );
             });
     }
 }
