@@ -18,8 +18,14 @@
         <a routerLink="setups" routerLinkActive="selected"><mat-icon>build</mat-icon><span>Setup Manager</span></a>
         <a routerLink="settings" routerLinkActive="selected"><mat-icon>settings</mat-icon><span>Settings</span></a>
     </nav>
-    <section id="user" class="bg-2">
+    <a
+        id="user"
+        class="bg-2"
+        routerLink="/settings"
+        fragment="account-sync"
+        aria-label="Open Account & Sync settings"
+    >
         <img id="profile-picture" src="assets/profile-default.png" alt="Profile picture" />
-        <p class="font-small">{{ username }}</p>
-    </section>
+        <p class="font-small">{{ username() }}</p>
+    </a>
 </div>
