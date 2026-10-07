@@ -1,4 +1,6 @@
 export const environment = {
+    apiBaseUrl: 'http://localhost:3000/api',
+    apiAuthUrl: 'http://localhost:3000/api/auth',
     developerTools: true,
     layoutOffsets: [
         {
