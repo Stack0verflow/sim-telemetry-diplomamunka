@@ -1,3 +1,28 @@
+export interface User {
+    id: string;
+    username: string;
+    email: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface LoginRequest {
+    username: string;
+    password: string;
+}
+
+export interface ApiError {
+    error: {
+        code: string;
+        message: string;
+        field?: string;
+    };
+}
+
+export interface AuthResponse {
+    user: User;
+}
+
 export const UNITS = ['metric', 'imperial'] as const;
 export type Unit = (typeof UNITS)[number];
 

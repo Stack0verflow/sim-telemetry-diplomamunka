@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, Signal, signal } from '@angular/core';
 import { Card } from '../../shared/elements/card/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -32,6 +32,8 @@ import {
     SETUP_VISIBILITIES,
     SamplingRateText,
     SAMPLING_RATE_DISPLAY_TEXTS,
+    ApiError,
+    User as UserModel,
 } from '../../shared/interfaces/User';
 import { Game as GameService } from '../../shared/services/game';
 import { User as UserService } from '../../shared/services/user';
@@ -39,8 +41,16 @@ import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
 import { Game } from '../../shared/interfaces/Game';
 import { Common } from '../../shared/services/common';
 import { Startup } from '../../shared/services/startup';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
+import { Auth } from '../../shared/services/auth';
+import {
+    FormControl,
+    FormGroup,
+    ReactiveFormsModule,
+    Validators,
+} from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
     selector: 'app-settings',
@@ -55,13 +65,14 @@ import { environment } from '../../../environments/environment';
         Selector,
         CapitalizePipe,
         RouterLink,
+        ReactiveFormsModule,
     ],
     templateUrl: './settings.html',
     styleUrl: './settings.scss',
 })
 export class Settings implements OnInit {
     developerToolsEnabled = environment.developerTools;
-    currentUser = null;
+    readonly currentUser: Signal<UserModel | null>;
     games: Game[] = [];
     showManualGameForm: boolean = false;
     selectedManualGameId: string | null = null;
@@ -91,12 +102,31 @@ export class Settings implements OnInit {
 
     hasUnsavedChanges = false;
 
+    protected readonly passwordHidden = signal(true);
+    protected readonly loginProcess = signal(false);
+    protected readonly editingGuestUsername = signal(false);
+
+    protected readonly loginForm = new FormGroup({
+        username: new FormControl('', {
+            nonNullable: true,
+            validators: [Validators.required, Validators.minLength(5)],
+        }),
+        password: new FormControl('', {
+            nonNullable: true,
+            validators: [Validators.required, Validators.minLength(8)],
+        }),
+    });
+
     constructor(
         private commonService: Common,
+        private authService: Auth,
         private gameService: GameService,
         private startupService: Startup,
         private userService: UserService,
+        private router: Router,
     ) {
+        this.currentUser = this.authService.currentUser;
+
         const settings = this.userService.getSettings();
         this.settings = { ...settings };
         this.savedSettings = { ...settings };
@@ -406,5 +436,48 @@ export class Settings implements OnInit {
     // checks if the given value is a setup visibility
     isSetupVisibility(value: string): value is SetupVisibility {
         return this.setupVisibilityOptions.includes(value as SetupVisibility);
+    }
+
+    startLoginProcess(): void {
+        this.loginProcess.update(() => true);
+    }
+
+    editGuestUsername(): void {
+        this.editingGuestUsername.update(() => true);
+    }
+
+    login(): void {
+        if (this.loginForm.valid) {
+            this.authService.login(this.loginForm.getRawValue()).subscribe({
+                next: (user) => {
+                    if (user) {
+                        this.commonService.openSnackBar(
+                            'Login successful',
+                            'success',
+                        );
+                        void this.router.navigate(['/dashboard']);
+                    }
+                },
+                error: (httpError: HttpErrorResponse) => {
+                    const apiError = httpError.error as ApiError;
+                    const message = apiError.error?.message ?? 'Login failed';
+
+                    console.error(httpError);
+                    this.commonService.openSnackBar(message, 'error');
+                },
+            });
+        }
+    }
+
+    logout(): void {
+        this.authService.logout().subscribe({
+            error: (httpError: HttpErrorResponse) => {
+                const apiError = httpError.error as ApiError | undefined;
+                const message = apiError?.error?.message ?? 'Logout failed';
+
+                console.error(httpError);
+                this.commonService.openSnackBar(message, 'error');
+            },
+        });
     }
 }

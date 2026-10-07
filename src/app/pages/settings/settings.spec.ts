@@ -1,8 +1,16 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { Game } from '../../shared/interfaces/Game';
 import {
     DEFAULT_USER_SETTINGS,
+    User as UserModel,
     UserSettings,
 } from '../../shared/interfaces/User';
+import { Auth } from '../../shared/services/auth';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Startup } from '../../shared/services/startup';
@@ -10,11 +18,22 @@ import { User } from '../../shared/services/user';
 import { Settings } from './settings';
 
 describe('Settings', () => {
+    let authService: jasmine.SpyObj<Auth>;
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<GameService>;
+    let router: jasmine.SpyObj<Router>;
     let startupService: jasmine.SpyObj<Startup>;
     let userService: jasmine.SpyObj<User>;
+    let currentUserState: WritableSignal<UserModel | null>;
     let initialSettings: UserSettings;
+
+    const authenticatedUser: UserModel = {
+        id: 'user-1',
+        username: 'Driver',
+        email: 'driver@example.com',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+    };
 
     const installedGame: Game = {
         id: 'installed',
@@ -46,14 +65,47 @@ describe('Settings', () => {
     function createComponent(): Settings {
         return new Settings(
             commonService,
+            authService,
             gameService,
             startupService,
             userService,
+            router,
         );
+    }
+
+    /**
+     * Renders the `Settings` component.
+     * @returns A promise that resolves to the component fixture for the `Settings` component.
+     */
+    async function renderComponent(): Promise<ComponentFixture<Settings>> {
+        await TestBed.configureTestingModule({
+            imports: [Settings],
+            providers: [
+                provideNoopAnimations(),
+                provideRouter([]),
+                { provide: Auth, useValue: authService },
+                { provide: Common, useValue: commonService },
+                { provide: GameService, useValue: gameService },
+                { provide: Startup, useValue: startupService },
+                { provide: User, useValue: userService },
+            ],
+        }).compileComponents();
+
+        const fixture = TestBed.createComponent(Settings);
+        fixture.detectChanges();
+
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        return fixture;
     }
 
     beforeEach(() => {
         initialSettings = { ...DEFAULT_USER_SETTINGS };
+        currentUserState = signal<UserModel | null>(null);
+        authService = jasmine.createSpyObj<Auth>('Auth', ['login', 'logout'], {
+            currentUser: currentUserState.asReadonly(),
+        });
         commonService = jasmine.createSpyObj<Common>('Common', [
             'openSnackBar',
         ]);
@@ -65,6 +117,7 @@ describe('Settings', () => {
         startupService = jasmine.createSpyObj<Startup>('Startup', [
             'setLaunchOnSystemStartup',
         ]);
+        router = jasmine.createSpyObj<Router>('Router', ['navigate']);
         userService = jasmine.createSpyObj<User>('User', [
             'getSettings',
             'getGuestUsername',
@@ -82,6 +135,12 @@ describe('Settings', () => {
             }),
         );
         startupService.setLaunchOnSystemStartup.and.resolveTo();
+        authService.login.and.returnValue(of(authenticatedUser));
+        authService.logout.and.callFake(() => {
+            currentUserState.set(null);
+            return of(void 0);
+        });
+        router.navigate.and.resolveTo(true);
         userService.getSettings.and.callFake(() => initialSettings);
         userService.getGuestUsername.and.returnValue('Guest Driver');
         userService.getAllowedTrainingIntensities.and.returnValue([
@@ -107,6 +166,93 @@ describe('Settings', () => {
             'dev',
         ]);
         expect(component.developerToolsEnabled).toBeTrue();
+    });
+
+    it('renders the authenticated profile and hides guest actions', async () => {
+        currentUserState.set(authenticatedUser);
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const profilePicture = element.querySelector<HTMLImageElement>(
+            '.account-profile-picture',
+        );
+
+        expect(profilePicture).not.toBeNull();
+        expect(profilePicture?.getAttribute('width')).toBe('100');
+        expect(profilePicture?.getAttribute('height')).toBe('100');
+        expect(element.textContent).toContain(authenticatedUser.username);
+        expect(element.textContent).toContain(authenticatedUser.email);
+        expect(element.textContent).toContain('Auto sync telemetry data');
+        expect(element.querySelector('#account-sync')).not.toBeNull();
+        expect(element.querySelector('.logout-button')).not.toBeNull();
+        expect(element.querySelector('.auth-form')).toBeNull();
+        expect(element.querySelector('.start-action-button')).toBeNull();
+        expect(
+            element.querySelector('.start-action-secondary-button'),
+        ).toBeNull();
+    });
+
+    it('renders login and guest username actions for guests', async () => {
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('.account-profile')).toBeNull();
+        expect(element.querySelector('#account-sync')).not.toBeNull();
+        expect(element.querySelector('.logout-button')).toBeNull();
+        expect(element.querySelector('.start-action-button')).not.toBeNull();
+        expect(
+            element.querySelector('.start-action-secondary-button'),
+        ).not.toBeNull();
+        expect(element.textContent).toContain('Log in to your profile');
+        expect(element.textContent).toContain('Edit guest username');
+    });
+
+    it('logs out and exposes the guest state', () => {
+        currentUserState.set(authenticatedUser);
+        const component = createComponent();
+
+        component.logout();
+
+        expect(authService.logout).toHaveBeenCalled();
+        expect(component.currentUser()).toBeNull();
+    });
+
+    it('preserves the user and reports logout errors', () => {
+        currentUserState.set(authenticatedUser);
+        authService.logout.and.returnValue(
+            throwError(
+                () =>
+                    new HttpErrorResponse({
+                        status: 500,
+                        error: {
+                            error: {
+                                code: 'logout_failed',
+                                message: 'Could not log out',
+                            },
+                        },
+                    }),
+            ),
+        );
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        component.logout();
+
+        expect(component.currentUser()).toBe(authenticatedUser);
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Could not log out',
+            'error',
+        );
+
+        authService.logout.and.returnValue(
+            throwError(() => new HttpErrorResponse({ status: 500 })),
+        );
+        component.logout();
+
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Logout failed',
+            'error',
+        );
     });
 
     it('starts loading on initialization and loads games', async () => {

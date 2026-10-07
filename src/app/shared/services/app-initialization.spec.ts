@@ -1,17 +1,21 @@
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
 import { DEFAULT_USER_SETTINGS } from '../interfaces/User';
 import { AppInitialization } from './app-initialization';
+import { Auth } from './auth';
 import { Game } from './game';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
 
 describe('AppInitialization', () => {
     let service: AppInitialization;
+    let authService: jasmine.SpyObj<Auth>;
     let gameService: jasmine.SpyObj<Game>;
     let startupService: jasmine.SpyObj<Startup>;
     let systemTrayService: jasmine.SpyObj<SystemTray>;
 
     beforeEach(() => {
+        authService = jasmine.createSpyObj<Auth>('Auth', ['me']);
         gameService = jasmine.createSpyObj<Game>('Game', [
             'initializeGameTracking',
         ]);
@@ -23,6 +27,7 @@ describe('AppInitialization', () => {
             'initializeCloseHandler',
         ]);
 
+        authService.me.and.returnValue(of(null));
         gameService.initializeGameTracking.and.resolveTo();
         startupService.initializeWindow.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -30,6 +35,7 @@ describe('AppInitialization', () => {
 
         TestBed.configureTestingModule({
             providers: [
+                { provide: Auth, useValue: authService },
                 { provide: Game, useValue: gameService },
                 { provide: Startup, useValue: startupService },
                 { provide: SystemTray, useValue: systemTrayService },
@@ -58,6 +64,7 @@ describe('AppInitialization', () => {
         flushMicrotasks();
 
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
+        expect(authService.me).toHaveBeenCalled();
         expect(startupService.initializeWindow).toHaveBeenCalledWith(false);
         expect(startupService.setLaunchOnSystemStartup).toHaveBeenCalledWith(
             false,
@@ -78,6 +85,22 @@ describe('AppInitialization', () => {
             'Failed to synchronize launch on system startup:',
             error,
         );
+        expect(gameService.initializeGameTracking).toHaveBeenCalled();
+    });
+
+    it('continues startup when restoring the authenticated user fails', async () => {
+        const error = new Error('Authentication unavailable');
+        authService.me.and.returnValue(throwError(() => error));
+        spyOn(console, 'error');
+
+        await service.initialize(DEFAULT_USER_SETTINGS);
+        await service.waitForStartup();
+
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to restore authenticated user:',
+            error,
+        );
+        expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
         expect(gameService.initializeGameTracking).toHaveBeenCalled();
     });
 
@@ -134,6 +157,7 @@ describe('AppInitialization', () => {
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalledTimes(
             1,
         );
+        expect(authService.me).toHaveBeenCalledTimes(1);
         expect(startupService.initializeWindow).toHaveBeenCalledTimes(1);
         expect(startupService.setLaunchOnSystemStartup).toHaveBeenCalledTimes(
             1,

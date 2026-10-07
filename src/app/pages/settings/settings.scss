@@ -297,7 +297,96 @@
     }
 }
 
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    --mat-form-field-outlined-caret-color: #{style-definitions.$main-color};
+    --mat-form-field-outlined-focus-label-text-color: #{style-definitions.$main-color};
+    --mat-form-field-outlined-focus-outline-color: #{style-definitions.$main-color};
+
+    mat-form-field {
+        width: 100%;
+    }
+}
+
+.account-profile {
+    display: flex;
+    align-items: center;
+    gap: style-definitions.$card-padding;
+
+    .account-profile-picture {
+        flex: 0 0 100px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .account-profile-details {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        gap: calc(style-definitions.$small-card-padding / 4);
+
+        p {
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .logout-button {
+        flex: 0 0 auto;
+        border-radius: style-definitions.$standard-border-radius;
+        background-color: style-definitions.$secondary-color !important;
+        color: style-definitions.$text-main-color !important;
+        font-size: var(--font-small);
+
+        &:hover {
+            background-color: style-definitions.$secondary-color-hover !important;
+        }
+    }
+}
+
+.auth-submit,
+.start-action-button,
+.start-action-secondary-button {
+    border-radius: style-definitions.$standard-border-radius;
+    background-color: style-definitions.$main-color !important;
+    color: style-definitions.$text-on-accent-color !important;
+    font-size: var(--font-small);
+
+    &:disabled {
+        background-color: style-definitions.$secondary-color !important;
+        opacity: 0.5;
+    }
+
+    &:hover {
+        background-color: style-definitions.$main-color-hover !important;
+    }
+}
+
+.start-action-secondary-button {
+    background-color: style-definitions.$secondary-color !important;
+
+    &:hover {
+        background-color: style-definitions.$secondary-color-hover !important;
+    }
+}
+
 /* media queries */
+@media (max-width: 600px) {
+    .account-profile {
+        flex-direction: column;
+        align-items: flex-start;
+
+        .logout-button {
+            width: 100%;
+        }
+    }
+}
+
 @media (min-width: 2050px) {
     #settings-section {
         align-items: center;

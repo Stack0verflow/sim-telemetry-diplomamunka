@@ -1,5 +1,7 @@
 import { Injectable, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { UserSettings } from '../interfaces/User';
+import { Auth } from './auth';
 import { Game } from './game';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
@@ -20,6 +22,7 @@ export class AppInitialization {
     readonly status = this.statusSignal.asReadonly();
 
     constructor(
+        private authService: Auth,
         private gameService: Game,
         private startupService: Startup,
         private systemTrayService: SystemTray,
@@ -45,6 +48,9 @@ export class AppInitialization {
 
         // start the initialization process for system integration tasks
         try {
+            await this.runStartupTask(async () => {
+                await firstValueFrom(this.authService.me());
+            }, 'Failed to restore authenticated user:');
             await this.runStartupTask(
                 () => this.systemTrayService.initializeCloseHandler(),
                 'Failed to initialize system tray close handling:',
