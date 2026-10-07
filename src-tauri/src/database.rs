@@ -60,7 +60,9 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             coaching_style TEXT NOT NULL DEFAULT 'balanced',
             training_plan_intensity TEXT NOT NULL DEFAULT 'medium',
             auto_sync_telemetry_data INTEGER NOT NULL DEFAULT 1,
-            sync_interval TEXT NOT NULL DEFAULT 'immediately'
+            sync_telemetry_interval TEXT NOT NULL DEFAULT 'immediately',
+            auto_sync_setups INTEGER NOT NULL DEFAULT 0,
+            synced_setup_visibility TEXT NOT NULL DEFAULT 'private'
         );
         CREATE TABLE IF NOT EXISTS games (
             id BLOB PRIMARY KEY,

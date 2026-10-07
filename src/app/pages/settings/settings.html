@@ -391,7 +391,7 @@
                     <div>
                         <h3 class="font-small text-no-margin">Auto sync telemetry data</h3>
                         <p class="font-label text-secondary text-no-margin">
-                            Automatically upload sessions to the cloud
+                            Automatically upload sessions and laps to the cloud
                         </p>
                     </div>
                     <mat-slide-toggle
@@ -403,16 +403,45 @@
 
                 @if (settings.auto_sync_telemetry_data) {
                     <div>
-                        <h3 class="font-small text-no-margin">Sync interval</h3>
+                        <h3 class="font-small text-no-margin">Telemetry sync interval</h3>
                         <app-selector
                             [options]="syncIntervalOptions"
-                            [selectedOption]="settings.sync_interval"
+                            [selectedOption]="settings.sync_telemetry_interval"
                             (selectedChange)="updateSyncInterval($event)"
                         ></app-selector>
                     </div>
                 }
+
+                <div class="toggle-setting">
+                    <div>
+                        <h3 class="font-small text-no-margin">Auto sync setups</h3>
+                        <p class="font-label text-secondary text-no-margin">
+                            Automatically upload setups to the cloud on every app launch. If you use multiple devices, it is important to note that
+                            this may overwrite setups from other devices. If you're not sure whether to enable this, consider turning it off.
+                        </p>
+                    </div>
+                    <mat-slide-toggle
+                        aria-label="Auto sync setups"
+                        [checked]="settings.auto_sync_setups"
+                        (change)="updateSetting('auto_sync_setups', $event.checked)"
+                    ></mat-slide-toggle>
+                </div>
+
+                <div>
+                    <h3 class="font-small text-no-margin">Synced setup visibility</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                            Set the visibility of your synced setups. This is used for future synchronizations.
+                        </p>
+                    <app-selector
+                        [options]="setupVisibilityOptions"
+                        [selectedOption]="settings.synced_setup_visibility"
+                        (selectedChange)="updateSetupVisibility($event)"
+                    ></app-selector>
+                </div>
             } @else {
-                <p class="font-small text-no-margin">Log in to your profile to access community features and data sync. However, you can customize your guest username in the meantime.</p>
+                <p class="font-small text-no-margin">
+                    Log in to your profile to access community features and data sync. However, you can customize your guest username in the meantime.
+                </p>
                 <mat-form-field
                     class="input-field"
                     appearance="outline"

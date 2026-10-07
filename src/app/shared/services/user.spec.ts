@@ -39,7 +39,9 @@ describe('User', () => {
         coaching_style: 'analytical',
         training_plan_intensity: 'intense',
         auto_sync_telemetry_data: false,
-        sync_interval: 'immediately',
+        sync_telemetry_interval: 'immediately',
+        auto_sync_setups: true,
+        synced_setup_visibility: 'private',
     };
 
     beforeEach(() => {
@@ -105,7 +107,9 @@ describe('User', () => {
             coaching_style: 'balanced',
             training_plan_intensity: 'medium',
             auto_sync_telemetry_data: true,
-            sync_interval: 'immediately',
+            sync_telemetry_interval: 'immediately',
+            auto_sync_setups: false,
+            synced_setup_visibility: 'private',
         });
         expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
             settings,

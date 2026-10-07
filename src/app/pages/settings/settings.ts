@@ -26,9 +26,10 @@ import {
     FeedbackDetail,
     FEEDBACK_DETAILS,
     TrainingIntensity,
-    TRAINING_INTENSITIES,
     SyncInterval,
-    SYNC_INTERVALS,
+    SYNC_TELEMETRY_INTERVALS,
+    SetupVisibility,
+    SETUP_VISIBILITIES,
     SamplingRateText,
     SAMPLING_RATE_DISPLAY_TEXTS,
 } from '../../shared/interfaces/User';
@@ -80,7 +81,8 @@ export class Settings implements OnInit {
     coachingStyleOptions: CoachingStyle[] = [...COACHING_STYLES];
     feedbackDetailOptions: FeedbackDetail[] = [...FEEDBACK_DETAILS];
     trainingPlanIntensityOptions: TrainingIntensity[] = [];
-    syncIntervalOptions: SyncInterval[] = [...SYNC_INTERVALS];
+    syncIntervalOptions: SyncInterval[] = [...SYNC_TELEMETRY_INTERVALS];
+    setupVisibilityOptions: SetupVisibility[] = [...SETUP_VISIBILITIES];
 
     // settings is the current state of the settings in the UI,
     // savedSettings is the state of the settings when they were last saved
@@ -312,7 +314,13 @@ export class Settings implements OnInit {
 
     updateSyncInterval(value: string): void {
         if (this.isSyncInterval(value)) {
-            this.updateSetting('sync_interval', value);
+            this.updateSetting('sync_telemetry_interval', value);
+        }
+    }
+
+    updateSetupVisibility(value: string): void {
+        if (this.isSetupVisibility(value)) {
+            this.updateSetting('synced_setup_visibility', value);
         }
     }
 
@@ -393,5 +401,10 @@ export class Settings implements OnInit {
     // checks if the given value is a sync interval
     isSyncInterval(value: string): value is SyncInterval {
         return this.syncIntervalOptions.includes(value as SyncInterval);
+    }
+
+    // checks if the given value is a setup visibility
+    isSetupVisibility(value: string): value is SetupVisibility {
+        return this.setupVisibilityOptions.includes(value as SetupVisibility);
     }
 }

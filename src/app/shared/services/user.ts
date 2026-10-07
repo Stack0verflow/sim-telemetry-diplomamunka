@@ -10,7 +10,8 @@ import {
     FONT_SIZE_DEFINITIONS,
     LANGUAGES,
     SAMPLING_RATES,
-    SYNC_INTERVALS,
+    SETUP_VISIBILITIES,
+    SYNC_TELEMETRY_INTERVALS,
     Theme,
     THEMES,
     TRAINING_INTENSITIES,
@@ -221,10 +222,19 @@ export class User {
                 settings['auto_sync_telemetry_data'],
                 DEFAULT_USER_SETTINGS.auto_sync_telemetry_data,
             ),
-            sync_interval: this.fixedValueOrDefault(
-                settings['sync_interval'],
-                SYNC_INTERVALS,
-                DEFAULT_USER_SETTINGS.sync_interval,
+            sync_telemetry_interval: this.fixedValueOrDefault(
+                settings['sync_telemetry_interval'],
+                SYNC_TELEMETRY_INTERVALS,
+                DEFAULT_USER_SETTINGS.sync_telemetry_interval,
+            ),
+            auto_sync_setups: this.booleanOrDefault(
+                settings['auto_sync_setups'],
+                DEFAULT_USER_SETTINGS.auto_sync_setups,
+            ),
+            synced_setup_visibility: this.fixedValueOrDefault(
+                settings['synced_setup_visibility'],
+                SETUP_VISIBILITIES,
+                DEFAULT_USER_SETTINGS.synced_setup_visibility,
             ),
         };
     }

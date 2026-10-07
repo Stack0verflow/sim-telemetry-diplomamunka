@@ -380,7 +380,7 @@ describe('Settings', () => {
         expect(component.settings.coaching_style).toBe('analytical');
         expect(component.settings.feedback_detail_level).toBe('detailed');
         expect(component.settings.training_plan_intensity).toBe('intense');
-        expect(component.settings.sync_interval).toBe('daily');
+        expect(component.settings.sync_telemetry_interval).toBe('daily');
         expect(component.updateSetting).toHaveBeenCalledTimes(7);
         expect(component.hasUnsavedChanges).toBeTrue();
     });
