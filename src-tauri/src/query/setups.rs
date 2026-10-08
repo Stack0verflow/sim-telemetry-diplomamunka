@@ -271,6 +271,83 @@ mod tests {
     }
 
     #[test]
+    fn setup_sync_metadata_updates_are_atomic() {
+        let connection = database_with_connection();
+
+        save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
+        save_setup(&connection, make_setup("setup-2", Some("car-2"))).unwrap();
+
+        let state = state_with_connection(connection);
+
+        update_setup_sync_metadata(
+            &state,
+            vec![
+                SetupSyncMetadataUpdate {
+                    id: "setup-1".into(),
+                    is_synced: true,
+                    sync_excluded: false,
+                    sync_owner_id: Some("owner-1".into()),
+                    server_is_public: Some(true),
+                },
+                SetupSyncMetadataUpdate {
+                    id: "setup-2".into(),
+                    is_synced: true,
+                    sync_excluded: true,
+                    sync_owner_id: Some("owner-2".into()),
+                    server_is_public: Some(false),
+                },
+            ],
+        )
+        .unwrap();
+
+        let setups = get_all_setups(&state).unwrap();
+
+        let first = setups.iter().find(|setup| setup.id == "setup-1").unwrap();
+        assert!(first.is_synced);
+        assert!(!first.sync_excluded);
+        assert_eq!(first.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(first.server_is_public, Some(true));
+
+        let second = setups.iter().find(|setup| setup.id == "setup-2").unwrap();
+        assert!(second.is_synced);
+        assert!(second.sync_excluded);
+        assert_eq!(second.sync_owner_id.as_deref(), Some("owner-2"));
+        assert_eq!(second.server_is_public, Some(false));
+
+        let error = update_setup_sync_metadata(
+            &state,
+            vec![
+                SetupSyncMetadataUpdate {
+                    id: "setup-1".into(),
+                    is_synced: false,
+                    sync_excluded: true,
+                    sync_owner_id: None,
+                    server_is_public: None,
+                },
+                SetupSyncMetadataUpdate {
+                    id: "missing".into(),
+                    is_synced: false,
+                    sync_excluded: false,
+                    sync_owner_id: None,
+                    server_is_public: None,
+                },
+            ],
+        )
+        .unwrap_err();
+
+        assert!(error.contains("Setup not found: missing"));
+
+        let setups = get_all_setups(&state).unwrap();
+
+        // setup-1 should remain unchanged after the failed update attempt
+        let first = setups.iter().find(|setup| setup.id == "setup-1").unwrap();
+        assert!(first.is_synced);
+        assert!(!first.sync_excluded);
+        assert_eq!(first.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(first.server_is_public, Some(true));
+    }
+
+    #[test]
     fn setup_value_conversion_handles_empty_and_populated_values() {
         assert!(convert_values_to_values_without_ids(vec![]).is_empty());
 
