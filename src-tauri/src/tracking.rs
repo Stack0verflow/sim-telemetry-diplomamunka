@@ -1062,8 +1062,10 @@ fn calculate_setup_value_hash(mut values: Vec<SetupValueWithoutId>) -> String {
         // feed every identifying field into the hash
         write_hash_part(&mut hash, &value.category);
         write_hash_part(&mut hash, &value.key);
-        write_hash_part(&mut hash, value.unit.as_deref().unwrap_or(""));
         write_hash_part(&mut hash, &canonical_float_bits(value.value).to_string());
+        // feed the additional value and the unit into the hash if they exist
+        write_optional_hash_part(&mut hash, value.additional_value.as_deref());
+        write_optional_hash_part(&mut hash, value.unit.as_deref());
     }
 
     format!("{:016x}", hash)
@@ -1090,6 +1092,24 @@ fn write_hash_part(hash: &mut u64, value: &str) {
 
     *hash ^= 0xff;
     *hash = hash.wrapping_mul(FNV_PRIME);
+}
+
+/**
+ * Writes an optional part of the hash for a setup value.
+ *
+ * # Arguments
+ * * `hash` - The current hash value to update.
+ * * `value` - An optional string value to include in the hash. If `None`, a default value is used.
+ */
+fn write_optional_hash_part(hash: &mut u64, value: Option<&str>) {
+    // write a "0" if the value is None, otherwise write a "1" followed by the value
+    match value {
+        None => write_hash_part(hash, "0"),
+        Some(value) => {
+            write_hash_part(hash, "1");
+            write_hash_part(hash, value);
+        }
+    }
 }
 
 fn is_setup_already_in_database(
@@ -1587,7 +1607,7 @@ mod tests {
     }
 
     #[test]
-    fn setup_hash_is_stable_order_independent_and_normalizes_zero() {
+    fn setup_hash_is_stable_order_independent_and_normalizes_fields() {
         let first = make_setup_value("Tyres", "Pressure", 25.5, Some("psi"));
         let second = make_setup_value("Aero", "Wing", 3.0, None);
 
@@ -1596,8 +1616,58 @@ mod tests {
         assert_ne!(hash, calculate_setup_value_hash(vec![first]));
         assert_ne!(hash, calculate_setup_value_hash(vec![second]));
 
+        let base = make_setup_value("Tyres", "Pressure", 25.5, Some("psi"));
+        let mut different_category = base.clone();
+        different_category.category = "Suspension".to_string();
+        let mut different_key = base.clone();
+        different_key.key = "Camber".to_string();
+        let mut different_value = base.clone();
+        different_value.value = 26.0;
+        let mut different_additional_value = base.clone();
+        different_additional_value.additional_value = Some("front".to_string());
+        let mut different_unit = base.clone();
+        different_unit.unit = Some("bar".to_string());
+
+        let base_hash = calculate_setup_value_hash(vec![base.clone()]);
+        for changed in [
+            different_category,
+            different_key,
+            different_value,
+            different_additional_value,
+            different_unit,
+        ] {
+            assert_ne!(base_hash, calculate_setup_value_hash(vec![changed]));
+        }
+
+        let mut empty_additional_value = base.clone();
+        empty_additional_value.additional_value = Some(String::new());
+        assert_ne!(
+            base_hash,
+            calculate_setup_value_hash(vec![empty_additional_value])
+        );
+
+        let mut null_unit = base.clone();
+        null_unit.unit = None;
+        let mut empty_unit = null_unit.clone();
+        empty_unit.unit = Some(String::new());
+        assert_ne!(
+            calculate_setup_value_hash(vec![null_unit]),
+            calculate_setup_value_hash(vec![empty_unit])
+        );
+
+        let positive_zero = make_setup_value("Aero", "Wing", 0.0, None);
+        let negative_zero = make_setup_value("Aero", "Wing", -0.0, None);
+        assert_eq!(
+            calculate_setup_value_hash(vec![positive_zero]),
+            calculate_setup_value_hash(vec![negative_zero])
+        );
+
         assert_eq!(canonical_float_bits(-0.0), canonical_float_bits(0.0));
         assert_eq!(canonical_float_bits(1.5), 1.5_f32.to_bits());
+        assert_eq!(hash.len(), 16);
+        assert!(hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)));
 
         let mut direct_hash = 0xcbf29ce484222325_u64;
         write_hash_part(&mut direct_hash, "value");
