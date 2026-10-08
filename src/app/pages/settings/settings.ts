@@ -32,9 +32,9 @@ import {
     SETUP_VISIBILITIES,
     SamplingRateText,
     SAMPLING_RATE_DISPLAY_TEXTS,
-    ApiError,
     User as UserModel,
 } from '../../shared/interfaces/User';
+import { ApiError } from '../../shared/interfaces/Api';
 import { Game as GameService } from '../../shared/services/game';
 import { User as UserService } from '../../shared/services/user';
 import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';

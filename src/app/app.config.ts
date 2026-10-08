@@ -7,6 +7,7 @@ import {
     provideZoneChangeDetection,
 } from '@angular/core';
 import { provideRouter, withInMemoryScrolling } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
 
 import { routes } from './app.routes';
 import { AppInitialization } from './shared/services/app-initialization';
@@ -15,6 +16,7 @@ import { User } from './shared/services/user';
 export const appConfig: ApplicationConfig = {
     providers: [
         provideBrowserGlobalErrorListeners(),
+        provideHttpClient(),
         provideZoneChangeDetection({ eventCoalescing: true }),
         provideAppInitializer(() => {
             const appInitialization = inject(AppInitialization);

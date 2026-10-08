@@ -1,14 +1,11 @@
 import { Injectable, signal, computed } from '@angular/core';
-import { environment } from '../../../environments/environment.production';
+import { environment } from '../../../environments/environment';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
-import {
-    User as UserModel,
-    LoginRequest,
-    AuthResponse,
-} from '../interfaces/User';
+import { User as UserModel } from '../interfaces/User';
+import type { LoginRequest, AuthResponse } from '../interfaces/Api';
 
 @Injectable({
     providedIn: 'root',
