@@ -109,6 +109,17 @@ fn get_all_setups(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Setu
 
 #[tauri::command]
 /**
+ * Updates local synchronization metadata for one or more setups atomically.
+ */
+fn update_setup_sync_metadata(
+    state: tauri::State<'_, AppState>,
+    updates: Vec<structs::SetupSyncMetadataUpdate>,
+) -> Result<(), String> {
+    query::setups::update_setup_sync_metadata(state.inner(), updates)
+}
+
+#[tauri::command]
+/**
  * Retrieves all training plans from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
@@ -255,6 +266,7 @@ pub fn run() {
             get_all_track_layouts,
             get_all_sessions,
             get_all_setups,
+            update_setup_sync_metadata,
             get_all_training_plans,
             get_all_training_weeks,
             get_all_workouts,

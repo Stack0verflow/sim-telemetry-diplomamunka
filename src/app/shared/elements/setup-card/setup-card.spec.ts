@@ -20,6 +20,9 @@ describe('SetupCard', () => {
             created_at: '2026-09-01',
             last_updated_at: '2026-09-01',
             is_synced: false,
+            sync_excluded: false,
+            sync_owner_id: null,
+            server_is_public: null,
             source_path: '',
             values_hash: '',
             values: [

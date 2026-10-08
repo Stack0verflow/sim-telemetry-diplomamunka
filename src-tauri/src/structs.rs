@@ -112,9 +112,21 @@ pub struct Setup {
     pub created_at: String,
     pub last_updated_at: String,
     pub is_synced: bool,
+    pub sync_excluded: bool,
+    pub sync_owner_id: Option<String>,
+    pub server_is_public: Option<bool>,
     pub source_path: String,
     pub values_hash: String,
     pub values: Vec<SetupValueWithoutId>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct SetupSyncMetadataUpdate {
+    pub id: String,
+    pub is_synced: bool,
+    pub sync_excluded: bool,
+    pub sync_owner_id: Option<String>,
+    pub server_is_public: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Debug)]

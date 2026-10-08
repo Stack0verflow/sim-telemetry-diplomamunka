@@ -11,8 +11,19 @@ export interface Setup {
     created_at: string;
     last_updated_at: string;
     is_synced: boolean;
+    sync_excluded: boolean;
+    sync_owner_id: string | null;
+    server_is_public: boolean | null;
     source_path: string;
     values_hash: string;
 
     values: SetupValueWithoutId[];
+}
+
+export interface SetupSyncMetadataUpdate {
+    id: string;
+    is_synced: boolean;
+    sync_excluded: boolean;
+    sync_owner_id: string | null;
+    server_is_public: boolean | null;
 }

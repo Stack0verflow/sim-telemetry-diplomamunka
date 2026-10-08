@@ -55,7 +55,8 @@ pub(crate) fn database_with_connection() -> Connection {
          CREATE TABLE setups (
              id TEXT PRIMARY KEY, name TEXT, user_id TEXT, game_id TEXT, track_id TEXT, car_id TEXT,
              conditions TEXT, source_path TEXT, values_hash TEXT, created_at TEXT,
-             last_updated_at TEXT, is_synced INTEGER
+             last_updated_at TEXT, is_synced INTEGER, sync_excluded INTEGER,
+             sync_owner_id TEXT, server_is_public INTEGER
          );
          CREATE TABLE setup_values (
              setup_id TEXT, category TEXT, key TEXT, value REAL, additional_value TEXT, unit TEXT,
@@ -174,6 +175,9 @@ pub(crate) fn make_setup(id: &str, car_id: Option<&str>) -> Setup {
         created_at: "2026-01-01".into(),
         last_updated_at: "2026-01-02".into(),
         is_synced: false,
+        sync_excluded: false,
+        sync_owner_id: None,
+        server_is_public: None,
         source_path: "setup.json".into(),
         values_hash: "hash-1".into(),
         values: vec![SetupValueWithoutId {

@@ -1,12 +1,19 @@
 use rusqlite::{params, Connection};
 
-use crate::structs::{AppState, Setup, SetupValue, SetupValueWithoutId};
+use crate::structs::{
+    AppState, Setup, SetupSyncMetadataUpdate, SetupValue, SetupValueWithoutId,
+};
 
 pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
     let conn = state.db_connection.lock().unwrap();
 
     let mut statement = conn
-        .prepare("SELECT id, name, user_id, game_id, track_id, car_id, conditions, source_path, values_hash, created_at, last_updated_at, is_synced FROM setups")
+        .prepare(
+            "SELECT id, name, user_id, game_id, track_id, car_id, conditions,
+                    source_path, values_hash, created_at, last_updated_at, is_synced,
+                    sync_excluded, sync_owner_id, server_is_public
+             FROM setups",
+        )
         .map_err(|e| e.to_string())?;
 
     let mut setups = statement
@@ -24,6 +31,9 @@ pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
                 created_at: row.get(9)?,
                 last_updated_at: row.get(10)?,
                 is_synced: row.get(11)?,
+                sync_excluded: row.get(12)?,
+                sync_owner_id: row.get(13)?,
+                server_is_public: row.get(14)?,
                 values: vec![]
             })
         })
@@ -79,8 +89,14 @@ pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
                 values_hash,
                 created_at,
                 last_updated_at,
-                is_synced
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+                is_synced,
+                sync_excluded,
+                sync_owner_id,
+                server_is_public
+            ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                ?9, ?10, ?11, ?12, ?13, ?14, ?15
+            )"
         )
         .map_err(|e| e.to_string())?;
 
@@ -98,12 +114,62 @@ pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
             setup.created_at,
             setup.last_updated_at,
             i32::from(setup.is_synced),
+            i32::from(setup.sync_excluded),
+            setup.sync_owner_id,
+            setup.server_is_public,
         ))
         .map_err(|e| e.to_string())?;
 
     save_setup_values(conn, setup.id, setup.values)?;
 
     Ok(())
+}
+
+/**
+ * Updates the synchronization metadata for a list of setups in the database
+ *
+ * # Arguments
+ * * `state` - The application state containing the database connection.
+ * * `updates` - A vector of `SetupSyncMetadataUpdate` containing the updates to apply.
+ *
+ * # Returns
+ * * `Ok(())` if all updates were successfully applied, or the error occurred during the update process.
+ */
+pub fn update_setup_sync_metadata(
+    state: &AppState,
+    updates: Vec<SetupSyncMetadataUpdate>,
+) -> Result<(), String> {
+    let mut conn = state.db_connection.lock()
+        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction()
+        .map_err(|e| e.to_string())?;
+
+    for update in updates {
+        let updated_rows = transaction
+            .execute(
+                "UPDATE setups
+                 SET is_synced = ?1,
+                     sync_excluded = ?2,
+                     sync_owner_id = ?3,
+                     server_is_public = ?4
+                 WHERE id = ?5",
+                params![
+                    update.is_synced,
+                    update.sync_excluded,
+                    update.sync_owner_id,
+                    update.server_is_public,
+                    update.id,
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+
+        if updated_rows != 1 {
+            return Err(format!("Setup not found: {}", update.id));
+        }
+    }
+
+    transaction.commit()
+        .map_err(|e| e.to_string())
 }
 
 pub fn save_setup_values(conn: &Connection, setup_id: String, setup_values: Vec<SetupValueWithoutId>) -> Result<(), String> {
@@ -246,9 +312,10 @@ mod tests {
         connection.execute_batch("DROP TABLE setups; CREATE TABLE setups (
             id INTEGER, name TEXT, user_id TEXT, game_id TEXT, track_id TEXT, car_id TEXT,
             conditions TEXT, source_path TEXT, values_hash TEXT, created_at TEXT,
-            last_updated_at TEXT, is_synced INTEGER
+            last_updated_at TEXT, is_synced INTEGER, sync_excluded INTEGER,
+            sync_owner_id TEXT, server_is_public INTEGER
         ); INSERT INTO setups VALUES (1, 'Name', NULL, 'game-1', 'track-1', NULL, 'dry',
-            'setup.json', 'hash-1', 'now', 'now', 0);").unwrap();
+            'setup.json', 'hash-1', 'now', 'now', 0, 0, NULL, NULL);").unwrap();
 
         assert!(get_all_setups(&state_with_connection(connection)).is_err());
 

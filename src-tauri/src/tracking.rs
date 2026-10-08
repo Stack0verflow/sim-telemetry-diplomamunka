@@ -129,6 +129,9 @@ pub fn track_local_setups(conn: &Connection, detected_games: Vec<Game>) -> Resul
                 created_at: Utc::now().to_rfc3339(),
                 last_updated_at: Utc::now().to_rfc3339(),
                 is_synced: false,
+                sync_excluded: false,
+                sync_owner_id: None,
+                server_is_public: None,
                 source_path: source_path,
                 values_hash: loc_setup.values_hash,
                 values: loc_setup.values
@@ -1608,7 +1611,7 @@ mod tests {
         conn.execute(
             "INSERT INTO setups VALUES (
                 'setup-1', 'Setup', NULL, 'game-1', 'track-1', 'car-1', 'dry',
-                'setup.json', 'hash-car', '2026-01-01', '2026-01-01', 0
+                'setup.json', 'hash-car', '2026-01-01', '2026-01-01', 0, 0, NULL, NULL
             )",
             [],
         )
@@ -1616,7 +1619,7 @@ mod tests {
         conn.execute(
             "INSERT INTO setups VALUES (
                 'setup-2', 'Setup', NULL, 'game-1', 'track-1', NULL, 'dry',
-                'setup.svm', 'hash-null', '2026-01-01', '2026-01-01', 0
+                'setup.svm', 'hash-null', '2026-01-01', '2026-01-01', 0, 0, NULL, NULL
             )",
             [],
         )
