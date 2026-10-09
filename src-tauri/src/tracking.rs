@@ -21,7 +21,7 @@ use crate::structs;
 use structs::{AppState, Game, SeedGame, Setup, SetupValueWithoutId};
 
 use crate::query;
-use query::setups::{is_setup_in_database, save_setup};
+use query::setups::{get_setup_by_source_path, save_setup, update_setup_from_source};
 use query::tracks::get_track_by_abbreviation;
 
 #[cfg(windows)]
@@ -49,12 +49,12 @@ pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_ga
     // spawn a blocking task to track installed games and local setups
     // this is necessary to avoid blocking the main thread while performing potentially slow I/O operations
     tauri::async_runtime::spawn_blocking(move || {
-        let conn = db_connection.lock()
+        let mut conn = db_connection.lock()
             .map_err(|e| e.to_string())?;
 
         let detected_games = track_installed_games(&conn, auto_detect_games)?;
 
-        track_local_setups(&conn, detected_games)
+        track_local_setups(&mut conn, detected_games)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -81,7 +81,7 @@ pub fn track_installed_games(conn: &Connection, auto_detect_games: bool) -> Resu
     Ok(detected_games)
 }
 
-pub fn track_local_setups(conn: &Connection, detected_games: Vec<Game>) -> Result<(), String> {
+pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> Result<(), String> {
     let mut local_setups: Vec<LocalSetup> = Vec::new();
 
     for game in detected_games {
@@ -99,7 +99,6 @@ pub fn track_local_setups(conn: &Connection, detected_games: Vec<Game>) -> Resul
 
     //println!("full list of local setups: {:#?}", local_setups);
 
-    // if a setup is not in the database (by the values hash), then insert it
     for mut loc_setup in local_setups {
         // convert this ACC track id to the base track id, because we need the
         // track here, and does not care about the layout
@@ -107,39 +106,65 @@ pub fn track_local_setups(conn: &Connection, detected_games: Vec<Game>) -> Resul
             loc_setup.track_abbreviation = "nurburgring".to_string();
         }
         let track_id = get_track_by_abbreviation(conn, &loc_setup.track_abbreviation)?.id;
+        let source_path = canonical_setup_source_path(&loc_setup.file)?;
 
-        if !is_setup_already_in_database(
-            conn,
-            &loc_setup.game_id,
-            &track_id,
-            loc_setup.car_id.as_deref(),
-            &loc_setup.values_hash,
-        ) {
-            // create a new Setup object and save it
-            let source_path = loc_setup.file.to_string_lossy().to_string();
+        match get_setup_by_source_path(conn, &source_path)? {
+            Some(existing_setup) if existing_setup.values_hash == loc_setup.values_hash => {}
+            Some(existing_setup) => {
+                let setup = Setup {
+                    id: existing_setup.id,
+                    name: loc_setup.name,
+                    user_id: existing_setup.user_id,
+                    game_id: loc_setup.game_id,
+                    track_id,
+                    car_id: loc_setup.car_id,
+                    conditions: existing_setup.conditions,
+                    created_at: existing_setup.created_at,
+                    last_updated_at: Utc::now().to_rfc3339(),
+                    is_synced: false,
+                    sync_excluded: existing_setup.sync_excluded,
+                    sync_owner_id: existing_setup.sync_owner_id,
+                    server_is_public: existing_setup.server_is_public,
+                    source_path,
+                    values_hash: loc_setup.values_hash,
+                    values: loc_setup.values,
+                };
 
-            let setup = Setup {
-                id: Uuid::new_v4().to_string(),
-                name: loc_setup.name,
-                user_id: None,
-                game_id: loc_setup.game_id,
-                track_id: track_id,
-                car_id: loc_setup.car_id,
-                conditions: "dry".to_string(), // not supported
-                created_at: Utc::now().to_rfc3339(),
-                last_updated_at: Utc::now().to_rfc3339(),
-                is_synced: false,
-                sync_excluded: false,
-                sync_owner_id: None,
-                server_is_public: None,
-                source_path: source_path,
-                values_hash: loc_setup.values_hash,
-                values: loc_setup.values
-            };
+                println!(
+                    "updated setup: {}, {}, {}",
+                    setup.id, setup.name, setup.values_hash
+                );
 
-            println!("new setup: {}, {}, {}", setup.id, setup.name, setup.values_hash);
+                update_setup_from_source(conn, setup)?;
+            }
+            None => {
+                let timestamp = Utc::now().to_rfc3339();
+                let setup = Setup {
+                    id: Uuid::new_v4().to_string(),
+                    name: loc_setup.name,
+                    user_id: None,
+                    game_id: loc_setup.game_id,
+                    track_id,
+                    car_id: loc_setup.car_id,
+                    conditions: "dry".to_string(), // not supported
+                    created_at: timestamp.clone(),
+                    last_updated_at: timestamp,
+                    is_synced: false,
+                    sync_excluded: false,
+                    sync_owner_id: None,
+                    server_is_public: None,
+                    source_path,
+                    values_hash: loc_setup.values_hash,
+                    values: loc_setup.values,
+                };
 
-            save_setup(conn, setup)?;
+                println!(
+                    "new setup: {}, {}, {}",
+                    setup.id, setup.name, setup.values_hash
+                );
+
+                save_setup(conn, setup)?;
+            }
         }
     }
 
@@ -678,6 +703,26 @@ fn get_setup_value_hash_for_setup_file(setup_file: &PathBuf, game: &Game) -> (Ve
     (setup_values.clone(), calculate_setup_value_hash(setup_values))
 }
 
+/**
+ * Returns the canonicalized absolute path of the setup file.
+ *
+ * # Arguments
+ * * `setup_file` - The path to the setup file.
+ *
+ * # Returns
+ * The canonicalized absolute path of the setup file, or an error message if the process fails.
+ */
+fn canonical_setup_source_path(setup_file: &Path) -> Result<String, String> {
+    fs::canonicalize(setup_file)
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|e| {
+            format!(
+                "Failed to canonicalize setup path {}: {e}",
+                setup_file.display(),
+            )
+        })
+}
+
 fn parse_setup_file(setup_file: &PathBuf, game: &Game) -> Vec<SetupValueWithoutId> {
     let setup_values = match game.abbreviation.as_str() {
         "ACC" => parse_acc_setup(setup_file),
@@ -1112,16 +1157,6 @@ fn write_optional_hash_part(hash: &mut u64, value: Option<&str>) {
     }
 }
 
-fn is_setup_already_in_database(
-    conn: &Connection,
-    game_id: &str,
-    track_id: &str,
-    car_id: Option<&str>,
-    values_hash: &str,
-) -> bool {
-    is_setup_in_database(conn, game_id, track_id, car_id, values_hash).unwrap_or(false)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1377,7 +1412,7 @@ mod tests {
     }
 
     #[test]
-    fn local_lmu_setup_tracking_saves_each_values_hash_once() {
+    fn local_lmu_setup_tracking_saves_each_canonical_source_path_once() {
         let directory = temporary_directory();
         let settings = directory
             .join("UserData")
@@ -1386,13 +1421,14 @@ mod tests {
             .join("spa");
 
         fs::create_dir_all(&settings).unwrap();
-        fs::write(
-            settings.join("Race.svm"),
-            "metadata=ignored\n[GENERAL]\nFuelSetting=20//litres\n[SUSPENSION]\nSpringRate=(1,2)",
-        )
-        .unwrap();
+        let setup_contents =
+            "metadata=ignored\n[GENERAL]\nFuelSetting=20//litres\n[SUSPENSION]\nSpringRate=(1,2)";
+        let race_path = settings.join("Race.svm");
+        let qualifying_path = settings.join("Qualifying.svm");
+        fs::write(&race_path, setup_contents).unwrap();
+        fs::write(&qualifying_path, setup_contents).unwrap();
 
-        let conn = database_with_connection();
+        let mut conn = database_with_connection();
         conn.execute(
             "CREATE TABLE tracks (id TEXT PRIMARY KEY, name TEXT, abbreviation TEXT, is_clockwise INTEGER)",
             [],
@@ -1405,23 +1441,136 @@ mod tests {
         .unwrap();
 
         let lmu_game = make_game("game-1", "LMU", Some(&directory));
-        assert_eq!(track_local_setup_files_for_game(&lmu_game).len(), 1);
+        assert_eq!(track_local_setup_files_for_game(&lmu_game).len(), 2);
 
-        track_local_setups(&conn, vec![lmu_game.clone()]).unwrap();
-        track_local_setups(&conn, vec![lmu_game]).unwrap();
+        track_local_setups(&mut conn, vec![lmu_game.clone()]).unwrap();
 
+        let race_source_path = canonical_setup_source_path(&race_path).unwrap();
+        let original = get_setup_by_source_path(&conn, &race_source_path)
+            .unwrap()
+            .unwrap();
+        conn.execute(
+            "UPDATE setups
+             SET created_at = '2025-01-01',
+                 last_updated_at = '2025-01-02',
+                 is_synced = 1,
+                 sync_excluded = 1,
+                 sync_owner_id = 'owner-1',
+                 server_is_public = 1
+             WHERE id = ?1",
+            [original.id.as_str()],
+        )
+        .unwrap();
+
+        track_local_setups(&mut conn, vec![lmu_game]).unwrap();
+
+        let unchanged = get_setup_by_source_path(&conn, &race_source_path)
+            .unwrap()
+            .unwrap();
         let setup_count: i64 = conn
             .query_row("SELECT COUNT(*) FROM setups", [], |row| row.get(0))
             .unwrap();
         let value_count: i64 = conn
             .query_row("SELECT COUNT(*) FROM setup_values", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(setup_count, 1);
-        assert_eq!(value_count, 3);
+
+        assert_eq!(setup_count, 2);
+        assert_eq!(value_count, 6);
+        assert_eq!(unchanged.id, original.id);
+        assert_eq!(unchanged.created_at, "2025-01-01");
+        assert_eq!(unchanged.last_updated_at, "2025-01-02");
+        assert!(unchanged.is_synced);
+        assert!(unchanged.sync_excluded);
+        assert_eq!(unchanged.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(unchanged.server_is_public, Some(true));
 
         assert!(track_lmu_setups(&make_game("missing", "LMU", None)).is_empty());
         assert!(track_local_setup_files_for_game(&make_game("other", "OTHER", None)).is_empty());
-        assert!(track_local_setups(&conn, vec![]).is_ok());
+        assert!(track_local_setups(&mut conn, vec![]).is_ok());
+
+        // clean up the temporary directory after the test
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn local_setup_tracking_updates_changed_files_without_replacing_identity() {
+        let directory = temporary_directory();
+        let settings = directory
+            .join("UserData")
+            .join("player")
+            .join("Settings")
+            .join("spa");
+        let setup_path = settings.join("Race.svm");
+
+        fs::create_dir_all(&settings).unwrap();
+        fs::write(
+            &setup_path,
+            "[GENERAL]\nFuelSetting=20//litres\n[SUSPENSION]\nSpringRate=(1,2)",
+        )
+        .unwrap();
+
+        let mut conn = database_with_connection();
+        conn.execute(
+            "CREATE TABLE tracks (id TEXT PRIMARY KEY, name TEXT, abbreviation TEXT, is_clockwise INTEGER)",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)",
+            [],
+        )
+        .unwrap();
+
+        let lmu_game = make_game("game-1", "LMU", Some(&directory));
+        track_local_setups(&mut conn, vec![lmu_game.clone()]).unwrap();
+
+        let source_path = canonical_setup_source_path(&setup_path).unwrap();
+        let original = get_setup_by_source_path(&conn, &source_path)
+            .unwrap()
+            .unwrap();
+
+        conn.execute(
+            "UPDATE setups
+             SET user_id = 'local-user',
+                 created_at = '2025-01-01',
+                 last_updated_at = '2025-01-02',
+                 is_synced = 1,
+                 sync_excluded = 1,
+                 sync_owner_id = 'owner-1',
+                 server_is_public = 1
+             WHERE id = ?1",
+            [original.id.as_str()],
+        )
+        .unwrap();
+
+        fs::write(&setup_path, "[GENERAL]\nFuelSetting=30//litres").unwrap();
+        track_local_setups(&mut conn, vec![lmu_game]).unwrap();
+
+        let updated = get_setup_by_source_path(&conn, &source_path)
+            .unwrap()
+            .unwrap();
+        let setup_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM setups", [], |row| row.get(0))
+            .unwrap();
+        let value_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM setup_values WHERE setup_id = ?1",
+                [updated.id.as_str()],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        assert_eq!(setup_count, 1);
+        assert_eq!(updated.id, original.id);
+        assert_eq!(updated.created_at, "2025-01-01");
+        assert_eq!(updated.user_id.as_deref(), Some("local-user"));
+        assert!(!updated.is_synced);
+        assert!(updated.sync_excluded);
+        assert_eq!(updated.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(updated.server_is_public, Some(true));
+        assert_ne!(updated.values_hash, original.values_hash);
+        assert_ne!(updated.last_updated_at, "2025-01-02");
+        assert_eq!(value_count, 1);
 
         // clean up the temporary directory after the test
         fs::remove_dir_all(directory).unwrap();
@@ -1675,56 +1824,4 @@ mod tests {
         assert_ne!(direct_hash, 0xcbf29ce484222325_u64);
     }
 
-    #[test]
-    fn setup_database_lookup_handles_matches_misses_null_cars_and_errors() {
-        let conn = database_with_connection();
-        conn.execute(
-            "INSERT INTO setups VALUES (
-                'setup-1', 'Setup', NULL, 'game-1', 'track-1', 'car-1', 'dry',
-                'setup.json', 'hash-car', '2026-01-01', '2026-01-01', 0, 0, NULL, NULL
-            )",
-            [],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO setups VALUES (
-                'setup-2', 'Setup', NULL, 'game-1', 'track-1', NULL, 'dry',
-                'setup.svm', 'hash-null', '2026-01-01', '2026-01-01', 0, 0, NULL, NULL
-            )",
-            [],
-        )
-        .unwrap();
-
-        assert!(is_setup_already_in_database(
-            &conn,
-            "game-1",
-            "track-1",
-            Some("car-1"),
-            "hash-car"
-        ));
-        assert!(is_setup_already_in_database(
-            &conn,
-            "game-1",
-            "track-1",
-            None,
-            "hash-null"
-        ));
-        assert!(!is_setup_already_in_database(
-            &conn,
-            "game-1",
-            "track-1",
-            Some("other"),
-            "hash-car"
-        ));
-
-        let missing_table = Connection::open_in_memory().unwrap();
-
-        assert!(!is_setup_already_in_database(
-            &missing_table,
-            "game-1",
-            "track-1",
-            None,
-            "hash"
-        ));
-    }
 }

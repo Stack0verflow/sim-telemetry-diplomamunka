@@ -1,9 +1,48 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::structs::{
     AppState, Setup, SetupSyncMetadataUpdate, SetupValue, SetupValueWithoutId,
 };
 
+/**
+ * Converts a database row into a `Setup` struct.
+ *
+ * # Arguments
+ * * `row` - A reference to the database row to convert.
+ *
+ * # Returns
+ * A `Result` containing the `Setup` struct if successful, or an error if the conversion fails.
+ */
+fn setup_from_row(row: &Row<'_>) -> rusqlite::Result<Setup> {
+    Ok(Setup {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        user_id: row.get(2)?,
+        game_id: row.get(3)?,
+        track_id: row.get(4)?,
+        car_id: row.get(5)?,
+        conditions: row.get(6)?,
+        source_path: row.get(7)?,
+        values_hash: row.get(8)?,
+        created_at: row.get(9)?,
+        last_updated_at: row.get(10)?,
+        is_synced: row.get(11)?,
+        sync_excluded: row.get(12)?,
+        sync_owner_id: row.get(13)?,
+        server_is_public: row.get(14)?,
+        values: vec![],
+    })
+}
+
+/**
+ * Retrieves all setups from the database.
+ *
+ * # Arguments
+ * * `state` - A reference to the application state containing the database connection.
+ *
+ * # Returns
+ * A `Result` containing a vector of `Setup` structs if successful, or an error message if the query fails.
+ */
 pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
     let conn = state.db_connection.lock().unwrap();
 
@@ -17,26 +56,7 @@ pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
         .map_err(|e| e.to_string())?;
 
     let mut setups = statement
-        .query_map([], |row| {
-            Ok(Setup {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                user_id: row.get(2)?,
-                game_id: row.get(3)?,
-                track_id: row.get(4)?,
-                car_id: row.get(5)?,
-                conditions: row.get(6)?,
-                source_path: row.get(7)?,
-                values_hash: row.get(8)?,
-                created_at: row.get(9)?,
-                last_updated_at: row.get(10)?,
-                is_synced: row.get(11)?,
-                sync_excluded: row.get(12)?,
-                sync_owner_id: row.get(13)?,
-                server_is_public: row.get(14)?,
-                values: vec![]
-            })
-        })
+        .query_map([], setup_from_row)
         .map_err(|e| e.to_string())?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
@@ -50,28 +70,22 @@ pub fn get_all_setups(state: &AppState) -> Result<Vec<Setup>, String> {
     Ok(setups)
 }
 
-pub fn is_setup_in_database(
+pub fn get_setup_by_source_path(
     conn: &Connection,
-    game_id: &str,
-    track_id: &str,
-    car_id: Option<&str>,
-    values_hash: &str,
-) -> Result<bool, String> {
-    let count: i64 = conn
+    source_path: &str,
+) -> Result<Option<Setup>, String> {
+    conn
         .query_row(
-            "SELECT COUNT(*) FROM setups WHERE game_id = ?1
-            AND track_id = ?2
-            AND (
-                (car_id IS NULL AND ?3 IS NULL)
-                OR car_id = ?3
-            )
-            AND values_hash = ?4",
-            params![game_id, track_id, car_id, values_hash],
-            |row| row.get(0),
+            "SELECT id, name, user_id, game_id, track_id, car_id, conditions,
+                    source_path, values_hash, created_at, last_updated_at, is_synced,
+                    sync_excluded, sync_owner_id, server_is_public
+             FROM setups
+             WHERE source_path = ?1",
+            [source_path],
+            setup_from_row,
         )
-        .map_err(|e| e.to_string())?;
-
-    Ok(count > 0)
+        .optional()
+        .map_err(|e| e.to_string())
 }
 
 pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
@@ -123,6 +137,67 @@ pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
     save_setup_values(conn, setup.id, setup.values)?;
 
     Ok(())
+}
+
+/**
+ * Updates an existing setup in the database based on its source path.
+ *
+ * # Arguments
+ * * `conn` - A reference to the database connection.
+ * * `setup` - The `Setup` struct containing the updated setup information.
+ *
+ * # Returns
+ * * `Ok(())` if the update was successful, or an error message if the update failed.
+ */
+pub fn update_setup_from_source(
+    conn: &mut Connection,
+    setup: Setup,
+) -> Result<(), String> {
+    let transaction = conn.transaction()
+        .map_err(|e| e.to_string())?;
+
+    let updated_rows = transaction
+        .execute(
+            "UPDATE setups
+            SET name = ?1,
+                game_id = ?2,
+                track_id = ?3,
+                car_id = ?4,
+                source_path = ?5,
+                values_hash = ?6,
+                last_updated_at = ?7,
+                is_synced = 0
+            WHERE id = ?8",
+            params![
+                setup.name,
+                setup.game_id,
+                setup.track_id,
+                setup.car_id,
+                setup.source_path,
+                setup.values_hash,
+                setup.last_updated_at,
+                setup.id,
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+
+    if updated_rows != 1 {
+        return Err(format!("Setup not found: {}", setup.id));
+    }
+
+    // delete existing setup values
+    transaction
+        .execute(
+            "DELETE FROM setup_values WHERE setup_id = ?1",
+            [setup.id.as_str()],
+        )
+        .map_err(|e| e.to_string())?;
+
+    // save the new setup values
+    save_setup_values(&transaction, setup.id, setup.values)?;
+
+    transaction.commit()
+        .map_err(|e| e.to_string())
 }
 
 /**
@@ -246,15 +321,24 @@ mod tests {
     use crate::query::test_support::{database_with_connection, make_setup, state_with_connection};
 
     #[test]
-    fn setup_round_trip_reads_values_and_matches_nullable_car_id() {
+    fn setup_round_trip_reads_values_and_finds_source_paths() {
         let connection = database_with_connection();
-        save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
+        let first_setup = make_setup("setup-1", Some("car-1"));
+        let first_source_path = first_setup.source_path.clone();
+
+        save_setup(&connection, first_setup).unwrap();
         save_setup(&connection, make_setup("setup-2", None)).unwrap();
 
-        assert!(is_setup_in_database(&connection, "game-1", "track-1", Some("car-1"), "hash-1").unwrap());
-        assert!(is_setup_in_database(&connection, "game-1", "track-1", None, "hash-1").unwrap());
-        assert!(!is_setup_in_database(&connection, "game-1", "other-track", None, "hash-1").unwrap());
-        assert!(!is_setup_in_database(&connection, "game-1", "track-1", Some("car-2"), "hash-1").unwrap());
+        assert_eq!(
+            get_setup_by_source_path(&connection, &first_source_path)
+                .unwrap()
+                .unwrap()
+                .id,
+            "setup-1",
+        );
+        assert!(get_setup_by_source_path(&connection, "missing.json")
+            .unwrap()
+            .is_none());
 
         let all = get_all_setups(&state_with_connection(connection)).unwrap();
         assert_eq!(all.len(), 2);
@@ -268,6 +352,120 @@ mod tests {
         assert_eq!(first.values[0].key, "pressure");
         assert_eq!(first.values[0].value, 25.5);
         assert_eq!(first.values[0].unit.as_deref(), Some("psi"));
+    }
+
+    #[test]
+    fn setup_source_paths_are_unique_and_equal_contents_are_allowed() {
+        let connection = database_with_connection();
+        let first_setup = make_setup("setup-1", Some("car-1"));
+        let mut duplicate_path = make_setup("setup-2", Some("car-1"));
+        duplicate_path.source_path = first_setup.source_path.clone();
+
+        save_setup(&connection, first_setup).unwrap();
+        assert!(save_setup(&connection, duplicate_path).is_err());
+
+        save_setup(&connection, make_setup("setup-3", Some("car-1"))).unwrap();
+
+        let setup_count: i64 = connection
+            .query_row("SELECT COUNT(*) FROM setups", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(setup_count, 2);
+    }
+
+    #[test]
+    fn setup_source_updates_replace_values_and_preserve_local_metadata() {
+        let mut connection = database_with_connection();
+        let mut original_setup = make_setup("setup-1", Some("car-1"));
+        original_setup.user_id = Some("local-user".into());
+        original_setup.is_synced = true;
+        original_setup.sync_excluded = true;
+        original_setup.sync_owner_id = Some("owner-1".into());
+        original_setup.server_is_public = Some(true);
+        save_setup(&connection, original_setup.clone()).unwrap();
+
+        let mut updated_setup = original_setup.clone();
+        updated_setup.name = "Updated setup".into();
+        updated_setup.game_id = "game-2".into();
+        updated_setup.track_id = "track-2".into();
+        updated_setup.car_id = Some("car-2".into());
+        updated_setup.values_hash = "hash-2".into();
+        updated_setup.last_updated_at = "2026-02-01".into();
+        updated_setup.values = vec![
+            SetupValueWithoutId {
+                category: "aero".into(),
+                key: "wing".into(),
+                value: 4.0,
+                additional_value: None,
+                unit: None,
+            },
+            SetupValueWithoutId {
+                category: "strategy".into(),
+                key: "fuel".into(),
+                value: 50.0,
+                additional_value: Some("race".into()),
+                unit: Some("litres".into()),
+            },
+        ];
+
+        // update the setup from the source, replacing values and preserving local metadata
+        update_setup_from_source(&mut connection, updated_setup).unwrap();
+
+        let stored_setup = get_setup_by_source_path(&connection, &original_setup.source_path)
+            .unwrap()
+            .unwrap();
+        let values = get_all_values_for_setup(&connection, &stored_setup).unwrap();
+
+        // verify that the stored setup has the updated values while preserving the original metadata
+        assert_eq!(stored_setup.id, original_setup.id);
+        assert_eq!(stored_setup.created_at, original_setup.created_at);
+        assert_eq!(stored_setup.user_id, original_setup.user_id);
+        assert_eq!(stored_setup.conditions, original_setup.conditions);
+        assert!(!stored_setup.is_synced);
+        assert_eq!(stored_setup.sync_excluded, original_setup.sync_excluded);
+        assert_eq!(stored_setup.sync_owner_id, original_setup.sync_owner_id);
+        assert_eq!(stored_setup.server_is_public, original_setup.server_is_public);
+        assert_eq!(stored_setup.name, "Updated setup");
+        assert_eq!(stored_setup.game_id, "game-2");
+        assert_eq!(stored_setup.track_id, "track-2");
+        assert_eq!(stored_setup.car_id.as_deref(), Some("car-2"));
+        assert_eq!(stored_setup.values_hash, "hash-2");
+        assert_eq!(stored_setup.last_updated_at, "2026-02-01");
+        assert_eq!(values.len(), 2);
+        assert!(values.iter().all(|value| value.category != "tyres"));
+    }
+
+    #[test]
+    fn setup_source_updates_roll_back_metadata_and_values_on_failure() {
+        let mut connection = database_with_connection();
+        let original_setup = make_setup("setup-1", Some("car-1"));
+        save_setup(&connection, original_setup.clone()).unwrap();
+
+        let duplicate_value = SetupValueWithoutId {
+            category: "aero".into(),
+            key: "wing".into(),
+            value: 4.0,
+            additional_value: None,
+            unit: None,
+        };
+        let mut invalid_update = original_setup.clone();
+        invalid_update.name = "Invalid update".into();
+        invalid_update.values_hash = "invalid-hash".into();
+        invalid_update.last_updated_at = "2026-02-01".into();
+        invalid_update.values = vec![duplicate_value.clone(), duplicate_value];
+
+        assert!(update_setup_from_source(&mut connection, invalid_update).is_err());
+
+        let stored = get_setup_by_source_path(&connection, &original_setup.source_path)
+            .unwrap()
+            .unwrap();
+        let values = get_all_values_for_setup(&connection, &stored).unwrap();
+
+        // verify that the values have not been duplicated and remain consistent with the original setup
+        assert_eq!(stored.name, original_setup.name);
+        assert_eq!(stored.values_hash, original_setup.values_hash);
+        assert_eq!(stored.last_updated_at, original_setup.last_updated_at);
+        assert_eq!(values.len(), 1);
+        assert_eq!(values[0].category, "tyres");
     }
 
     #[test]
@@ -365,7 +563,11 @@ mod tests {
     fn setup_queries_report_missing_tables_and_duplicate_values() {
         let connection = database_with_connection();
         assert!(get_all_setups(&state_with_connection(Connection::open_in_memory().unwrap())).is_err());
-        assert!(is_setup_in_database(&Connection::open_in_memory().unwrap(), "game-1", "track-1", None, "hash-1").is_err());
+        assert!(get_setup_by_source_path(
+            &Connection::open_in_memory().unwrap(),
+            "setup.json",
+        )
+        .is_err());
 
         save_setup(&connection, make_setup("setup-1", None)).unwrap();
         assert!(save_setup(&connection, make_setup("setup-1", None)).is_err());

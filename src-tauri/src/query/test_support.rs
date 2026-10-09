@@ -62,6 +62,8 @@ pub(crate) fn database_with_connection() -> Connection {
              setup_id TEXT, category TEXT, key TEXT, value REAL, additional_value TEXT, unit TEXT,
              PRIMARY KEY (setup_id, category, key)
          );
+         CREATE UNIQUE INDEX idx_setups_unique_source_path ON setups(source_path);
+         CREATE INDEX idx_setups_values_lookup ON setups(game_id, track_id, car_id, values_hash);
          CREATE TABLE training_plans (
              id TEXT PRIMARY KEY, user_id TEXT, game_id TEXT, car_class TEXT, focus_metric_id TEXT,
              focus_metric_baseline_score INTEGER, focus_metric_final_score INTEGER,
@@ -178,7 +180,7 @@ pub(crate) fn make_setup(id: &str, car_id: Option<&str>) -> Setup {
         sync_excluded: false,
         sync_owner_id: None,
         server_is_public: None,
-        source_path: "setup.json".into(),
+        source_path: format!("{id}.json"),
         values_hash: "hash-1".into(),
         values: vec![SetupValueWithoutId {
             category: "tyres".into(),

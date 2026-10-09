@@ -226,7 +226,9 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             last_updated_at TEXT,
             FOREIGN KEY(layout_id) REFERENCES track_layouts(id) ON DELETE SET NULL
         );
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_setups_unique_values
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_setups_unique_source_path
+        ON setups(source_path);
+        CREATE INDEX IF NOT EXISTS idx_setups_values_lookup
         ON setups(game_id, track_id, car_id, values_hash);
         CREATE UNIQUE INDEX IF NOT EXISTS idx_training_plans_active_game_class
         ON training_plans(game_id, car_class)
@@ -354,7 +356,8 @@ mod tests {
         }
 
         for index in [
-            "idx_setups_unique_values",
+            "idx_setups_unique_source_path",
+            "idx_setups_values_lookup",
             "idx_training_plans_active_game_class",
         ] {
             let exists: bool = conn
@@ -403,7 +406,7 @@ mod tests {
             .unwrap();
 
         let error = run_migrations(&conn).unwrap_err();
-        assert!(error.contains("no such column: game_id"));
+        assert!(error.contains("no such column: source_path"));
 
         for table in ["games", "tracks", "track_layouts", "cars"] {
             let seed_conn = Connection::open_in_memory().unwrap();
