@@ -27,6 +27,21 @@ export class SetupSynchronization {
      * during synchronization.
      */
     async synchronizeAll(defaultVisibility: SetupVisibility): Promise<void> {
+        return this.runWithAuthenticationHandling(() =>
+            this.synchronizeAllInternal(defaultVisibility),
+        );
+    }
+
+    /**
+     * Synchronizes all setups for the authenticated user with the remote API.
+     * This method performs the actual synchronization logic for all setups.
+     *
+     * @param defaultVisibility The default visibility to apply to setups
+     * during synchronization.
+     */
+    private async synchronizeAllInternal(
+        defaultVisibility: SetupVisibility,
+    ): Promise<void> {
         const user = this.requireAuthenticatedUser();
 
         const setups = await this.setupService.getAllSetups();
@@ -98,6 +113,23 @@ export class SetupSynchronization {
         setup: Setup,
         defaultVisibility: SetupVisibility,
     ): Promise<void> {
+        return this.runWithAuthenticationHandling(() =>
+            this.synchronizeOneInternal(setup, defaultVisibility),
+        );
+    }
+
+    /**
+     * Synchronizes a single setup with the remote API.
+     * This method performs the actual synchronization logic for a single setup.
+     *
+     * @param setup The setup to synchronize with the remote API.
+     * @param defaultVisibility The default visibility to apply to the setup
+     * during synchronization.
+     */
+    private async synchronizeOneInternal(
+        setup: Setup,
+        defaultVisibility: SetupVisibility,
+    ): Promise<void> {
         const user = this.requireAuthenticatedUser();
         this.requireCompatibleOwner(setup, user);
 
@@ -133,6 +165,19 @@ export class SetupSynchronization {
      * @param setup The setup to remove from the remote API.
      */
     async removeRemote(setup: Setup): Promise<void> {
+        return this.runWithAuthenticationHandling(() =>
+            this.removeRemoteInternal(setup),
+        );
+    }
+
+    /**
+     * Removes a setup from the remote API. If the deletion is successful, this also sets
+     * this setup excluded from future synchronizations (except manual single upserts).
+     * This method performs the actual removal logic for a single setup from the remote API.
+     *
+     * @param setup The setup to remove from the remote API.
+     */
+    private async removeRemoteInternal(setup: Setup): Promise<void> {
         const user = this.requireAuthenticatedUser();
         this.requireCompatibleOwner(setup, user);
 
@@ -160,6 +205,28 @@ export class SetupSynchronization {
                 server_is_public: setup.server_is_public,
             },
         ]);
+    }
+
+    /**
+     * Runs the given operation and handles authentication errors.
+     * Clears the current authenticated user if an authentication error occurs.
+     *
+     * @param operation The operation to run with authentication handling.
+     * @returns A promise that resolves when the operation completes.
+     * @throws Error if the operation fails for reasons other than authentication.
+     */
+    private async runWithAuthenticationHandling(
+        operation: () => Promise<void>,
+    ): Promise<void> {
+        try {
+            await operation();
+        } catch (error) {
+            if (error instanceof HttpErrorResponse && error.status === 401) {
+                this.authService.clearCurrentUser();
+            }
+
+            throw error;
+        }
     }
 
     /**

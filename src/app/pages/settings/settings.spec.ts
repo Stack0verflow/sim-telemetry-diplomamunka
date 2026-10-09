@@ -358,10 +358,18 @@ describe('Settings', () => {
         expect(component.currentUser()).toBe(authenticatedUser);
         expect(console.error).toHaveBeenCalledWith(
             'Failed to synchronize setups after login:',
-            error,
+            {
+                event: 'setup_synchronization_failed',
+                trigger: 'post-login',
+                kind: 'application',
+                status: null,
+                code: null,
+                field: null,
+                message: 'Server unavailable',
+            },
         );
         expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
-            'Login succeeded, but setup synchronization failed',
+            'Login succeeded, but setup synchronization failed: Server unavailable',
             'error',
         );
         expect(commonService.openSnackBar).not.toHaveBeenCalledWith(
@@ -369,6 +377,41 @@ describe('Settings', () => {
             'success',
         );
         expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    }));
+
+    it('clears an expired post-login session and stays on Settings', fakeAsync(() => {
+        const error = new HttpErrorResponse({
+            status: 401,
+            error: {
+                error: {
+                    code: 'UNAUTHENTICATED',
+                    message: 'Authentication required',
+                },
+            },
+        });
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+        };
+
+        setupSynchronization.synchronizeAll.and.callFake(() => {
+            currentUserState.set(null);
+            return Promise.reject(error);
+        });
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        flushMicrotasks();
+
+        expect(component.currentUser()).toBeNull();
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Your session has expired. Please log in again.',
+            'error',
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
     }));
 
     it('does not synchronize or navigate when authentication fails', () => {

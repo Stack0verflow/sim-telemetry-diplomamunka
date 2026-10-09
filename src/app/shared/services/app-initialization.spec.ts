@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { DEFAULT_USER_SETTINGS, User as UserModel } from '../interfaces/User';
 import { AppInitialization } from './app-initialization';
 import { Auth } from './auth';
+import { Common } from './common';
 import { Game } from './game';
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
@@ -12,6 +14,7 @@ import { SystemTray } from './system-tray';
 describe('AppInitialization', () => {
     let service: AppInitialization;
     let authService: jasmine.SpyObj<Auth>;
+    let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<Game>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
@@ -31,6 +34,9 @@ describe('AppInitialization', () => {
         authService = jasmine.createSpyObj<Auth>('Auth', ['me'], {
             currentUser: currentUserState.asReadonly(),
         });
+        commonService = jasmine.createSpyObj<Common>('Common', [
+            'openSnackBar',
+        ]);
         gameService = jasmine.createSpyObj<Game>('Game', [
             'initializeGameTracking',
         ]);
@@ -56,6 +62,7 @@ describe('AppInitialization', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: Auth, useValue: authService },
+                { provide: Common, useValue: commonService },
                 { provide: Game, useValue: gameService },
                 {
                     provide: SetupSynchronization,
@@ -161,6 +168,29 @@ describe('AppInitialization', () => {
         );
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
         expect(gameService.initializeGameTracking).toHaveBeenCalled();
+        expect(commonService.openSnackBar).not.toHaveBeenCalled();
+    });
+
+    it('reports connection-refused authentication restoration as offline mode', async () => {
+        const error = new HttpErrorResponse({
+            status: 0,
+            statusText: 'Unknown Error',
+            error: new ProgressEvent('error'),
+        });
+        authService.me.and.returnValue(throwError(() => error));
+        spyOn(console, 'error');
+
+        await service.initialize(DEFAULT_USER_SETTINGS);
+        await service.waitForStartup();
+
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Unable to connect to the server. Continuing in offline mode.',
+            'info',
+            'Close',
+            5000,
+        );
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(service.startupCompleted).toBeTrue();
     });
 
     it('preserves hidden autostart launches and completes after tracking fails', async () => {
@@ -196,7 +226,15 @@ describe('AppInitialization', () => {
     });
 
     it('logs synchronization failures and still completes startup', async () => {
-        const error = new Error('Synchronization unavailable');
+        const error = new HttpErrorResponse({
+            status: 403,
+            error: {
+                error: {
+                    code: 'ORIGIN_NOT_ALLOWED',
+                    message: 'Origin not allowed',
+                },
+            },
+        });
         const settings = {
             ...DEFAULT_USER_SETTINGS,
             auto_sync_setups: true,
@@ -210,7 +248,15 @@ describe('AppInitialization', () => {
 
         expect(console.error).toHaveBeenCalledWith(
             'Failed to synchronize setups during startup:',
-            error,
+            {
+                event: 'setup_synchronization_failed',
+                trigger: 'startup',
+                kind: 'server_configuration',
+                status: 403,
+                code: 'ORIGIN_NOT_ALLOWED',
+                field: null,
+                message: 'Origin not allowed',
+            },
         );
         expect(service.startupCompleted).toBeTrue();
     });

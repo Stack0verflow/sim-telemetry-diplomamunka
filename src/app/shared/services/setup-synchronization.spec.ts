@@ -126,9 +126,12 @@ describe('SetupSynchronization', () => {
 
     beforeEach(() => {
         currentUserState = signal<User | null>(authenticatedUser);
-        authService = jasmine.createSpyObj<Auth>('Auth', [], {
+        authService = jasmine.createSpyObj<Auth>('Auth', ['clearCurrentUser'], {
             currentUser: currentUserState.asReadonly(),
         });
+        authService.clearCurrentUser.and.callFake(() =>
+            currentUserState.set(null),
+        );
         setupService = jasmine.createSpyObj<SetupService>('Setup', [
             'getAllSetups',
             'updateSyncMetadata',
@@ -184,6 +187,99 @@ describe('SetupSynchronization', () => {
         expect(setupService.upsertSetup).not.toHaveBeenCalled();
         expect(setupService.deleteRemoteSetup).not.toHaveBeenCalled();
         expect(setupService.updateSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('clears stale authentication and stops each operation on HTTP 401', async () => {
+        const unauthorized = () =>
+            new HttpErrorResponse({
+                status: 401,
+                error: {
+                    error: {
+                        code: 'UNAUTHENTICATED',
+                        message: 'Authentication required',
+                    },
+                },
+            });
+        const setup = makeSetup();
+
+        setupService.getAllSetups.and.resolveTo([setup]);
+        const bulkError = unauthorized();
+        setupService.getManifests.and.returnValue(throwError(() => bulkError));
+        await expectAsync(service.synchronizeAll('private')).toBeRejectedWith(
+            bulkError,
+        );
+
+        expect(authService.clearCurrentUser).toHaveBeenCalledTimes(1);
+        expect(currentUserState()).toBeNull();
+        expect(setupService.syncSetups).not.toHaveBeenCalled();
+        expect(setupService.updateSyncMetadata).not.toHaveBeenCalled();
+
+        currentUserState.set(authenticatedUser);
+        authService.clearCurrentUser.calls.reset();
+        const singleError = unauthorized();
+        setupService.getManifests.and.returnValue(
+            throwError(() => singleError),
+        );
+        await expectAsync(
+            service.synchronizeOne(setup, 'private'),
+        ).toBeRejectedWith(singleError);
+
+        expect(authService.clearCurrentUser).toHaveBeenCalledTimes(1);
+        expect(currentUserState()).toBeNull();
+        expect(setupService.upsertSetup).not.toHaveBeenCalled();
+        expect(setupService.updateSyncMetadata).not.toHaveBeenCalled();
+
+        currentUserState.set(authenticatedUser);
+        authService.clearCurrentUser.calls.reset();
+        const deleteError = unauthorized();
+        setupService.deleteRemoteSetup.and.returnValue(
+            throwError(() => deleteError),
+        );
+        await expectAsync(service.removeRemote(setup)).toBeRejectedWith(
+            deleteError,
+        );
+
+        expect(authService.clearCurrentUser).toHaveBeenCalledTimes(1);
+        expect(currentUserState()).toBeNull();
+        expect(setupService.updateSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('preserves authentication and metadata for non-401 HTTP failures', async () => {
+        const setup = makeSetup();
+        const errors = [
+            new HttpErrorResponse({ status: 0 }),
+            new HttpErrorResponse({
+                status: 400,
+                error: {
+                    error: {
+                        code: 'VALIDATION_ERROR',
+                        message: 'Invalid setup',
+                    },
+                },
+            }),
+            new HttpErrorResponse({
+                status: 403,
+                error: {
+                    error: {
+                        code: 'ORIGIN_NOT_ALLOWED',
+                        message: 'Origin not allowed',
+                    },
+                },
+            }),
+            new HttpErrorResponse({ status: 500 }),
+        ];
+
+        for (const error of errors) {
+            setupService.getManifests.and.returnValue(throwError(() => error));
+
+            await expectAsync(
+                service.synchronizeOne(setup, 'private'),
+            ).toBeRejectedWith(error);
+
+            expect(currentUserState()).toBe(authenticatedUser);
+            expect(authService.clearCurrentUser).not.toHaveBeenCalled();
+            expect(setupService.updateSyncMetadata).not.toHaveBeenCalled();
+        }
     });
 
     it('synchronizes only eligible differing setups and corrects matching metadata', async () => {

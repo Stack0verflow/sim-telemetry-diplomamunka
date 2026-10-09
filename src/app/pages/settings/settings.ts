@@ -34,7 +34,6 @@ import {
     SAMPLING_RATE_DISPLAY_TEXTS,
     User as UserModel,
 } from '../../shared/interfaces/User';
-import { ApiError } from '../../shared/interfaces/Api';
 import { Game as GameService } from '../../shared/services/game';
 import { User as UserService } from '../../shared/services/user';
 import { CapitalizePipe } from '../../shared/pipes/capitalize-pipe';
@@ -52,6 +51,10 @@ import {
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
+import {
+    createApiFailureLog,
+    normalizeApiError,
+} from '../../shared/utilities/api-error';
 
 @Component({
     selector: 'app-settings',
@@ -457,11 +460,22 @@ export class Settings implements OnInit {
                     }
                 },
                 error: (httpError: HttpErrorResponse) => {
-                    const apiError = httpError.error as ApiError;
-                    const message = apiError.error?.message ?? 'Login failed';
-
-                    console.error(httpError);
-                    this.commonService.openSnackBar(message, 'error');
+                    const failure = normalizeApiError(
+                        httpError,
+                        'Login failed',
+                    );
+                    console.error(
+                        'Login failed:',
+                        createApiFailureLog(
+                            'authentication_failed',
+                            'login',
+                            failure,
+                        ),
+                    );
+                    this.commonService.openSnackBar(
+                        failure.userMessage,
+                        'error',
+                    );
                 },
             });
         }
@@ -483,14 +497,29 @@ export class Settings implements OnInit {
                 );
             } catch (error) {
                 synchronizationSucceeded = false;
+                const failure = normalizeApiError(
+                    error,
+                    'Setup synchronization failed',
+                );
                 console.error(
                     'Failed to synchronize setups after login:',
-                    error,
+                    createApiFailureLog(
+                        'setup_synchronization_failed',
+                        'post-login',
+                        failure,
+                    ),
                 );
                 this.commonService.openSnackBar(
-                    'Login succeeded, but setup synchronization failed',
+                    failure.kind === 'unauthenticated'
+                        ? failure.userMessage
+                        : `Login succeeded, but setup synchronization failed: ${failure.userMessage}`,
                     'error',
                 );
+
+                // stay on the settings page if the user is unauthenticated
+                if (failure.kind === 'unauthenticated') {
+                    return;
+                }
             }
         }
 
@@ -506,11 +535,16 @@ export class Settings implements OnInit {
     logout(): void {
         this.authService.logout().subscribe({
             error: (httpError: HttpErrorResponse) => {
-                const apiError = httpError.error as ApiError | undefined;
-                const message = apiError?.error?.message ?? 'Logout failed';
-
-                console.error(httpError);
-                this.commonService.openSnackBar(message, 'error');
+                const failure = normalizeApiError(httpError, 'Logout failed');
+                console.error(
+                    'Logout failed:',
+                    createApiFailureLog(
+                        'authentication_failed',
+                        'logout',
+                        failure,
+                    ),
+                );
+                this.commonService.openSnackBar(failure.userMessage, 'error');
             },
         });
     }

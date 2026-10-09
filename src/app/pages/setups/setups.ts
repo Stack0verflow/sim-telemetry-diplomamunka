@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
     AfterViewInit,
     ChangeDetectorRef,
@@ -27,9 +26,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SetupCard } from '../../shared/elements/setup-card/setup-card';
 import { Common } from '../../shared/services/common';
-import { ApiError } from '../../shared/interfaces/Api';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { User as UserService } from '../../shared/services/user';
+import {
+    createApiFailureLog,
+    normalizeApiError,
+} from '../../shared/utilities/api-error';
 
 @Component({
     selector: 'app-setups',
@@ -298,42 +300,23 @@ export class Setups implements AfterViewInit, OnInit {
                     null;
             }
         } catch (error) {
-            console.error('Failed to update setup cloud status:', error);
-            this.commonService.openSnackBar(
-                this.getCloudActionErrorMessage(error),
-                'error',
+            const failure = normalizeApiError(
+                error,
+                'Failed to update setup cloud status',
             );
+            console.error(
+                'Failed to update setup cloud status:',
+                createApiFailureLog(
+                    'setup_synchronization_failed',
+                    'setup-card',
+                    failure,
+                ),
+            );
+            this.commonService.openSnackBar(failure.userMessage, 'error');
         } finally {
             // remove the setup ID from the pending cloud action set
             this.pendingCloudActionSetupIds.delete(setup.id);
         }
-    }
-
-    /**
-     * Returns a user-friendly error message for cloud action failures.
-     *
-     * @param error The error object to extract the message from.
-     * @returns A string containing the error message.
-     */
-    private getCloudActionErrorMessage(error: unknown): string {
-        if (error instanceof HttpErrorResponse) {
-            const apiError = error.error as ApiError | undefined;
-            return (
-                apiError?.error?.message ??
-                error.message ??
-                'Failed to update setup cloud status'
-            );
-        }
-
-        if (error instanceof Error) {
-            return error.message;
-        }
-
-        if (typeof error === 'string') {
-            return error;
-        }
-
-        return 'Failed to update setup cloud status';
     }
 
     updateFavoriteSetups(setupIds: string[]): void {

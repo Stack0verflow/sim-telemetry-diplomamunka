@@ -420,7 +420,7 @@ describe('Setups', () => {
     });
 
     it('retains UI state and reports authentication, ownership, HTTP and persistence failures', async () => {
-        spyOn(console, 'error');
+        const consoleError = spyOn(console, 'error');
 
         const failures: { error: unknown; expectedMessage: string }[] = [
             {
@@ -441,10 +441,44 @@ describe('Setups', () => {
                 error: new HttpErrorResponse({
                     status: 500,
                     error: {
-                        error: { message: 'Setup API is unavailable' },
+                        error: {
+                            code: 'INTERNAL_ERROR',
+                            message: 'Setup API is unavailable',
+                        },
                     },
                 }),
                 expectedMessage: 'Setup API is unavailable',
+            },
+            {
+                error: new HttpErrorResponse({
+                    status: 401,
+                    error: {
+                        error: {
+                            code: 'UNAUTHENTICATED',
+                            message: 'Authentication required',
+                        },
+                    },
+                }),
+                expectedMessage:
+                    'Your session has expired. Please log in again.',
+            },
+            {
+                error: new HttpErrorResponse({
+                    status: 403,
+                    error: {
+                        error: {
+                            code: 'ORIGIN_NOT_ALLOWED',
+                            message: 'Origin not allowed',
+                        },
+                    },
+                }),
+                expectedMessage:
+                    "Setup synchronization is blocked by the server configuration because this application's origin is not allowed.",
+            },
+            {
+                error: new HttpErrorResponse({ status: 0 }),
+                expectedMessage:
+                    'Unable to reach the server. Check your internet connection.',
             },
             {
                 error: new Error('Failed to persist setup metadata'),
@@ -469,10 +503,18 @@ describe('Setups', () => {
                 failure.expectedMessage,
                 'error',
             );
+            expect(consoleError).toHaveBeenCalledOnceWith(
+                'Failed to update setup cloud status:',
+                jasmine.objectContaining({
+                    event: 'setup_synchronization_failed',
+                    trigger: 'setup-card',
+                }),
+            );
             expect(component.isCloudActionPending(setup.id)).toBeFalse();
 
             setupSynchronization.synchronizeOne.calls.reset();
             commonService.openSnackBar.calls.reset();
+            consoleError.calls.reset();
         }
     });
 

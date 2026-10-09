@@ -39,7 +39,7 @@ export class Auth {
                 tap((user) => this.currentUserState.set(user)),
                 catchError((error: HttpErrorResponse) => {
                     if (error.status === 401) {
-                        this.currentUserState.set(null);
+                        this.clearCurrentUser();
                         return of(null);
                     }
 
@@ -53,6 +53,23 @@ export class Auth {
             .post<void>(`${this.authUrl}/logout`, null, {
                 withCredentials: true,
             })
-            .pipe(tap(() => this.currentUserState.set(null)));
+            .pipe(
+                tap(() => this.clearCurrentUser()),
+                catchError((error: HttpErrorResponse) => {
+                    if (error.status === 401) {
+                        this.clearCurrentUser();
+                    }
+
+                    return throwError(() => error);
+                }),
+            );
+    }
+
+    /**
+     * Clears the current authenticated user from the state.
+     * This will also update the `isAuthenticated` computed signal accordingly.
+     */
+    clearCurrentUser(): void {
+        this.currentUserState.set(null);
     }
 }
