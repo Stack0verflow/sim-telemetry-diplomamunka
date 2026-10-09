@@ -1,9 +1,11 @@
+import { signal, WritableSignal } from '@angular/core';
 import { fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { DEFAULT_USER_SETTINGS } from '../interfaces/User';
+import { DEFAULT_USER_SETTINGS, User as UserModel } from '../interfaces/User';
 import { AppInitialization } from './app-initialization';
 import { Auth } from './auth';
 import { Game } from './game';
+import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
 
@@ -11,14 +13,31 @@ describe('AppInitialization', () => {
     let service: AppInitialization;
     let authService: jasmine.SpyObj<Auth>;
     let gameService: jasmine.SpyObj<Game>;
+    let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
     let systemTrayService: jasmine.SpyObj<SystemTray>;
+    let currentUserState: WritableSignal<UserModel | null>;
+
+    const authenticatedUser: UserModel = {
+        id: 'user-1',
+        username: 'Driver',
+        email: 'driver@example.com',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+    };
 
     beforeEach(() => {
-        authService = jasmine.createSpyObj<Auth>('Auth', ['me']);
+        currentUserState = signal<UserModel | null>(null);
+        authService = jasmine.createSpyObj<Auth>('Auth', ['me'], {
+            currentUser: currentUserState.asReadonly(),
+        });
         gameService = jasmine.createSpyObj<Game>('Game', [
             'initializeGameTracking',
         ]);
+        setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
+            'SetupSynchronization',
+            ['synchronizeAll'],
+        );
         startupService = jasmine.createSpyObj<Startup>('Startup', [
             'initializeWindow',
             'setLaunchOnSystemStartup',
@@ -29,6 +48,7 @@ describe('AppInitialization', () => {
 
         authService.me.and.returnValue(of(null));
         gameService.initializeGameTracking.and.resolveTo();
+        setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.initializeWindow.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
         systemTrayService.initializeCloseHandler.and.resolveTo();
@@ -37,6 +57,10 @@ describe('AppInitialization', () => {
             providers: [
                 { provide: Auth, useValue: authService },
                 { provide: Game, useValue: gameService },
+                {
+                    provide: SetupSynchronization,
+                    useValue: setupSynchronization,
+                },
                 { provide: Startup, useValue: startupService },
                 { provide: SystemTray, useValue: systemTrayService },
             ],
@@ -44,23 +68,47 @@ describe('AppInitialization', () => {
         service = TestBed.inject(AppInitialization);
     });
 
-    it('runs startup work before releasing the startup barrier', fakeAsync(() => {
+    it('waits for discovery and synchronization before releasing the startup barrier', fakeAsync(() => {
         let completeTracking!: () => void;
+        let completeSynchronization!: () => void;
         const trackingComplete = new Promise<void>((resolve) => {
             completeTracking = resolve;
         });
+        const synchronizationComplete = new Promise<void>((resolve) => {
+            completeSynchronization = resolve;
+        });
+        const settings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+            synced_setup_visibility: 'public' as const,
+        };
 
+        currentUserState.set(authenticatedUser);
         gameService.initializeGameTracking.and.returnValue(trackingComplete);
+        setupSynchronization.synchronizeAll.and.returnValue(
+            synchronizationComplete,
+        );
+
         let startupCompleted = false;
         void service.waitForStartup().then(() => (startupCompleted = true));
+        void service.initialize(settings);
 
-        void service.initialize(DEFAULT_USER_SETTINGS);
         flushMicrotasks();
 
         expect(service.status()).toBe('Detecting games and setups…');
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(startupCompleted).toBeFalse();
 
         completeTracking();
+        flushMicrotasks();
+
+        expect(service.status()).toBe('Synchronizing setups…');
+        expect(setupSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
+        expect(startupCompleted).toBeFalse();
+
+        completeSynchronization();
         flushMicrotasks();
 
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
@@ -72,6 +120,17 @@ describe('AppInitialization', () => {
         expect(gameService.initializeGameTracking).toHaveBeenCalledWith(true);
         expect(startupCompleted).toBeTrue();
     }));
+
+    it('skips synchronization when unauthenticated', async () => {
+        expect(authService.currentUser()).toBeNull();
+
+        await service.initialize({
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+        });
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+    });
 
     it('continues startup and releases the barrier after a task fails', async () => {
         const error = new Error('Autostart unavailable');
@@ -109,8 +168,10 @@ describe('AppInitialization', () => {
         const settings = {
             ...DEFAULT_USER_SETTINGS,
             launch_in_background_on_system_startup: true,
+            auto_sync_setups: true,
         };
 
+        currentUserState.set(authenticatedUser);
         gameService.initializeGameTracking.and.rejectWith(error);
         spyOn(console, 'error');
 
@@ -122,6 +183,36 @@ describe('AppInitialization', () => {
             'Failed to initialize game tracking:',
             error,
         );
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(service.startupCompleted).toBeTrue();
+    });
+
+    it('skips synchronization when the user has disabled it', async () => {
+        currentUserState.set(authenticatedUser);
+
+        await service.initialize(DEFAULT_USER_SETTINGS);
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+    });
+
+    it('logs synchronization failures and still completes startup', async () => {
+        const error = new Error('Synchronization unavailable');
+        const settings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+        };
+
+        currentUserState.set(authenticatedUser);
+        setupSynchronization.synchronizeAll.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        await service.initialize(settings);
+
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to synchronize setups during startup:',
+            error,
+        );
+        expect(service.startupCompleted).toBeTrue();
     });
 
     it('keeps the loading screen visible until loading is finished', () => {

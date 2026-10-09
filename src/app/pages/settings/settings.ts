@@ -51,6 +51,7 @@ import {
     Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 
 @Component({
     selector: 'app-settings',
@@ -121,6 +122,7 @@ export class Settings implements OnInit {
         private commonService: Common,
         private authService: Auth,
         private gameService: GameService,
+        private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private userService: UserService,
         private router: Router,
@@ -451,11 +453,7 @@ export class Settings implements OnInit {
             this.authService.login(this.loginForm.getRawValue()).subscribe({
                 next: (user) => {
                     if (user) {
-                        this.commonService.openSnackBar(
-                            'Login successful',
-                            'success',
-                        );
-                        void this.router.navigate(['/dashboard']);
+                        void this.completeLogin();
                     }
                 },
                 error: (httpError: HttpErrorResponse) => {
@@ -467,6 +465,42 @@ export class Settings implements OnInit {
                 },
             });
         }
+    }
+
+    /**
+     * Completes the login process by synchronizing setups if auto-sync is enabled,
+     * shows appropriate messages based on the success of the synchronization,
+     * and navigates to the dashboard after the process finished.
+     */
+    private async completeLogin(): Promise<void> {
+        let synchronizationSucceeded = true;
+
+        // synchronize setups if auto-sync is enabled
+        if (this.savedSettings.auto_sync_setups) {
+            try {
+                await this.setupSynchronization.synchronizeAll(
+                    this.savedSettings.synced_setup_visibility,
+                );
+            } catch (error) {
+                synchronizationSucceeded = false;
+                console.error(
+                    'Failed to synchronize setups after login:',
+                    error,
+                );
+                this.commonService.openSnackBar(
+                    'Login succeeded, but setup synchronization failed',
+                    'error',
+                );
+            }
+        }
+
+        // only show login successful message if synchronization succeeded
+        if (synchronizationSucceeded) {
+            this.commonService.openSnackBar('Login successful', 'success');
+        }
+
+        // navigate to the dashboard anyway after the login process finished
+        void this.router.navigate(['/dashboard']);
     }
 
     logout(): void {

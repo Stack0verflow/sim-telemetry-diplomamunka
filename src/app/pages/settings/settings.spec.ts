@@ -1,6 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+    ComponentFixture,
+    fakeAsync,
+    flushMicrotasks,
+    TestBed,
+} from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -13,6 +18,7 @@ import {
 import { Auth } from '../../shared/services/auth';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
+import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { Startup } from '../../shared/services/startup';
 import { User } from '../../shared/services/user';
 import { Settings } from './settings';
@@ -22,6 +28,7 @@ describe('Settings', () => {
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<GameService>;
     let router: jasmine.SpyObj<Router>;
+    let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
     let userService: jasmine.SpyObj<User>;
     let currentUserState: WritableSignal<UserModel | null>;
@@ -67,10 +74,34 @@ describe('Settings', () => {
             commonService,
             authService,
             gameService,
+            setupSynchronization,
             startupService,
             userService,
             router,
         );
+    }
+
+    /**
+     * Populates the login form with valid credentials.
+     *
+     * @param component The settings component whose form should be populated.
+     */
+    function setValidLogin(component: Settings): void {
+        const loginForm = (
+            component as unknown as {
+                loginForm: {
+                    setValue(value: {
+                        username: string;
+                        password: string;
+                    }): void;
+                };
+            }
+        ).loginForm;
+
+        loginForm.setValue({
+            username: 'driver',
+            password: 'password123',
+        });
     }
 
     /**
@@ -86,6 +117,10 @@ describe('Settings', () => {
                 { provide: Auth, useValue: authService },
                 { provide: Common, useValue: commonService },
                 { provide: GameService, useValue: gameService },
+                {
+                    provide: SetupSynchronization,
+                    useValue: setupSynchronization,
+                },
                 { provide: Startup, useValue: startupService },
                 { provide: User, useValue: userService },
             ],
@@ -114,6 +149,10 @@ describe('Settings', () => {
             'selectGameFolder',
             'updateGameLocation',
         ]);
+        setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
+            'SetupSynchronization',
+            ['synchronizeAll'],
+        );
         startupService = jasmine.createSpyObj<Startup>('Startup', [
             'setLaunchOnSystemStartup',
         ]);
@@ -134,8 +173,12 @@ describe('Settings', () => {
                 location,
             }),
         );
+        setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
-        authService.login.and.returnValue(of(authenticatedUser));
+        authService.login.and.callFake(() => {
+            currentUserState.set(authenticatedUser);
+            return of(authenticatedUser);
+        });
         authService.logout.and.callFake(() => {
             currentUserState.set(null);
             return of(void 0);
@@ -251,6 +294,109 @@ describe('Settings', () => {
 
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
             'Logout failed',
+            'error',
+        );
+    });
+
+    it('synchronizes after login using persisted settings before navigating', fakeAsync(() => {
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+            synced_setup_visibility: 'public',
+        };
+        const component = createComponent();
+        component.settings.auto_sync_setups = false;
+        component.settings.synced_setup_visibility = 'private';
+
+        setValidLogin(component);
+        component.login();
+
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        flushMicrotasks();
+
+        expect(setupSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Login successful',
+            'success',
+        );
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    }));
+
+    it('skips synchronization after login when persisted auto-sync is disabled', () => {
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Login successful',
+            'success',
+        );
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    });
+
+    it('reports post-login synchronization failures and still navigates', fakeAsync(() => {
+        const error = new Error('Server unavailable');
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+        };
+
+        setupSynchronization.synchronizeAll.and.rejectWith(error);
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        flushMicrotasks();
+
+        expect(component.currentUser()).toBe(authenticatedUser);
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to synchronize setups after login:',
+            error,
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Login succeeded, but setup synchronization failed',
+            'error',
+        );
+        expect(commonService.openSnackBar).not.toHaveBeenCalledWith(
+            'Login successful',
+            'success',
+        );
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    }));
+
+    it('does not synchronize or navigate when authentication fails', () => {
+        const httpError = new HttpErrorResponse({
+            status: 401,
+            error: {
+                error: {
+                    code: 'INVALID_CREDENTIALS',
+                    message: 'Invalid credentials',
+                },
+            },
+        });
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+        };
+
+        authService.login.and.returnValue(throwError(() => httpError));
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Invalid credentials',
             'error',
         );
     });

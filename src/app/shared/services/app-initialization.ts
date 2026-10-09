@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { UserSettings } from '../interfaces/User';
 import { Auth } from './auth';
 import { Game } from './game';
+import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
 
@@ -24,6 +25,7 @@ export class AppInitialization {
     constructor(
         private authService: Auth,
         private gameService: Game,
+        private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private systemTrayService: SystemTray,
     ) {
@@ -71,13 +73,32 @@ export class AppInitialization {
             );
 
             this.setStatus('Detecting games and setups…');
-            await this.runStartupTask(
+            const discoverySucceeded = await this.runStartupTask(
                 () =>
                     this.gameService.initializeGameTracking(
                         settings.auto_detect_games,
                     ),
                 'Failed to initialize game tracking:',
             );
+
+            // only attempt to synchronize setups if:
+            // 1. game discovery succeeded
+            // 2. auto-sync is enabled
+            // 3. the user is authenticated
+            if (
+                discoverySucceeded &&
+                settings.auto_sync_setups &&
+                this.authService.currentUser()
+            ) {
+                this.setStatus('Synchronizing setups…');
+                await this.runStartupTask(
+                    () =>
+                        this.setupSynchronization.synchronizeAll(
+                            settings.synced_setup_visibility,
+                        ),
+                    'Failed to synchronize setups during startup:',
+                );
+            }
         } finally {
             this.completeStartup();
         }
@@ -133,15 +154,18 @@ export class AppInitialization {
      * Runs a startup task and logs an error message if it fails.
      * @param task The startup task to run.
      * @param errorMessage The error message to log if the task fails.
+     * @returns `true` if the task succeeded, otherwise `false`.
      */
     async runStartupTask(
         task: () => Promise<void>,
         errorMessage: string,
-    ): Promise<void> {
+    ): Promise<boolean> {
         try {
             await task();
+            return true;
         } catch (error) {
             console.error(errorMessage, error);
+            return false;
         }
     }
 }
