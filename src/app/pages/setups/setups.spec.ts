@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef } from '@angular/core';
 import { MatSort } from '@angular/material/sort';
 import { EMPTY } from 'rxjs';
@@ -11,8 +12,11 @@ import { Car as CarService } from '../../shared/services/car';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Setup as SetupService } from '../../shared/services/setup';
+import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { User as UserService } from '../../shared/services/user';
+import { DEFAULT_USER_SETTINGS } from '../../shared/interfaces/User';
 import { Setups } from './setups';
 
 describe('Setups', () => {
@@ -23,6 +27,8 @@ describe('Setups', () => {
     let trackService: jasmine.SpyObj<TrackService>;
     let trackLayoutService: jasmine.SpyObj<TrackLayoutService>;
     let setupService: jasmine.SpyObj<SetupService>;
+    let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
+    let userService: jasmine.SpyObj<UserService>;
 
     const games: Game[] = [
         {
@@ -120,6 +126,8 @@ describe('Setups', () => {
             trackService,
             trackLayoutService,
             setupService,
+            setupSynchronization,
+            userService,
         );
     }
 
@@ -148,6 +156,13 @@ describe('Setups', () => {
         setupService = jasmine.createSpyObj<SetupService>('Setup', [
             'getAllSetups',
         ]);
+        setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
+            'SetupSynchronization',
+            ['synchronizeOne', 'removeRemote'],
+        );
+        userService = jasmine.createSpyObj<UserService>('User', [
+            'getSettings',
+        ]);
 
         commonService.getFavoriteSetups.and.returnValue(['setup-a']);
         commonService.getSetupsToCompare.and.returnValue([
@@ -165,6 +180,10 @@ describe('Setups', () => {
                 is_synced: true,
             }),
         ]);
+        userService.getSettings.and.returnValue({
+            ...DEFAULT_USER_SETTINGS,
+            synced_setup_visibility: 'public',
+        });
     });
 
     it('loads data, favorites, comparisons and table rows on initialization', async () => {
@@ -311,18 +330,150 @@ describe('Setups', () => {
         expect(component.selectedSetup).toBeNull();
     });
 
-    it('logs both setup synchronization actions', () => {
+    it('synchronizes an excluded setup without optimistic changes and reloads persisted state', async () => {
         const component = createComponent();
-        component.selectedSetup = makeSetup('one');
+        const setup = makeSetup('one', { sync_excluded: true });
+        const refreshed = makeSetup('one', {
+            is_synced: true,
+            sync_excluded: false,
+            sync_owner_id: 'user-1',
+            server_is_public: true,
+        });
 
-        const log = spyOn(console, 'log');
-        component.updateSyncStatus(true);
-        component.updateSyncStatus(false);
-
-        expect(log).toHaveBeenCalledWith(
-            'Synchronizing setup Setup one to cloud',
+        let finishSynchronization!: () => void;
+        setupSynchronization.synchronizeOne.and.returnValue(
+            new Promise<void>((resolve) => {
+                finishSynchronization = resolve;
+            }),
         );
-        expect(log).toHaveBeenCalledWith('Removing setup Setup one from cloud');
+        setupService.getAllSetups.and.resolveTo([refreshed]);
+        component.setups = [setup];
+        component.selectedSetup = setup;
+
+        const action = component.handleCloudAction(setup);
+
+        expect(component.isCloudActionPending(setup.id)).toBeTrue();
+        expect(component.selectedSetup).toBe(setup);
+        expect(component.selectedSetup.is_synced).toBeFalse();
+        expect(component.selectedSetup.sync_excluded).toBeTrue();
+        expect(setupSynchronization.synchronizeOne).toHaveBeenCalledOnceWith(
+            setup,
+            'public',
+        );
+        expect(setupSynchronization.removeRemote).not.toHaveBeenCalled();
+        expect(setupService.getAllSetups).not.toHaveBeenCalled();
+
+        await component.handleCloudAction(setup);
+        expect(setupSynchronization.synchronizeOne).toHaveBeenCalledTimes(1);
+
+        finishSynchronization();
+        await action;
+
+        expect(setupService.getAllSetups).toHaveBeenCalledTimes(1);
+        expect(component.setups).toEqual([refreshed]);
+        expect(component.setupDataSource.data).toEqual([refreshed]);
+        expect(component.selectedSetup).toBe(refreshed);
+        expect(component.isCloudActionPending(setup.id)).toBeFalse();
+    });
+
+    it('removes a synchronized setup and reloads its persisted exclusion state', async () => {
+        const component = createComponent();
+        const setup = makeSetup('one', { is_synced: true });
+        const refreshed = makeSetup('one', {
+            is_synced: false,
+            sync_excluded: true,
+        });
+
+        setupSynchronization.removeRemote.and.resolveTo();
+        setupService.getAllSetups.and.resolveTo([refreshed]);
+        component.setups = [setup];
+        component.selectedSetup = setup;
+
+        await component.handleCloudAction(setup);
+
+        expect(setupSynchronization.removeRemote).toHaveBeenCalledOnceWith(
+            setup,
+        );
+        expect(setupSynchronization.synchronizeOne).not.toHaveBeenCalled();
+        expect(component.selectedSetup).toBe(refreshed);
+        expect(component.selectedSetup?.is_synced).toBeFalse();
+        expect(component.selectedSetup?.sync_excluded).toBeTrue();
+    });
+
+    it('does not replace a different selection when a cloud action finishes', async () => {
+        const component = createComponent();
+        const setup = makeSetup('one');
+        const other = makeSetup('two');
+        const refreshed = makeSetup('one', { is_synced: true });
+
+        setupSynchronization.synchronizeOne.and.resolveTo();
+        setupService.getAllSetups.and.resolveTo([refreshed, other]);
+        component.setups = [setup, other];
+        component.selectedSetup = setup;
+
+        const action = component.handleCloudAction(setup);
+        component.selectedSetup = other;
+        await action;
+
+        expect(component.selectedSetup).toBe(other);
+        expect(component.setups).toEqual([refreshed, other]);
+    });
+
+    it('retains UI state and reports authentication, ownership, HTTP and persistence failures', async () => {
+        spyOn(console, 'error');
+
+        const failures: { error: unknown; expectedMessage: string }[] = [
+            {
+                error: new Error(
+                    'An authenticated user is required to synchronize setups',
+                ),
+                expectedMessage:
+                    'An authenticated user is required to synchronize setups',
+            },
+            {
+                error: new Error(
+                    'Setup one is synchronized with another account',
+                ),
+                expectedMessage:
+                    'Setup one is synchronized with another account',
+            },
+            {
+                error: new HttpErrorResponse({
+                    status: 500,
+                    error: {
+                        error: { message: 'Setup API is unavailable' },
+                    },
+                }),
+                expectedMessage: 'Setup API is unavailable',
+            },
+            {
+                error: new Error('Failed to persist setup metadata'),
+                expectedMessage: 'Failed to persist setup metadata',
+            },
+        ];
+
+        for (const failure of failures) {
+            const component = createComponent();
+            const setup = makeSetup('one');
+
+            setupSynchronization.synchronizeOne.and.rejectWith(failure.error);
+            component.setups = [setup];
+            component.selectedSetup = setup;
+
+            await component.handleCloudAction(setup);
+
+            expect(component.setups).toEqual([setup]);
+            expect(component.selectedSetup).toBe(setup);
+            expect(setupService.getAllSetups).not.toHaveBeenCalled();
+            expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+                failure.expectedMessage,
+                'error',
+            );
+            expect(component.isCloudActionPending(setup.id)).toBeFalse();
+
+            setupSynchronization.synchronizeOne.calls.reset();
+            commonService.openSnackBar.calls.reset();
+        }
     });
 
     it('persists favorite setup ids', () => {

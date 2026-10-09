@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
     AfterViewInit,
     ChangeDetectorRef,
@@ -26,6 +27,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SetupCard } from '../../shared/elements/setup-card/setup-card';
 import { Common } from '../../shared/services/common';
+import { ApiError } from '../../shared/interfaces/Api';
+import { SetupSynchronization } from '../../shared/services/setup-synchronization';
+import { User as UserService } from '../../shared/services/user';
 
 @Component({
     selector: 'app-setups',
@@ -54,6 +58,7 @@ export class Setups implements AfterViewInit, OnInit {
     favoriteSetups: string[] = [];
     setupsToCompare: Setup[] = [];
     selectedSetup: Setup | null = null;
+    private readonly pendingCloudActionSetupIds = new Set<string>();
 
     selectedGame: string = '';
     selectedCar: string = '';
@@ -80,6 +85,8 @@ export class Setups implements AfterViewInit, OnInit {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private setupService: SetupService,
+        private setupSynchronization: SetupSynchronization,
+        private userService: UserService,
     ) {}
 
     async ngOnInit(): Promise<void> {
@@ -247,16 +254,86 @@ export class Setups implements AfterViewInit, OnInit {
         this.selectedSetup = null;
     }
 
-    updateSyncStatus(shouldSyncSetup: boolean): void {
-        if (shouldSyncSetup) {
-            console.log(
-                `Synchronizing setup ${this.selectedSetup?.name} to cloud`,
+    /**
+     * Checks if a cloud action is pending for the given setup ID.
+     *
+     * @param setupId The ID of the setup to check.
+     * @returns `true` if a cloud action is pending for the setup, otherwise `false`.
+     */
+    isCloudActionPending(setupId: string): boolean {
+        return this.pendingCloudActionSetupIds.has(setupId);
+    }
+
+    async handleCloudAction(setup: Setup): Promise<void> {
+        // if a cloud action is already pending for this setup, return
+        if (this.isCloudActionPending(setup.id)) {
+            return;
+        }
+
+        this.pendingCloudActionSetupIds.add(setup.id);
+
+        try {
+            // if the setup is synced, remove it from the remote server,
+            // otherwise synchronize it to the server
+            if (setup.is_synced) {
+                await this.setupSynchronization.removeRemote(setup);
+            } else {
+                const visibility =
+                    this.userService.getSettings().synced_setup_visibility;
+                await this.setupSynchronization.synchronizeOne(
+                    setup,
+                    visibility,
+                );
+            }
+
+            // refresh the local setup list
+            const refreshedSetups = await this.setupService.getAllSetups();
+            this.setups = refreshedSetups;
+            this.setupDataSource.data = refreshedSetups;
+
+            // update the selected setup if necessary
+            if (this.selectedSetup?.id === setup.id) {
+                this.selectedSetup =
+                    refreshedSetups.find((item) => item.id === setup.id) ??
+                    null;
+            }
+        } catch (error) {
+            console.error('Failed to update setup cloud status:', error);
+            this.commonService.openSnackBar(
+                this.getCloudActionErrorMessage(error),
+                'error',
             );
-        } else {
-            console.log(
-                `Removing setup ${this.selectedSetup?.name} from cloud`,
+        } finally {
+            // remove the setup ID from the pending cloud action set
+            this.pendingCloudActionSetupIds.delete(setup.id);
+        }
+    }
+
+    /**
+     * Returns a user-friendly error message for cloud action failures.
+     *
+     * @param error The error object to extract the message from.
+     * @returns A string containing the error message.
+     */
+    private getCloudActionErrorMessage(error: unknown): string {
+        if (error instanceof HttpErrorResponse) {
+            const apiError = error.error as ApiError | undefined;
+            return (
+                apiError?.error?.message ??
+                error.message ??
+                'Failed to update setup cloud status'
             );
         }
+
+        if (error instanceof Error) {
+            return error.message;
+        }
+
+        if (typeof error === 'string') {
+            return error;
+        }
+
+        return 'Failed to update setup cloud status';
     }
 
     updateFavoriteSetups(setupIds: string[]): void {

@@ -29,9 +29,10 @@ export class SetupCard {
     @Input() showIcons?: boolean = true;
     @Input() showBackButton?: boolean = true;
     @Input() showDifferences?: boolean = false;
+    @Input() cloudActionPending: boolean = false;
 
     @Output() close = new EventEmitter<void>();
-    @Output() updateSyncStatus = new EventEmitter<boolean>();
+    @Output() cloudAction = new EventEmitter<Setup>();
     @Output() updateFavoriteSetups = new EventEmitter<string[]>();
     @Output() updateCompareStatus = new EventEmitter<Setup[]>();
     @Output() delete = new EventEmitter<void>();
@@ -69,9 +70,18 @@ export class SetupCard {
         );
     }
 
-    toggleSyncStatus(): void {
-        this.setup.is_synced = !this.setup.is_synced;
-        this.updateSyncStatus.emit(this.setup.is_synced);
+    /**
+     * Requests a cloud action for the current setup if no action is pending.
+     * This is used to trigger synchronization or removal actions for the setup.
+     *
+     * If a cloud action is already pending for the current setup, the request will be ignored.
+     */
+    requestCloudAction(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.cloudAction.emit(this.setup);
     }
 
     toggleFavoriteStatus(): void {

@@ -89,17 +89,24 @@ describe('SetupCard', () => {
         expect(component.isSetupSelectedToCompare()).toBeTrue();
     });
 
-    it('toggles and emits synchronization state', () => {
+    it('emits a cloud action without changing synchronization state', () => {
         const component = createComponent();
+        const emit = spyOn(component.cloudAction, 'emit');
 
-        const emit = spyOn(component.updateSyncStatus, 'emit');
+        component.requestCloudAction();
 
-        component.toggleSyncStatus();
-        expect(component.setup.is_synced).toBeTrue();
-        expect(emit).toHaveBeenCalledWith(true);
+        expect(component.setup.is_synced).toBeFalse();
+        expect(emit).toHaveBeenCalledOnceWith(component.setup);
+    });
 
-        component.toggleSyncStatus();
-        expect(emit).toHaveBeenCalledWith(false);
+    it('does not emit a cloud action while one is pending', () => {
+        const component = createComponent();
+        component.cloudActionPending = true;
+        const emit = spyOn(component.cloudAction, 'emit');
+
+        component.requestCloudAction();
+
+        expect(emit).not.toHaveBeenCalled();
     });
 
     it('adds and removes the setup from favorites', () => {
