@@ -1,8 +1,7 @@
 <section id="heading">
     <div>
         <h1 class="font-h1">Dashboard</h1>
-        <p class="font-main text-secondary">Welcome back, {{ userName }}</p>
-        <p class="font-label text-secondary">Last sync: {{ lastSyncDate | getDateSince }}</p>
+        <p class="font-main text-secondary">Welcome back, {{ username() }}</p>
     </div>
     <button id="start-session-button" mat-button routerLink="/live-session">
         <mat-icon>play_arrow</mat-icon>Start Live Session

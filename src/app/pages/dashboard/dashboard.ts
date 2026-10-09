@@ -1,5 +1,4 @@
-import { Component, OnInit } from '@angular/core';
-import { GetDateSincePipe } from '../../shared/pipes/get-date-since-pipe';
+import { Component, computed, inject, OnInit } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -18,6 +17,7 @@ import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { Session as SessionService } from '../../shared/services/session';
 import { Training as TrainingService } from '../../shared/services/training';
+import { User as UserService } from '../../shared/services/user';
 import { DataField } from '../../shared/elements/data-field/data-field';
 import { DatePipe } from '@angular/common';
 import { Selector } from '../../shared/elements/selector/selector';
@@ -33,11 +33,11 @@ import { UnitConversion } from '../../shared/services/unit-conversion';
 import { UnitType } from '../../shared/types/UnitConversion';
 import { OverallScores } from '../../shared/interfaces/OverallScores';
 import { environment } from '../../../environments/environment';
+import { Auth } from '../../shared/services/auth';
 
 @Component({
     selector: 'app-dashboard',
     imports: [
-        GetDateSincePipe,
         MatIconModule,
         MatButtonModule,
         RouterLink,
@@ -54,8 +54,14 @@ import { environment } from '../../../environments/environment';
     styleUrl: './dashboard.scss',
 })
 export class Dashboard implements OnInit {
-    userName: string = 'Franz Hermann';
-    lastSyncDate: string = new Date(Date.now() - 2 * 60 * 1000).toString();
+    private readonly userService = inject(UserService);
+    private readonly authService = inject(Auth);
+
+    readonly currentUser = this.authService.currentUser;
+    readonly username = computed(
+        () =>
+            this.currentUser()?.username ?? this.userService.getGuestUsername(),
+    );
 
     games: Game[] = [];
     cars: Car[] = [];
