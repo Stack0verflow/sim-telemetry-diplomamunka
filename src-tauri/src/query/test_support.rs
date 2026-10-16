@@ -43,7 +43,9 @@ pub(crate) fn database_with_connection() -> Connection {
              id TEXT PRIMARY KEY, user_id TEXT, game_id TEXT, layout_id TEXT, car_id TEXT,
              status TEXT, length INTEGER, session_type TEXT, is_online INTEGER, started_at TEXT,
              ended_at TEXT, conditions TEXT, average_temperature REAL, analysis_status TEXT,
-             analysis_generated_at TEXT, reference_lap_id TEXT, analysis_metrics TEXT, analysis_feedback TEXT
+             analysis_generated_at TEXT, reference_lap_id TEXT, analysis_metrics TEXT, analysis_feedback TEXT,
+             is_synced INTEGER, sync_excluded INTEGER, sync_owner_id TEXT, server_is_public INTEGER,
+             last_synced_metadata_hash TEXT, needs_setup_link_refresh INTEGER
          );
          CREATE TABLE laps (
              id TEXT PRIMARY KEY, session_id TEXT, lap_number INTEGER, lap_time INTEGER,
@@ -151,6 +153,12 @@ pub(crate) fn make_session(id: &str, ended_at: &str) -> Session {
         reference_lap_id: None,
         analysis_metrics: vec![],
         analysis_feedback: vec![],
+        is_synced: false,
+        sync_excluded: false,
+        sync_owner_id: None,
+        server_is_public: None,
+        last_synced_metadata_hash: None,
+        needs_setup_link_refresh: false,
         laps: vec![],
     }
 }

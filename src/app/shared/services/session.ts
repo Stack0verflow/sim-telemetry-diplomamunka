@@ -1,6 +1,9 @@
 import { Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
-import { Session as SessionInterface } from '../../shared/interfaces/Session';
+import {
+    Session as SessionInterface,
+    SessionSyncMetadataUpdate,
+} from '../../shared/interfaces/Session';
 import { CleanedTelemetry } from '../interfaces/Telemetry';
 
 @Injectable({
@@ -9,6 +12,16 @@ import { CleanedTelemetry } from '../interfaces/Telemetry';
 export class Session {
     getAllSessions(): Promise<SessionInterface[]> {
         return invoke('get_all_sessions');
+    }
+
+    /**
+     * Updates the synchronization metadata for a list of sessions.
+     *
+     * @param updates A list of session synchronization metadata updates to apply.
+     * @returns A promise that resolves when the updates have been applied.
+     */
+    updateSyncMetadata(updates: SessionSyncMetadataUpdate[]): Promise<void> {
+        return invoke('update_session_sync_metadata', { updates });
     }
 
     loadLapTelemetry(lapId: string): Promise<CleanedTelemetry[]> {

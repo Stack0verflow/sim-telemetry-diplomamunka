@@ -100,6 +100,17 @@ fn get_all_sessions(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Se
 
 #[tauri::command]
 /**
+ * Updates local synchronization metadata for one or more sessions atomically.
+ */
+fn update_session_sync_metadata(
+    state: tauri::State<'_, AppState>,
+    updates: Vec<structs::SessionSyncMetadataUpdate>,
+) -> Result<(), String> {
+    query::sessions::update_session_sync_metadata(state.inner(), updates)
+}
+
+#[tauri::command]
+/**
  * Retrieves all setups from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
@@ -265,6 +276,7 @@ pub fn run() {
             get_all_tracks,
             get_all_track_layouts,
             get_all_sessions,
+            update_session_sync_metadata,
             get_all_setups,
             update_setup_sync_metadata,
             get_all_training_plans,

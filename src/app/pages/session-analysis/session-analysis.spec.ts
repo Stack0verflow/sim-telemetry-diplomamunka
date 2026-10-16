@@ -148,6 +148,12 @@ describe('SessionAnalysis', () => {
                 makeFeedback('time loss'),
                 makeFeedback('tip'),
             ],
+            is_synced: false,
+            sync_excluded: false,
+            sync_owner_id: null,
+            server_is_public: null,
+            last_synced_metadata_hash: null,
+            needs_setup_link_refresh: false,
             laps: [
                 makeLap(2, 90000, [30000, 29000, 31000]),
                 makeLap(1, 92000, [31000, 30000, 30000], false),

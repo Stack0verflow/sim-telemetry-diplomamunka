@@ -57,7 +57,24 @@ pub struct Session {
     pub reference_lap_id: Option<String>,
     pub analysis_metrics: Vec<AnalysisMetrics>,
     pub analysis_feedback: Vec<AnalysisFeedback>,
+    pub is_synced: bool,
+    pub sync_excluded: bool,
+    pub sync_owner_id: Option<String>,
+    pub server_is_public: Option<bool>,
+    pub last_synced_metadata_hash: Option<String>,
+    pub needs_setup_link_refresh: bool,
     pub laps: Vec<Lap>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct SessionSyncMetadataUpdate {
+    pub id: String,
+    pub is_synced: bool,
+    pub sync_excluded: bool,
+    pub sync_owner_id: Option<String>,
+    pub server_is_public: Option<bool>,
+    pub last_synced_metadata_hash: Option<String>,
+    pub needs_setup_link_refresh: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]

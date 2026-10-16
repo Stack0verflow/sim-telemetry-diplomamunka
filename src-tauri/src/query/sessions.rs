@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use crate::query;
 use query::laps::save_laps;
 
-use crate::structs::{AppState, Lap, Session};
+use crate::structs::{AppState, Lap, Session, SessionSyncMetadataUpdate};
 
-const SESSION_COLUMNS: &str = "id, user_id, game_id, layout_id, car_id, status, length, session_type, is_online, started_at, ended_at, conditions, average_temperature, analysis_status, analysis_generated_at, reference_lap_id, analysis_metrics, analysis_feedback";
+const SESSION_COLUMNS: &str = "id, user_id, game_id, layout_id, car_id, status, length, session_type, is_online, started_at, ended_at, conditions, average_temperature, analysis_status, analysis_generated_at, reference_lap_id, analysis_metrics, analysis_feedback, is_synced, sync_excluded, sync_owner_id, server_is_public, last_synced_metadata_hash, needs_setup_link_refresh";
 
 pub fn get_all_sessions(state: &AppState) -> Result<Vec<Session>, String> {
     let conn = state.db_connection.lock().unwrap();
@@ -53,6 +53,12 @@ pub fn get_all_sessions(state: &AppState) -> Result<Vec<Session>, String> {
                         )
                     },
                 )?,
+                is_synced: row.get(18)?,
+                sync_excluded: row.get(19)?,
+                sync_owner_id: row.get(20)?,
+                server_is_public: row.get(21)?,
+                last_synced_metadata_hash: row.get(22)?,
+                needs_setup_link_refresh: row.get(23)?,
                 laps: vec![],
             })
         })
@@ -102,6 +108,12 @@ pub fn get_session_by_id(conn: &Connection, session_id: &str) -> Result<Session,
                 analysis_feedback: serde_json::from_str(&row.get::<_, String>(17)?).map_err(|e| {
                     rusqlite::Error::FromSqlConversionFailure(17, rusqlite::types::Type::Text, Box::new(e))
                 })?,
+                is_synced: row.get(18)?,
+                sync_excluded: row.get(19)?,
+                sync_owner_id: row.get(20)?,
+                server_is_public: row.get(21)?,
+                last_synced_metadata_hash: row.get(22)?,
+                needs_setup_link_refresh: row.get(23)?,
                 laps: vec![],
             })
         })
@@ -113,7 +125,7 @@ pub fn get_session_by_id(conn: &Connection, session_id: &str) -> Result<Session,
 
 pub fn update_analysis_status(conn: &Connection, session_id: &str, status: &str) -> Result<(), String> {
     conn.execute(
-        "UPDATE sessions SET analysis_status = ?1 WHERE id = ?2",
+        "UPDATE sessions SET analysis_status = ?1, is_synced = 0 WHERE id = ?2",
         (status, session_id),
     )
     .map_err(|e| e.to_string())?;
@@ -144,7 +156,7 @@ pub fn save_analysis_result(
         .map_err(|e| e.to_string())?;
 
     conn.execute(
-        "UPDATE sessions SET analysis_status = 'completed', analysis_generated_at = ?1, reference_lap_id = ?2, analysis_metrics = ?3, analysis_feedback = ?4 WHERE id = ?5",
+        "UPDATE sessions SET analysis_status = 'completed', analysis_generated_at = ?1, reference_lap_id = ?2, analysis_metrics = ?3, analysis_feedback = ?4, is_synced = 0 WHERE id = ?5",
         (generated_at, reference_lap_id, metrics, feedback, session_id),
     )
     .map_err(|e| e.to_string())?;
@@ -211,8 +223,14 @@ pub fn save_session(conn: &Connection, session: Session) -> Result<(), String> {
                 analysis_generated_at,
                 reference_lap_id,
                 analysis_metrics,
-                analysis_feedback
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)"
+                analysis_feedback,
+                is_synced,
+                sync_excluded,
+                sync_owner_id,
+                server_is_public,
+                last_synced_metadata_hash,
+                needs_setup_link_refresh
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)"
         )
         .map_err(|e| e.to_string())?;
 
@@ -236,12 +254,69 @@ pub fn save_session(conn: &Connection, session: Session) -> Result<(), String> {
             session.reference_lap_id,
             analysis_metrics,
             analysis_feedback,
+            i32::from(session.is_synced),
+            i32::from(session.sync_excluded),
+            session.sync_owner_id,
+            session.server_is_public,
+            session.last_synced_metadata_hash,
+            i32::from(session.needs_setup_link_refresh),
         ])
         .map_err(|e| e.to_string())?;
 
     save_laps(conn, session.laps)?;
 
     Ok(())
+}
+
+/**
+ * Updates the synchronization metadata for a list of sessions atomically.
+ *
+ * # Arguments
+ * - `state`: The application state containing the database connection.
+ * - `updates`: A vector of `SessionSyncMetadataUpdate` containing the updates to apply.
+ *
+ * # Returns
+ * `Ok(())` if all updates were successfully applied, or the error occurred during the update process.
+ */
+pub fn update_session_sync_metadata(
+    state: &AppState,
+    updates: Vec<SessionSyncMetadataUpdate>,
+) -> Result<(), String> {
+    let mut conn = state.db_connection.lock()
+        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction()
+        .map_err(|e| e.to_string())?;
+
+    for update in updates {
+        let updated_rows = transaction
+            .execute(
+                "UPDATE sessions
+                 SET is_synced = ?1,
+                     sync_excluded = ?2,
+                     sync_owner_id = ?3,
+                     server_is_public = ?4,
+                     last_synced_metadata_hash = ?5,
+                     needs_setup_link_refresh = ?6
+                 WHERE id = ?7",
+                params![
+                    update.is_synced,
+                    update.sync_excluded,
+                    update.sync_owner_id,
+                    update.server_is_public,
+                    update.last_synced_metadata_hash,
+                    update.needs_setup_link_refresh,
+                    update.id,
+                ],
+            )
+            .map_err(|e| e.to_string())?;
+
+        if updated_rows != 1 {
+            return Err(format!("Session not found: {}", update.id));
+        }
+    }
+
+    transaction.commit()
+        .map_err(|e| e.to_string())
 }
 
 pub fn has_newer_completed_session(conn: &Connection, game_id: &str, layout_id: &str, car_id: &str, ended_at: &str) -> Result<bool, String> {
@@ -322,7 +397,7 @@ pub fn get_layout_session_counts_by_game_and_car_class(conn: &Connection, game_i
 mod tests {
     use super::*;
     use crate::query::test_support::{database_with_connection, make_lap, make_session, state_with_connection};
-    use crate::structs::{AnalysisFeedback, AnalysisMetrics};
+    use crate::structs::{AnalysisFeedback, AnalysisMetrics, SessionSyncMetadataUpdate};
 
     /**
      * Creates an SQLite database connection with a session that has invalid analysis metrics.
@@ -364,6 +439,12 @@ mod tests {
         assert_eq!(found.id, "session-1");
         assert_eq!(found.laps.len(), 1);
         assert_eq!(found.laps[0].id, "lap-1");
+        assert!(!found.is_synced);
+        assert!(!found.sync_excluded);
+        assert!(found.sync_owner_id.is_none());
+        assert!(found.server_is_public.is_none());
+        assert!(found.last_synced_metadata_hash.is_none());
+        assert!(!found.needs_setup_link_refresh);
         assert_eq!(get_all_laps_for_session(&connection, &found).unwrap().len(), 1);
 
         let metrics = [AnalysisMetrics {
@@ -394,6 +475,141 @@ mod tests {
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].laps.len(), 1);
         assert_eq!(all[0].analysis_status, "queued");
+    }
+
+    #[test]
+    fn session_sync_metadata_updates_are_atomic() {
+        let connection = database_with_connection();
+
+        save_session(&connection, make_session("session-1", "2026-01-03")).unwrap();
+        save_session(&connection, make_session("session-2", "2026-01-04")).unwrap();
+
+        let state = state_with_connection(connection);
+
+        update_session_sync_metadata(
+            &state,
+            vec![
+                SessionSyncMetadataUpdate {
+                    id: "session-1".into(),
+                    is_synced: true,
+                    sync_excluded: false,
+                    sync_owner_id: Some("owner-1".into()),
+                    server_is_public: Some(true),
+                    last_synced_metadata_hash: Some("hash-1".into()),
+                    needs_setup_link_refresh: false,
+                },
+                SessionSyncMetadataUpdate {
+                    id: "session-2".into(),
+                    is_synced: false,
+                    sync_excluded: true,
+                    sync_owner_id: Some("owner-2".into()),
+                    server_is_public: Some(false),
+                    last_synced_metadata_hash: Some("hash-2".into()),
+                    needs_setup_link_refresh: true,
+                },
+            ],
+        )
+        .unwrap();
+
+        let sessions = get_all_sessions(&state).unwrap();
+        let first_session = sessions.iter().find(|session| session.id == "session-1").unwrap();
+        assert!(first_session.is_synced);
+        assert!(!first_session.sync_excluded);
+        assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(first_session.server_is_public, Some(true));
+        assert_eq!(
+            first_session.last_synced_metadata_hash.as_deref(),
+            Some("hash-1"),
+        );
+        assert!(!first_session.needs_setup_link_refresh);
+
+        let second_session = sessions.iter().find(|session| session.id == "session-2").unwrap();
+        assert!(!second_session.is_synced);
+        assert!(second_session.sync_excluded);
+        assert_eq!(second_session.sync_owner_id.as_deref(), Some("owner-2"));
+        assert_eq!(second_session.server_is_public, Some(false));
+        assert_eq!(
+            second_session.last_synced_metadata_hash.as_deref(),
+            Some("hash-2"),
+        );
+        assert!(second_session.needs_setup_link_refresh);
+
+        let error = update_session_sync_metadata(
+            &state,
+            vec![
+                SessionSyncMetadataUpdate {
+                    id: "session-1".into(),
+                    is_synced: false,
+                    sync_excluded: true,
+                    sync_owner_id: None,
+                    server_is_public: None,
+                    last_synced_metadata_hash: None,
+                    needs_setup_link_refresh: false,
+                },
+                SessionSyncMetadataUpdate {
+                    id: "missing".into(),
+                    is_synced: false,
+                    sync_excluded: false,
+                    sync_owner_id: None,
+                    server_is_public: None,
+                    last_synced_metadata_hash: None,
+                    needs_setup_link_refresh: false,
+                },
+            ],
+        )
+        .unwrap_err();
+
+        assert!(error.contains("Session not found: missing"));
+
+        // verify that the first session's sync metadata remains unchanged after the failed update
+        let sessions = get_all_sessions(&state).unwrap();
+        let first_session = sessions.iter().find(|session| session.id == "session-1").unwrap();
+        assert!(first_session.is_synced);
+        assert!(!first_session.sync_excluded);
+        assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(first_session.server_is_public, Some(true));
+        assert_eq!(
+            first_session.last_synced_metadata_hash.as_deref(),
+            Some("hash-1"),
+        );
+        assert!(!first_session.needs_setup_link_refresh);
+    }
+
+    #[test]
+    fn analysis_changes_mark_a_session_as_unsynchronized() {
+        let connection = database_with_connection();
+
+        let mut session = make_session("session-1", "2026-01-03");
+        session.is_synced = true;
+        session.last_synced_metadata_hash = Some("hash-1".into());
+        session.needs_setup_link_refresh = true;
+        save_session(&connection, session).unwrap();
+
+        update_analysis_status(&connection, "session-1", "queued").unwrap();
+        let session = get_session_by_id(&connection, "session-1").unwrap();
+        assert!(!session.is_synced);
+        assert_eq!(session.last_synced_metadata_hash.as_deref(), Some("hash-1"));
+        assert!(session.needs_setup_link_refresh);
+
+        connection
+            .execute("UPDATE sessions SET is_synced = 1 WHERE id = 'session-1'", [])
+            .unwrap();
+        assert!(get_session_by_id(&connection, "session-1").unwrap().is_synced);
+
+        save_analysis_result(
+            &connection,
+            "session-1",
+            None,
+            "2026-01-04",
+            &[],
+            &[],
+        )
+        .unwrap();
+
+        let session = get_session_by_id(&connection, "session-1").unwrap();
+        assert!(!session.is_synced);
+        assert_eq!(session.last_synced_metadata_hash.as_deref(), Some("hash-1"));
+        assert!(session.needs_setup_link_refresh);
     }
 
     #[test]

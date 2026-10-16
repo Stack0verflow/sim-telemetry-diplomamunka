@@ -45,6 +45,12 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle, sa
         reference_lap_id: None,
         analysis_metrics: vec![],
         analysis_feedback: vec![],
+        is_synced: false,
+        sync_excluded: false,
+        sync_owner_id: None,
+        server_is_public: None,
+        last_synced_metadata_hash: None,
+        needs_setup_link_refresh: false,
         laps: vec![],
     };
 

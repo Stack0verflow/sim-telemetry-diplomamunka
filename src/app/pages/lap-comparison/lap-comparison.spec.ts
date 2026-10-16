@@ -110,6 +110,12 @@ describe('LapComparison', () => {
             reference_lap_id: null,
             analysis_metrics: [],
             analysis_feedback: [],
+            is_synced: false,
+            sync_excluded: false,
+            sync_owner_id: null,
+            server_is_public: null,
+            last_synced_metadata_hash: null,
+            needs_setup_link_refresh: false,
             laps,
         };
     }

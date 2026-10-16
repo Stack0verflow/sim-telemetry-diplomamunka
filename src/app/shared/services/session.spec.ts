@@ -26,11 +26,39 @@ describe('Session', () => {
         expect(await service.getAllSessions()).toEqual([]);
         expect(await service.loadLapTelemetry('lap-a')).toEqual([]);
 
+        await service.updateSyncMetadata([
+            {
+                id: 'session-a',
+                is_synced: true,
+                sync_excluded: false,
+                sync_owner_id: 'user-a',
+                server_is_public: false,
+                last_synced_metadata_hash: 'hash-a',
+                needs_setup_link_refresh: false,
+            },
+        ]);
+
         await service.reanalyzeSession('session-a');
 
         expect(calls).toEqual([
             { command: 'get_all_sessions', payload: {} },
             { command: 'load_lap_telemetry', payload: { lapId: 'lap-a' } },
+            {
+                command: 'update_session_sync_metadata',
+                payload: {
+                    updates: [
+                        {
+                            id: 'session-a',
+                            is_synced: true,
+                            sync_excluded: false,
+                            sync_owner_id: 'user-a',
+                            server_is_public: false,
+                            last_synced_metadata_hash: 'hash-a',
+                            needs_setup_link_refresh: false,
+                        },
+                    ],
+                },
+            },
             {
                 command: 'reanalyze_session',
                 payload: { sessionId: 'session-a' },

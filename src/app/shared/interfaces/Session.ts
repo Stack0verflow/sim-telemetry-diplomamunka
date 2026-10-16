@@ -26,6 +26,22 @@ export interface Session {
     reference_lap_id: string | null;
     analysis_metrics: AnalysisMetrics[];
     analysis_feedback: AnalysisFeedback[];
+    is_synced: boolean;
+    sync_excluded: boolean;
+    sync_owner_id: string | null;
+    server_is_public: boolean | null;
+    last_synced_metadata_hash: string | null;
+    needs_setup_link_refresh: boolean;
 
     laps: Lap[];
+}
+
+export interface SessionSyncMetadataUpdate {
+    id: string;
+    is_synced: boolean;
+    sync_excluded: boolean;
+    sync_owner_id: string | null;
+    server_is_public: boolean | null;
+    last_synced_metadata_hash: string | null;
+    needs_setup_link_refresh: boolean;
 }

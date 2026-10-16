@@ -142,6 +142,12 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             reference_lap_id BLOB,
             analysis_metrics TEXT NOT NULL,
             analysis_feedback TEXT NOT NULL,
+            is_synced INTEGER NOT NULL DEFAULT 0,
+            sync_excluded INTEGER NOT NULL DEFAULT 0,
+            sync_owner_id TEXT,
+            server_is_public INTEGER,
+            last_synced_metadata_hash TEXT,
+            needs_setup_link_refresh INTEGER NOT NULL DEFAULT 0,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,
             FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,
             FOREIGN KEY(layout_id) REFERENCES track_layouts(id) ON DELETE CASCADE,
@@ -392,6 +398,34 @@ mod tests {
                 .flatten();
 
             assert_eq!(actual_default, Some(expected_default));
+        }
+
+        let session_columns = conn
+            .prepare("PRAGMA table_info(sessions)")
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(1)?, row.get::<_, Option<String>>(4)?))
+            })
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+
+        for (column, expected_default) in [
+            ("is_synced", Some("0")),
+            ("sync_excluded", Some("0")),
+            ("sync_owner_id", None),
+            ("server_is_public", None),
+            ("last_synced_metadata_hash", None),
+            ("needs_setup_link_refresh", Some("0")),
+        ] {
+            let actual_default = session_columns
+                .iter()
+                .find(|(name, _)| name == column)
+                .unwrap_or_else(|| panic!("missing sessions column {column}"))
+                .1
+                .as_deref();
+
+            assert_eq!(actual_default, expected_default);
         }
     }
 
