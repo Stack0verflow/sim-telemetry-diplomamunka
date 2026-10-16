@@ -1,15 +1,30 @@
-import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import {
     Session as SessionInterface,
     SessionSyncMetadataUpdate,
 } from '../../shared/interfaces/Session';
+import {
+    SessionDeleteResponse,
+    SessionManifest,
+    SessionSyncResponse,
+    SessionUpsertRequest,
+    SessionVisibilityRequest,
+    SessionVisibilityResponse,
+} from '../interfaces/SessionApi';
 import { CleanedTelemetry } from '../interfaces/Telemetry';
 
 @Injectable({
     providedIn: 'root',
 })
 export class Session {
+    private readonly http = inject(HttpClient);
+    private readonly apiUrl = `${environment.apiBaseUrl}/sessions`;
+    private readonly credentials = { withCredentials: true } as const;
+
     getAllSessions(): Promise<SessionInterface[]> {
         return invoke('get_all_sessions');
     }
@@ -32,6 +47,83 @@ export class Session {
      */
     updateSyncMetadata(updates: SessionSyncMetadataUpdate[]): Promise<void> {
         return invoke('update_session_sync_metadata', { updates });
+    }
+
+    /**
+     * Gets the manifests for the authenticated user's sessions.
+     *
+     * @returns An observable that emits an array of session manifests.
+     */
+    getManifests(): Observable<SessionManifest[]> {
+        return this.http.get<SessionManifest[]>(
+            `${this.apiUrl}/me/manifest`,
+            this.credentials,
+        );
+    }
+
+    /**
+     * Synchronizes a list of sessions with the server.
+     *
+     * @param requests A list of session upsert requests to synchronize.
+     * @returns An observable that emits the synchronization response.
+     */
+    syncSessions(
+        requests: SessionUpsertRequest[],
+    ): Observable<SessionSyncResponse> {
+        return this.http.post<SessionSyncResponse>(
+            `${this.apiUrl}/sync`,
+            requests,
+            this.credentials,
+        );
+    }
+
+    /**
+     * Sends a single session upsert request to the server.
+     *
+     * @param request The session upsert request to send.
+     * @returns An observable that emits the synchronization response.
+     */
+    upsertSession(
+        request: SessionUpsertRequest,
+    ): Observable<SessionSyncResponse> {
+        return this.http.post<SessionSyncResponse>(
+            `${this.apiUrl}/upsert`,
+            request,
+            this.credentials,
+        );
+    }
+
+    /**
+     * Updates the visibility of a remote session.
+     *
+     * @param sessionId The ID of the session to update the visibility for.
+     * @param isPublic Whether the session should be public or not.
+     * @returns An observable that emits the session visibility response.
+     */
+    updateRemoteVisibility(
+        sessionId: string,
+        isPublic: boolean,
+    ): Observable<SessionVisibilityResponse> {
+        const request: SessionVisibilityRequest = { isPublic };
+
+        return this.http.patch<SessionVisibilityResponse>(
+            `${this.apiUrl}/${encodeURIComponent(sessionId)}/visibility`,
+            request,
+            this.credentials,
+        );
+    }
+
+    /**
+     * Deletes a remote session by its ID.
+     *
+     * @param sessionId The ID of the session to delete.
+     * @returns An observable that emits the deletion response.
+     */
+    deleteRemoteSession(sessionId: string): Observable<SessionDeleteResponse> {
+        return this.http.delete<SessionDeleteResponse>(
+            `${this.apiUrl}/${encodeURIComponent(sessionId)}`,
+            this.credentials,
+        );
     }
 
     loadLapTelemetry(lapId: string): Promise<CleanedTelemetry[]> {
