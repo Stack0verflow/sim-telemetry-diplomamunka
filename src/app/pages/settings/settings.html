@@ -415,28 +415,44 @@
 
                 <div class="toggle-setting">
                     <div>
-                        <h3 class="font-small text-no-margin">Auto sync telemetry data</h3>
+                        <h3 class="font-small text-no-margin">Auto sync sessions</h3>
                         <p class="font-label text-secondary text-no-margin">
-                            Automatically upload sessions and laps to the cloud
+                            Automatically upload sessions and laps to the cloud. Telemetry samples will not be uploaded.
+                            Choose below when sessions should be synced.
                         </p>
                     </div>
                     <mat-slide-toggle
-                        aria-label="Auto sync telemetry data"
-                        [checked]="settings.auto_sync_telemetry_data"
-                        (change)="updateSetting('auto_sync_telemetry_data', $event.checked)"
+                        aria-label="Auto sync sessions"
+                        [checked]="settings.auto_sync_sessions"
+                        (change)="updateSetting('auto_sync_sessions', $event.checked)"
                     ></mat-slide-toggle>
                 </div>
 
-                @if (settings.auto_sync_telemetry_data) {
+                @if (settings.auto_sync_sessions) {
                     <div>
-                        <h3 class="font-small text-no-margin">Telemetry sync interval</h3>
+                        <h3 class="font-small text-no-margin">Session sync mode</h3>
+                        <p class="font-label text-secondary text-no-margin">
+                            You can select to sync after each session or only when the app launches.
+                        </p>
                         <app-selector
-                            [options]="syncIntervalOptions"
-                            [selectedOption]="settings.sync_telemetry_interval"
-                            (selectedChange)="updateSyncInterval($event)"
+                            [options]="sessionSyncModeOptionTexts"
+                            [selectedOption]="getSessionSyncModeText()"
+                            (selectedChange)="updateSessionSyncMode($event)"
                         ></app-selector>
                     </div>
                 }
+
+                <div>
+                    <h3 class="font-small text-no-margin">Synced session visibility</h3>
+                    <p class="font-label text-secondary text-no-margin">
+                        Set the visibility of your synced sessions. This only applies to future synchronizations.
+                    </p>
+                    <app-selector
+                        [options]="sessionVisibilityOptions"
+                        [selectedOption]="settings.synced_session_visibility"
+                        (selectedChange)="updateSessionVisibility($event)"
+                    ></app-selector>
+                </div>
 
                 <div class="toggle-setting">
                     <div>
@@ -456,8 +472,8 @@
                 <div>
                     <h3 class="font-small text-no-margin">Synced setup visibility</h3>
                     <p class="font-label text-secondary text-no-margin">
-                            Set the visibility of your synced setups. This only applies to future synchronizations.
-                        </p>
+                        Set the visibility of your synced setups. This only applies to future synchronizations.
+                    </p>
                     <app-selector
                         [options]="setupVisibilityOptions"
                         [selectedOption]="settings.synced_setup_visibility"

@@ -59,8 +59,9 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             feedback_detail_level TEXT NOT NULL DEFAULT 'detailed',
             coaching_style TEXT NOT NULL DEFAULT 'balanced',
             training_plan_intensity TEXT NOT NULL DEFAULT 'medium',
-            auto_sync_telemetry_data INTEGER NOT NULL DEFAULT 1,
-            sync_telemetry_interval TEXT NOT NULL DEFAULT 'immediately',
+            auto_sync_sessions INTEGER NOT NULL DEFAULT 0,
+            session_sync_mode TEXT NOT NULL DEFAULT 'after_session',
+            synced_session_visibility TEXT NOT NULL DEFAULT 'private',
             auto_sync_setups INTEGER NOT NULL DEFAULT 0,
             synced_setup_visibility TEXT NOT NULL DEFAULT 'private'
         );
@@ -368,6 +369,29 @@ mod tests {
                 )
                 .unwrap();
             assert!(exists, "missing index {index}");
+        }
+
+        let user_columns = conn
+            .prepare("PRAGMA table_info(users)")
+            .unwrap()
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(1)?, row.get::<_, Option<String>>(4)?))
+            })
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+
+        for (column, expected_default) in [
+            ("auto_sync_sessions", "0"),
+            ("session_sync_mode", "'after_session'"),
+            ("synced_session_visibility", "'private'"),
+        ] {
+            let actual_default = user_columns
+                .iter()
+                .find_map(|(name, default)| (name == column).then_some(default.as_deref()))
+                .flatten();
+
+            assert_eq!(actual_default, Some(expected_default));
         }
     }
 

@@ -26,8 +26,12 @@ import {
     FeedbackDetail,
     FEEDBACK_DETAILS,
     TrainingIntensity,
-    SyncInterval,
-    SYNC_TELEMETRY_INTERVALS,
+    SessionSyncMode,
+    SESSION_SYNC_MODES,
+    SessionSyncModeText,
+    SESSION_SYNC_MODE_DISPLAY_TEXTS,
+    SessionVisibility,
+    SESSION_VISIBILITIES,
     SetupVisibility,
     SETUP_VISIBILITIES,
     SamplingRateText,
@@ -96,7 +100,11 @@ export class Settings implements OnInit {
     coachingStyleOptions: CoachingStyle[] = [...COACHING_STYLES];
     feedbackDetailOptions: FeedbackDetail[] = [...FEEDBACK_DETAILS];
     trainingPlanIntensityOptions: TrainingIntensity[] = [];
-    syncIntervalOptions: SyncInterval[] = [...SYNC_TELEMETRY_INTERVALS];
+    sessionSyncModeOptions: SessionSyncMode[] = [...SESSION_SYNC_MODES];
+    sessionSyncModeOptionTexts: SessionSyncModeText[] = [
+        ...SESSION_SYNC_MODE_DISPLAY_TEXTS,
+    ];
+    sessionVisibilityOptions: SessionVisibility[] = [...SESSION_VISIBILITIES];
     setupVisibilityOptions: SetupVisibility[] = [...SETUP_VISIBILITIES];
 
     // settings is the current state of the settings in the UI,
@@ -347,9 +355,37 @@ export class Settings implements OnInit {
         }
     }
 
-    updateSyncInterval(value: string): void {
-        if (this.isSyncInterval(value)) {
-            this.updateSetting('sync_telemetry_interval', value);
+    getSessionSyncModeText(): string {
+        const modeIndex = this.sessionSyncModeOptions.findIndex(
+            (mode) => mode === this.settings.session_sync_mode,
+        );
+
+        if (modeIndex === -1) {
+            return '';
+        }
+
+        return this.sessionSyncModeOptionTexts.at(modeIndex) ?? '';
+    }
+
+    updateSessionSyncMode(value: string): void {
+        const modeIndex = this.sessionSyncModeOptionTexts.findIndex(
+            (text) => text === value,
+        );
+
+        if (modeIndex === -1) {
+            return;
+        }
+
+        const selectedMode = this.sessionSyncModeOptions.at(modeIndex) ?? '';
+
+        if (this.isSessionSyncMode(selectedMode)) {
+            this.updateSetting('session_sync_mode', selectedMode);
+        }
+    }
+
+    updateSessionVisibility(value: string): void {
+        if (this.isSessionVisibility(value)) {
+            this.updateSetting('synced_session_visibility', value);
         }
     }
 
@@ -433,9 +469,16 @@ export class Settings implements OnInit {
         );
     }
 
-    // checks if the given value is a sync interval
-    isSyncInterval(value: string): value is SyncInterval {
-        return this.syncIntervalOptions.includes(value as SyncInterval);
+    // checks if the given value is a session synchronization mode
+    isSessionSyncMode(value: string): value is SessionSyncMode {
+        return this.sessionSyncModeOptions.includes(value as SessionSyncMode);
+    }
+
+    // checks if the given value is a session visibility
+    isSessionVisibility(value: string): value is SessionVisibility {
+        return this.sessionVisibilityOptions.includes(
+            value as SessionVisibility,
+        );
     }
 
     // checks if the given value is a setup visibility

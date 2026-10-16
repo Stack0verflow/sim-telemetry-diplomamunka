@@ -38,8 +38,9 @@ describe('User', () => {
         feedback_detail_level: 'brief',
         coaching_style: 'analytical',
         training_plan_intensity: 'intense',
-        auto_sync_telemetry_data: false,
-        sync_telemetry_interval: 'immediately',
+        auto_sync_sessions: true,
+        session_sync_mode: 'startup_only',
+        synced_session_visibility: 'public',
         auto_sync_setups: true,
         synced_setup_visibility: 'private',
     };
@@ -106,8 +107,9 @@ describe('User', () => {
             feedback_detail_level: 'balanced',
             coaching_style: 'balanced',
             training_plan_intensity: 'medium',
-            auto_sync_telemetry_data: true,
-            sync_telemetry_interval: 'immediately',
+            auto_sync_sessions: false,
+            session_sync_mode: 'after_session',
+            synced_session_visibility: 'private',
             auto_sync_setups: false,
             synced_setup_visibility: 'private',
         });
@@ -193,6 +195,8 @@ describe('User', () => {
                 font_size: 25,
                 show_animations: false,
                 default_sampling_rate: 'unsupported',
+                session_sync_mode: 'unsupported',
+                synced_session_visibility: 'unsupported',
             }),
         );
 
@@ -208,6 +212,9 @@ describe('User', () => {
         expect(settings.show_animations).toBeFalse();
         expect(settings.default_udp_port).toBe(20777);
         expect(settings.default_sampling_rate).toBe('medium');
+        expect(settings.auto_sync_sessions).toBeFalse();
+        expect(settings.session_sync_mode).toBe('after_session');
+        expect(settings.synced_session_visibility).toBe('private');
         expect(JSON.parse(localStorage.getItem(storageKey) ?? '')).toEqual(
             settings,
         );

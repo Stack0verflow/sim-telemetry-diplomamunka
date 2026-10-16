@@ -10,8 +10,9 @@ import {
     FONT_SIZE_DEFINITIONS,
     LANGUAGES,
     SAMPLING_RATES,
+    SESSION_SYNC_MODES,
+    SESSION_VISIBILITIES,
     SETUP_VISIBILITIES,
-    SYNC_TELEMETRY_INTERVALS,
     Theme,
     THEMES,
     TRAINING_INTENSITIES,
@@ -218,14 +219,19 @@ export class User {
                 allowedTrainingIntensities,
                 DEFAULT_USER_SETTINGS.training_plan_intensity,
             ),
-            auto_sync_telemetry_data: this.booleanOrDefault(
-                settings['auto_sync_telemetry_data'],
-                DEFAULT_USER_SETTINGS.auto_sync_telemetry_data,
+            auto_sync_sessions: this.booleanOrDefault(
+                settings['auto_sync_sessions'],
+                DEFAULT_USER_SETTINGS.auto_sync_sessions,
             ),
-            sync_telemetry_interval: this.fixedValueOrDefault(
-                settings['sync_telemetry_interval'],
-                SYNC_TELEMETRY_INTERVALS,
-                DEFAULT_USER_SETTINGS.sync_telemetry_interval,
+            session_sync_mode: this.fixedValueOrDefault(
+                settings['session_sync_mode'],
+                SESSION_SYNC_MODES,
+                DEFAULT_USER_SETTINGS.session_sync_mode,
+            ),
+            synced_session_visibility: this.fixedValueOrDefault(
+                settings['synced_session_visibility'],
+                SESSION_VISIBILITIES,
+                DEFAULT_USER_SETTINGS.synced_session_visibility,
             ),
             auto_sync_setups: this.booleanOrDefault(
                 settings['auto_sync_setups'],

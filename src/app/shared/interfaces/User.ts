@@ -75,12 +75,18 @@ export const TRAINING_INTENSITIES = [
 ] as const;
 export type TrainingIntensity = (typeof TRAINING_INTENSITIES)[number];
 
-export const SYNC_TELEMETRY_INTERVALS = [
-    'immediately',
-    'hourly',
-    'daily',
+export const SESSION_SYNC_MODES = ['after_session', 'startup_only'] as const;
+export type SessionSyncMode = (typeof SESSION_SYNC_MODES)[number];
+
+export const SESSION_SYNC_MODE_DISPLAY_TEXTS = [
+    'After each session',
+    'On startup only',
 ] as const;
-export type SyncInterval = (typeof SYNC_TELEMETRY_INTERVALS)[number];
+export type SessionSyncModeText =
+    (typeof SESSION_SYNC_MODE_DISPLAY_TEXTS)[number];
+
+export const SESSION_VISIBILITIES = ['private', 'public'] as const;
+export type SessionVisibility = (typeof SESSION_VISIBILITIES)[number];
 
 export const SETUP_VISIBILITIES = ['private', 'public'] as const;
 export type SetupVisibility = (typeof SETUP_VISIBILITIES)[number];
@@ -104,8 +110,9 @@ export interface UserSettings {
     feedback_detail_level: FeedbackDetail;
     coaching_style: CoachingStyle;
     training_plan_intensity: TrainingIntensity;
-    auto_sync_telemetry_data: boolean;
-    sync_telemetry_interval: SyncInterval;
+    auto_sync_sessions: boolean;
+    session_sync_mode: SessionSyncMode;
+    synced_session_visibility: SessionVisibility;
     auto_sync_setups: boolean;
     synced_setup_visibility: SetupVisibility;
 }
@@ -129,8 +136,9 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
     feedback_detail_level: 'balanced',
     coaching_style: 'balanced',
     training_plan_intensity: 'medium',
-    auto_sync_telemetry_data: true,
-    sync_telemetry_interval: 'immediately',
+    auto_sync_sessions: false,
+    session_sync_mode: 'after_session',
+    synced_session_visibility: 'private',
     auto_sync_setups: false,
     synced_setup_visibility: 'private',
 };

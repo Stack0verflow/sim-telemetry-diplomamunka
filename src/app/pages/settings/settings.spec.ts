@@ -225,7 +225,8 @@ describe('Settings', () => {
         expect(profilePicture?.getAttribute('height')).toBe('100');
         expect(element.textContent).toContain(authenticatedUser.username);
         expect(element.textContent).toContain(authenticatedUser.email);
-        expect(element.textContent).toContain('Auto sync telemetry data');
+        expect(element.textContent).toContain('Auto sync sessions');
+        expect(element.textContent).toContain('Synced session visibility');
         expect(element.querySelector('#account-sync')).not.toBeNull();
         expect(element.querySelector('.logout-button')).not.toBeNull();
         expect(element.querySelector('.auth-form')).toBeNull();
@@ -233,6 +234,21 @@ describe('Settings', () => {
         expect(
             element.querySelector('.start-action-secondary-button'),
         ).toBeNull();
+    });
+
+    it('shows the selected session synchronization mode when enabled', async () => {
+        currentUserState.set(authenticatedUser);
+        initialSettings = {
+            ...initialSettings,
+            auto_sync_sessions: true,
+            session_sync_mode: 'startup_only',
+        };
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.textContent).toContain('Session sync mode');
+        expect(element.textContent).toContain('On startup only');
     });
 
     it('renders login and guest username actions for guests', async () => {
@@ -707,17 +723,32 @@ describe('Settings', () => {
         component.updateFeedbackDetail('invalid');
         component.updateTrainingPlanIntensity('intense');
         component.updateTrainingPlanIntensity('invalid');
-        component.updateSyncInterval('daily');
-        component.updateSyncInterval('invalid');
+        component.updateSessionSyncMode('On startup only');
+        component.updateSessionSyncMode('invalid');
+        component.updateSessionVisibility('public');
+        component.updateSessionVisibility('invalid');
 
         expect(component.settings.unit).toBe('imperial');
         expect(component.settings.default_sampling_rate).toBe('high');
         expect(component.settings.coaching_style).toBe('analytical');
         expect(component.settings.feedback_detail_level).toBe('detailed');
         expect(component.settings.training_plan_intensity).toBe('intense');
-        expect(component.settings.sync_telemetry_interval).toBe('daily');
-        expect(component.updateSetting).toHaveBeenCalledTimes(7);
+        expect(component.settings.session_sync_mode).toBe('startup_only');
+        expect(component.settings.synced_session_visibility).toBe('public');
+        expect(component.updateSetting).toHaveBeenCalledTimes(8);
         expect(component.hasUnsavedChanges).toBeTrue();
+    });
+
+    it('maps persisted session synchronization modes to display text', () => {
+        const component = createComponent();
+
+        expect(component.getSessionSyncModeText()).toBe('After each session');
+
+        component.settings.session_sync_mode = 'startup_only';
+        expect(component.getSessionSyncModeText()).toBe('On startup only');
+
+        component.sessionSyncModeOptions = [];
+        expect(component.getSessionSyncModeText()).toBe('');
     });
 
     it('validates every selector value type', () => {
@@ -735,8 +766,10 @@ describe('Settings', () => {
         expect(component.isFeedbackDetail('bad')).toBeFalse();
         expect(component.isTrainingPlanIntensity('dev')).toBeTrue();
         expect(component.isTrainingPlanIntensity('bad')).toBeFalse();
-        expect(component.isSyncInterval('hourly')).toBeTrue();
-        expect(component.isSyncInterval('bad')).toBeFalse();
+        expect(component.isSessionSyncMode('after_session')).toBeTrue();
+        expect(component.isSessionSyncMode('bad')).toBeFalse();
+        expect(component.isSessionVisibility('private')).toBeTrue();
+        expect(component.isSessionVisibility('bad')).toBeFalse();
     });
 
     it('saves settings without changing the startup integration', async () => {
