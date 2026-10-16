@@ -969,7 +969,7 @@ mod tests {
      * * `connection` - The database connection to use for saving the sessions.
      * * `values` - A slice of tuples containing the name, value and confidence of each metric.
      */
-    fn save_sessions_with_metrics(connection: &Connection, values: &[(&str, i32, f32)]) {
+    fn save_sessions_with_metrics(connection: &mut Connection, values: &[(&str, i32, f32)]) {
         for index in 0..3 {
             let mut stored = make_session(&format!("session-{index}"), &format!("2026-01-0{}", index + 1));
             stored.analysis_metrics = values.iter().map(|(name, score, confidence)| make_metric(name, *score, *confidence)).collect();
@@ -1019,8 +1019,8 @@ mod tests {
 
     #[test]
     fn recent_metrics_and_overall_outputs_filter_sessions() {
-        let connection = database_with_connection();
-        save_sessions_with_metrics(&connection, &[
+        let mut connection = database_with_connection();
+        save_sessions_with_metrics(&mut connection, &[
             ("pace consistency", 45, 0.9),
             ("steering smoothness", 85, 0.8),
             ("throttle smoothness", 70, 0.7),
@@ -1029,7 +1029,7 @@ mod tests {
         let mut excluded = make_session("excluded", "2026-01-04");
         excluded.car_id = "car-2".into();
         excluded.analysis_metrics = vec![make_metric("pace consistency", 100, 1.0)];
-        save_session(&connection, excluded).unwrap();
+        save_session(&mut connection, excluded).unwrap();
 
         let all = get_recent_session_metrics(&connection, "game-1", None, None).unwrap();
         assert_eq!(all.len(), 4);
@@ -1066,8 +1066,8 @@ mod tests {
 
     #[test]
     fn metric_queries_handle_insufficient_sessions_invalid_json_and_bad_schema() {
-        let connection = database_with_connection();
-        save_session(&connection, make_session("few", "2026-01-02")).unwrap();
+        let mut connection = database_with_connection();
+        save_session(&mut connection, make_session("few", "2026-01-02")).unwrap();
 
         assert!(get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap().is_empty());
         assert!(get_overall_feedbacks(&state_with_connection(database_with_connection()), "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap().tips.is_empty());
@@ -1084,8 +1084,8 @@ mod tests {
     #[test]
     fn aggregation_covers_weakness_midrange_and_strength_options() {
         for (score, expected) in [(55, 55), (70, 70), (90, 90)] {
-            let connection = database_with_connection();
-            save_sessions_with_metrics(&connection, &[("pace consistency", score, 1.0)]);
+            let mut connection = database_with_connection();
+            save_sessions_with_metrics(&mut connection, &[("pace consistency", score, 1.0)]);
 
             let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
             assert_eq!(options.len(), 1);
@@ -1221,8 +1221,8 @@ mod tests {
 
     #[test]
     fn training_options_rank_and_limit_multiple_candidates() {
-        let connection = database_with_connection();
-        save_sessions_with_metrics(&connection, &[
+        let mut connection = database_with_connection();
+        save_sessions_with_metrics(&mut connection, &[
             ("braking consistency", 59, 1.0), ("pace consistency", 40, 1.0),
             ("steering smoothness", 50, 1.0), ("throttle smoothness", 55, 1.0),
             ("racing line consistency", 70, 1.0),
@@ -1232,8 +1232,8 @@ mod tests {
         assert_eq!(options.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
             ["pace consistency", "steering smoothness", "throttle smoothness"]);
 
-        let connection = database_with_connection();
-        save_sessions_with_metrics(&connection, &[
+        let mut connection = database_with_connection();
+        save_sessions_with_metrics(&mut connection, &[
             ("pace consistency", 65, 1.0), ("braking consistency", 66, 1.0),
             ("steering smoothness", 67, 1.0), ("throttle smoothness", 68, 1.0),
             ("racing line consistency", 90, 1.0),
@@ -1295,8 +1295,8 @@ mod tests {
             });
         }
 
-        let connection = database_with_connection();
-        save_session(&connection, make_session("bad", "2026-01-02")).unwrap();
+        let mut connection = database_with_connection();
+        save_session(&mut connection, make_session("bad", "2026-01-02")).unwrap();
         connection.execute_batch("UPDATE sessions SET id = NULL WHERE id = 'bad';").unwrap();
 
         assert!(get_recent_session_metrics(&connection, "game-1", None, None).is_err());

@@ -873,7 +873,7 @@ mod tests {
      * * `layout_id` - The ID of the track layout.
      * * `score` - The score to be assigned to the metric sessions.
      */
-    fn save_metric_sessions(conn: &Connection, layout_id: &str, score: i32) {
+    fn save_metric_sessions(conn: &mut Connection, layout_id: &str, score: i32) {
         for index in 0..3 {
             let mut session = make_session(
                 &format!("metric-session-{index}"),
@@ -1107,10 +1107,10 @@ mod tests {
 
     #[test]
     fn plan_options_and_generation_save_a_complete_development_plan() {
-        let conn = database_with_connection();
+        let mut conn = database_with_connection();
         add_track_tables(&conn);
         add_layout(&conn, TEST_LAYOUT_ID, "Development Layout");
-        save_metric_sessions(&conn, TEST_LAYOUT_ID, 35);
+        save_metric_sessions(&mut conn, TEST_LAYOUT_ID, 35);
 
         let state = state_with_connection(conn);
 
@@ -1241,9 +1241,9 @@ mod tests {
             .unwrap();
         assert_eq!(stored_score, None);
 
-        let scored_conn = database_with_connection();
+        let mut scored_conn = database_with_connection();
 
-        save_metric_sessions(&scored_conn, "layout-1", 72);
+        save_metric_sessions(&mut scored_conn, "layout-1", 72);
 
         let mut scored_plan = make_training_plan("scored");
         scored_plan.status = "finished".to_string();

@@ -15,6 +15,16 @@ export class Session {
     }
 
     /**
+     * Retrieves a session by its ID.
+     *
+     * @param sessionId The ID of the session to retrieve.
+     * @returns A promise that resolves to the given session object.
+     */
+    getSessionById(sessionId: string): Promise<SessionInterface> {
+        return invoke('get_session_by_id', { sessionId });
+    }
+
+    /**
      * Updates the synchronization metadata for a list of sessions.
      *
      * @param updates A list of session synchronization metadata updates to apply.

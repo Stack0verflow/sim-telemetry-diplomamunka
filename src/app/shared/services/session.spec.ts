@@ -24,6 +24,7 @@ describe('Session', () => {
 
     it('forwards every session command and identifier', async () => {
         expect(await service.getAllSessions()).toEqual([]);
+        await service.getSessionById('session-a');
         expect(await service.loadLapTelemetry('lap-a')).toEqual([]);
 
         await service.updateSyncMetadata([
@@ -42,6 +43,10 @@ describe('Session', () => {
 
         expect(calls).toEqual([
             { command: 'get_all_sessions', payload: {} },
+            {
+                command: 'get_session_by_id',
+                payload: { sessionId: 'session-a' },
+            },
             { command: 'load_lap_telemetry', payload: { lapId: 'lap-a' } },
             {
                 command: 'update_session_sync_metadata',

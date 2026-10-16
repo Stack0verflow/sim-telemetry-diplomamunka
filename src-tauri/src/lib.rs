@@ -100,6 +100,20 @@ fn get_all_sessions(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Se
 
 #[tauri::command]
 /**
+ * Retrieves one session and all of its laps from a stable database snapshot.
+ */
+fn get_session_by_id(
+    state: tauri::State<'_, AppState>,
+    session_id: String,
+) -> Result<structs::Session, String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+
+    query::sessions::get_session_by_id(&conn, &session_id)
+}
+
+#[tauri::command]
+/**
  * Updates local synchronization metadata for one or more sessions atomically.
  */
 fn update_session_sync_metadata(
@@ -276,6 +290,7 @@ pub fn run() {
             get_all_tracks,
             get_all_track_layouts,
             get_all_sessions,
+            get_session_by_id,
             update_session_sync_metadata,
             get_all_setups,
             update_setup_sync_metadata,

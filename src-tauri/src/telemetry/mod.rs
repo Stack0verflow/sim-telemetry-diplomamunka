@@ -119,7 +119,7 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
 
     // save session to the database
     {
-        let db_connection = state.db_connection
+        let mut db_connection = state.db_connection
             .lock()
             .map_err(|e| e.to_string())?;
 
@@ -134,7 +134,7 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
         session.layout_id = layout.id;
         session.car_id = identity.car_id;
 
-        save_session(&db_connection, session.clone())?;
+        save_session(&mut db_connection, session.clone())?;
     }
 
     println!("Session ended with {} completed lap(s)", session.laps.len());
