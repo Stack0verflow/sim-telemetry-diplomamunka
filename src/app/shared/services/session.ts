@@ -16,6 +16,7 @@ import {
     SessionVisibilityResponse,
 } from '../interfaces/SessionApi';
 import { CleanedTelemetry } from '../interfaces/Telemetry';
+import { buildSessionUpsertRequest } from '../utilities/session-canonicalization';
 
 @Injectable({
     providedIn: 'root',
@@ -47,6 +48,20 @@ export class Session {
      */
     updateSyncMetadata(updates: SessionSyncMetadataUpdate[]): Promise<void> {
         return invoke('update_session_sync_metadata', { updates });
+    }
+
+    /**
+     * Converts a local session object to a validated `SessionUpsertRequest`.
+     *
+     * @param session The local session to convert.
+     * @param isPublic Whether the synchronized session should be public or not.
+     * @returns A promise that resolves to the normalized request and metadata hash.
+     */
+    sessionToUpsertRequest(
+        session: SessionInterface,
+        isPublic: boolean,
+    ): Promise<SessionUpsertRequest> {
+        return buildSessionUpsertRequest(session, isPublic);
     }
 
     /**

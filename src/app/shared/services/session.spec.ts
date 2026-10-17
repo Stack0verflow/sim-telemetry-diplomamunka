@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 
 import { environment } from '../../../environments/environment';
+import { Session as SessionInterface } from '../interfaces/Session';
 import { SessionUpsertRequest } from '../interfaces/SessionApi';
 import { Session } from './session';
 
@@ -87,6 +88,39 @@ describe('Session', () => {
         };
     }
 
+    /**
+     * Creates the local session matching the official metadata hash fixture.
+     */
+    function makeLocalSession(): SessionInterface {
+        return {
+            id: '00000000-0000-0000-0000-000000000001',
+            user_id: null,
+            game_id: '00000000-0000-0000-0000-000000000002',
+            layout_id: '00000000-0000-0000-0000-000000000003',
+            car_id: 'example_car',
+            status: 'completed',
+            length: 3600000,
+            session_type: 'practice',
+            is_online: false,
+            started_at: '2026-10-12T16:00:00Z',
+            ended_at: '2026-10-12T17:00:00Z',
+            conditions: 'dry',
+            average_temperature: 24.5,
+            analysis_status: 'pending' as never,
+            analysis_generated_at: null,
+            reference_lap_id: null,
+            analysis_metrics: [],
+            analysis_feedback: [],
+            is_synced: false,
+            sync_excluded: false,
+            sync_owner_id: null,
+            server_is_public: null,
+            last_synced_metadata_hash: null,
+            needs_setup_link_refresh: false,
+            laps: [],
+        };
+    }
+
     beforeEach(() => {
         calls = [];
         mockIPC((command, payload) => {
@@ -155,6 +189,20 @@ describe('Session', () => {
                 payload: { sessionId: 'session-a' },
             },
         ]);
+    });
+
+    it('converts a local session to a canonical upsert request', async () => {
+        const request = await service.sessionToUpsertRequest(
+            makeLocalSession(),
+            true,
+        );
+
+        expect(request.metadataHash).toBe(
+            '90b5347d0a79d592e731f88f9f9eb07edf8683cbc9d23a205f59db92328c5f62',
+        );
+        expect(request.isPublic).toBeTrue();
+        expect(request.id).toBe('00000000-0000-0000-0000-000000000001');
+        expect(request.laps).toEqual([]);
     });
 
     it('gets authenticated session manifests', () => {
