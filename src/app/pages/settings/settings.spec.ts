@@ -18,6 +18,7 @@ import {
 import { Auth } from '../../shared/services/auth';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
+import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { Startup } from '../../shared/services/startup';
 import { User } from '../../shared/services/user';
@@ -28,6 +29,7 @@ describe('Settings', () => {
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<GameService>;
     let router: jasmine.SpyObj<Router>;
+    let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
     let userService: jasmine.SpyObj<User>;
@@ -74,6 +76,7 @@ describe('Settings', () => {
             commonService,
             authService,
             gameService,
+            sessionSynchronization,
             setupSynchronization,
             startupService,
             userService,
@@ -118,6 +121,10 @@ describe('Settings', () => {
                 { provide: Common, useValue: commonService },
                 { provide: GameService, useValue: gameService },
                 {
+                    provide: SessionSynchronization,
+                    useValue: sessionSynchronization,
+                },
+                {
                     provide: SetupSynchronization,
                     useValue: setupSynchronization,
                 },
@@ -149,6 +156,10 @@ describe('Settings', () => {
             'selectGameFolder',
             'updateGameLocation',
         ]);
+        sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
+            'SessionSynchronization',
+            ['synchronizeAll'],
+        );
         setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
             'SetupSynchronization',
             ['synchronizeAll'],
@@ -173,6 +184,7 @@ describe('Settings', () => {
                 location,
             }),
         );
+        sessionSynchronization.synchronizeAll.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
         authService.login.and.callFake(() => {
@@ -315,14 +327,26 @@ describe('Settings', () => {
     });
 
     it('synchronizes after login using persisted settings before navigating', fakeAsync(() => {
+        const synchronizationOrder: string[] = [];
         initialSettings = {
             ...DEFAULT_USER_SETTINGS,
             auto_sync_setups: true,
             synced_setup_visibility: 'public',
+            auto_sync_sessions: true,
+            session_sync_mode: 'startup_only',
+            synced_session_visibility: 'public',
         };
+        setupSynchronization.synchronizeAll.and.callFake(async () => {
+            synchronizationOrder.push('setups');
+        });
+        sessionSynchronization.synchronizeAll.and.callFake(async () => {
+            synchronizationOrder.push('sessions');
+        });
         const component = createComponent();
         component.settings.auto_sync_setups = false;
         component.settings.synced_setup_visibility = 'private';
+        component.settings.auto_sync_sessions = false;
+        component.settings.synced_session_visibility = 'private';
 
         setValidLogin(component);
         component.login();
@@ -334,6 +358,10 @@ describe('Settings', () => {
         expect(setupSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
             'public',
         );
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
+        expect(synchronizationOrder).toEqual(['setups', 'sessions']);
         expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
             'Login successful',
             'success',
@@ -348,6 +376,7 @@ describe('Settings', () => {
         component.login();
 
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
             'Login successful',
             'success',
@@ -360,6 +389,7 @@ describe('Settings', () => {
         initialSettings = {
             ...DEFAULT_USER_SETTINGS,
             auto_sync_setups: true,
+            auto_sync_sessions: true,
         };
 
         setupSynchronization.synchronizeAll.and.rejectWith(error);
@@ -392,7 +422,80 @@ describe('Settings', () => {
             'Login successful',
             'success',
         );
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'private',
+        );
         expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    }));
+
+    it('reports a post-login session synchronization failure separately', fakeAsync(() => {
+        const error = new Error('Session server unavailable');
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+        };
+
+        sessionSynchronization.synchronizeAll.and.rejectWith(error);
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        flushMicrotasks();
+
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to synchronize sessions after login:',
+            {
+                event: 'session_synchronization_failed',
+                trigger: 'post-login',
+                kind: 'application',
+                status: null,
+                code: null,
+                field: null,
+                message: 'Session server unavailable',
+            },
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Login succeeded, but session synchronization failed: Session server unavailable',
+            'error',
+        );
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/dashboard']);
+    }));
+
+    it('stays on Settings when post-login session synchronization expires authentication', fakeAsync(() => {
+        const error = new HttpErrorResponse({
+            status: 401,
+            error: {
+                error: {
+                    code: 'UNAUTHENTICATED',
+                    message: 'Authentication required',
+                },
+            },
+        });
+        initialSettings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+        };
+
+        sessionSynchronization.synchronizeAll.and.callFake(() => {
+            currentUserState.set(null);
+            return Promise.reject(error);
+        });
+        spyOn(console, 'error');
+        const component = createComponent();
+
+        setValidLogin(component);
+        component.login();
+
+        flushMicrotasks();
+
+        expect(component.currentUser()).toBeNull();
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Your session has expired. Please log in again.',
+            'error',
+        );
+        expect(router.navigate).not.toHaveBeenCalled();
     }));
 
     it('clears an expired post-login session and stays on Settings', fakeAsync(() => {
@@ -423,6 +526,7 @@ describe('Settings', () => {
         flushMicrotasks();
 
         expect(component.currentUser()).toBeNull();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
             'Your session has expired. Please log in again.',
             'error',
@@ -453,6 +557,7 @@ describe('Settings', () => {
         component.login();
 
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(router.navigate).not.toHaveBeenCalled();
         expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
             'Invalid credentials',

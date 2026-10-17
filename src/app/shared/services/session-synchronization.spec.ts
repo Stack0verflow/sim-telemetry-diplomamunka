@@ -241,6 +241,9 @@ describe('SessionSynchronization', () => {
         await expectAsync(
             service.synchronizeOne(idFor(1), 'private'),
         ).toBeRejectedWithError(errorMessage);
+        await expectAsync(
+            service.synchronizeSetupLinks([idFor(1)], 'private'),
+        ).toBeRejectedWithError(errorMessage);
 
         expect(sessionService.getAllSessions).not.toHaveBeenCalled();
         expect(sessionService.getSessionById).not.toHaveBeenCalled();
@@ -352,6 +355,93 @@ describe('SessionSynchronization', () => {
             makeExpectedMetadata(missingDefaultPublic, true),
             makeExpectedMetadata(missingStoredPrivate, false),
         ]);
+    });
+
+    it('synchronizes only eligible selected sessions for setup-link repair', async () => {
+        const selected = makeSession(1, {
+            needs_setup_link_refresh: true,
+        });
+        const excluded = makeSession(2, {
+            sync_excluded: true,
+            needs_setup_link_refresh: true,
+        });
+        const foreignOwned = makeSession(3, {
+            sync_owner_id: 'user-b',
+            needs_setup_link_refresh: true,
+        });
+        const unselected = makeSession(4, {
+            needs_setup_link_refresh: true,
+        });
+
+        sessionService.getAllSessions.and.resolveTo([
+            unselected,
+            foreignOwned,
+            excluded,
+            selected,
+        ]);
+        sessionService.getManifests.and.returnValue(
+            of([
+                makeManifest(selected),
+                makeManifest(excluded),
+                makeManifest(foreignOwned),
+                makeManifest(unselected),
+            ]),
+        );
+
+        await service.synchronizeSetupLinks(
+            [selected.id, excluded.id, selected.id, foreignOwned.id, idFor(99)],
+            'private',
+        );
+
+        expect(
+            sessionService.sessionToUpsertRequest.calls
+                .allArgs()
+                .map(([session]) => session.id),
+        ).toEqual([selected.id]);
+        expect(sessionService.syncSessions).toHaveBeenCalledOnceWith([
+            makeRequest(selected, false),
+        ]);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            makeExpectedMetadata(selected, false),
+        ]);
+    });
+
+    it('persists completed setup-link batches and leaves a failed batch pending', async () => {
+        const sessions = Array.from({ length: 51 }, (_, index) =>
+            makeSession(index + 1, {
+                needs_setup_link_refresh: true,
+            }),
+        );
+        const error = new Error('Server unavailable');
+        let batchNumber = 0;
+
+        sessionService.getAllSessions.and.resolveTo(sessions);
+        sessionService.syncSessions.and.callFake((requests) => {
+            batchNumber++;
+            return batchNumber === 1
+                ? of(makeSyncResponse(requests))
+                : throwError(() => error);
+        });
+
+        await expectAsync(
+            service.synchronizeSetupLinks(
+                sessions.map((session) => session.id),
+                'private',
+            ),
+        ).toBeRejectedWith(error);
+
+        expect(sessionService.syncSessions).toHaveBeenCalledTimes(2);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith(
+            sessions
+                .slice(0, 50)
+                .map((session) => makeExpectedMetadata(session, false)),
+        );
+        expect(
+            sessionService.updateSyncMetadata.calls
+                .allArgs()
+                .flatMap(([updates]) => updates)
+                .some((update) => update.id === sessions[50].id),
+        ).toBeFalse();
     });
 
     it('repairs matching bulk metadata without uploading', async () => {
@@ -667,6 +757,40 @@ describe('SessionSynchronization', () => {
         expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
             session.id,
         );
+    });
+
+    it('serializes setup-link repair with other synchronization operations', async () => {
+        let resolveSession!: (session: SessionModel) => void;
+        const pendingSession = new Promise<SessionModel>((resolve) => {
+            resolveSession = resolve;
+        });
+        const firstSession = makeSession(1);
+        const repairSession = makeSession(2, {
+            needs_setup_link_refresh: true,
+        });
+
+        sessionService.getSessionById.and.returnValue(pendingSession);
+        sessionService.getAllSessions.and.resolveTo([repairSession]);
+
+        const single = service.synchronizeOne(firstSession.id, 'private');
+        const repair = service.synchronizeSetupLinks(
+            [repairSession.id],
+            'private',
+        );
+
+        await Promise.resolve();
+
+        expect(sessionService.getSessionById).toHaveBeenCalledTimes(1);
+        expect(sessionService.getAllSessions).not.toHaveBeenCalled();
+
+        resolveSession(firstSession);
+        await single;
+        await repair;
+
+        expect(sessionService.getAllSessions).toHaveBeenCalledTimes(1);
+        expect(sessionService.syncSessions).toHaveBeenCalledOnceWith([
+            makeRequest(repairSession, false),
+        ]);
     });
 
     it('continues the queue after an earlier operation fails', async () => {

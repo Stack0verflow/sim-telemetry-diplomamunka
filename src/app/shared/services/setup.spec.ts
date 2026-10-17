@@ -14,6 +14,7 @@ describe('Setup', () => {
     let service: Setup;
     let httpTesting: HttpTestingController;
     let command: string;
+    let payload: Record<string, unknown> | undefined;
 
     /**
      * Creates a `Setup` object.
@@ -52,8 +53,14 @@ describe('Setup', () => {
     }
 
     beforeEach(() => {
-        mockIPC((invokedCommand) => {
+        mockIPC((invokedCommand, invokedPayload) => {
             command = invokedCommand;
+            payload = invokedPayload as Record<string, unknown> | undefined;
+
+            if (invokedCommand === 'update_setup_sync_metadata') {
+                return ['session-a'];
+            }
+
             return [{ id: 'setup-a' }];
         });
         TestBed.configureTestingModule({
@@ -73,6 +80,25 @@ describe('Setup', () => {
 
         expect(command).toBe('get_all_setups');
         expect(setups).toEqual([{ id: 'setup-a' } as never]);
+    });
+
+    it('forwards setup metadata updates and returns affected sessions', async () => {
+        const updates = [
+            {
+                id: 'setup-a',
+                is_synced: true,
+                sync_excluded: false,
+                sync_owner_id: 'user-a',
+                server_is_public: false,
+                refresh_dependent_session_links: true,
+            },
+        ];
+
+        const affectedSessionIds = await service.updateSyncMetadata(updates);
+
+        expect(command).toBe('update_setup_sync_metadata');
+        expect(payload).toEqual({ updates });
+        expect(affectedSessionIds).toEqual(['session-a']);
     });
 
     it('maps a local setup to the API upsert contract', () => {

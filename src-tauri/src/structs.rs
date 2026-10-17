@@ -144,6 +144,7 @@ pub struct SetupSyncMetadataUpdate {
     pub sync_excluded: bool,
     pub sync_owner_id: Option<String>,
     pub server_is_public: Option<bool>,
+    pub refresh_dependent_session_links: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]

@@ -4,6 +4,7 @@ import { UserSettings } from '../interfaces/User';
 import { Auth } from './auth';
 import { Common } from './common';
 import { Game } from './game';
+import { SessionSynchronization } from './session-synchronization';
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
@@ -28,6 +29,7 @@ export class AppInitialization {
         private authService: Auth,
         private commonService: Common,
         private gameService: Game,
+        private sessionSynchronization: SessionSynchronization,
         private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private systemTrayService: SystemTray,
@@ -108,6 +110,30 @@ export class AppInitialization {
                             normalizeApiError(
                                 error,
                                 'Setup synchronization failed',
+                            ),
+                        ),
+                );
+            }
+
+            // session synchronization is independent of setup synchronization:
+            // if setup synchronization fails for a non-authentication reason,
+            // unknown setup IDs are accepted by the session API and will be
+            // repaired after a later setup synchronization
+            if (settings.auto_sync_sessions && this.authService.currentUser()) {
+                this.setStatus('Synchronizing sessions…');
+                await this.runStartupTask(
+                    () =>
+                        this.sessionSynchronization.synchronizeAll(
+                            settings.synced_session_visibility,
+                        ),
+                    'Failed to synchronize sessions during startup:',
+                    (error) =>
+                        createApiFailureLog(
+                            'session_synchronization_failed',
+                            'startup',
+                            normalizeApiError(
+                                error,
+                                'Session synchronization failed',
                             ),
                         ),
                 );

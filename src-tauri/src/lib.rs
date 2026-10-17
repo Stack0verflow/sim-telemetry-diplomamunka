@@ -139,7 +139,7 @@ fn get_all_setups(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Setu
 fn update_setup_sync_metadata(
     state: tauri::State<'_, AppState>,
     updates: Vec<structs::SetupSyncMetadataUpdate>,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     query::setups::update_setup_sync_metadata(state.inner(), updates)
 }
 

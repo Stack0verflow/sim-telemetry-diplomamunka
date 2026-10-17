@@ -26,6 +26,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SetupCard } from '../../shared/elements/setup-card/setup-card';
 import { Common } from '../../shared/services/common';
+import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { User as UserService } from '../../shared/services/user';
 import {
@@ -87,6 +88,7 @@ export class Setups implements AfterViewInit, OnInit {
         private trackService: TrackService,
         private trackLayoutService: TrackLayoutService,
         private setupService: SetupService,
+        private sessionSynchronization: SessionSynchronization,
         private setupSynchronization: SetupSynchronization,
         private userService: UserService,
     ) {}
@@ -275,17 +277,32 @@ export class Setups implements AfterViewInit, OnInit {
         this.pendingCloudActionSetupIds.add(setup.id);
 
         try {
+            let repairSessionLinks: (() => Promise<void>) | null = null;
+
             // if the setup is synced, remove it from the remote server,
             // otherwise synchronize it to the server
             if (setup.is_synced) {
                 await this.setupSynchronization.removeRemote(setup);
             } else {
-                const visibility =
-                    this.userService.getSettings().synced_setup_visibility;
-                await this.setupSynchronization.synchronizeOne(
-                    setup,
-                    visibility,
-                );
+                const settings = this.userService.getSettings();
+                const affectedSessionIds =
+                    await this.setupSynchronization.synchronizeOne(
+                        setup,
+                        settings.synced_setup_visibility,
+                    );
+
+                // if there are sessions affected by the setup synchronization, repair their links
+                if (
+                    affectedSessionIds.length > 0 &&
+                    settings.auto_sync_sessions &&
+                    settings.session_sync_mode === 'after_session'
+                ) {
+                    repairSessionLinks = () =>
+                        this.sessionSynchronization.synchronizeSetupLinks(
+                            affectedSessionIds,
+                            settings.synced_session_visibility,
+                        );
+                }
             }
 
             // refresh the local setup list
@@ -298,6 +315,29 @@ export class Setups implements AfterViewInit, OnInit {
                 this.selectedSetup =
                     refreshedSetups.find((item) => item.id === setup.id) ??
                     null;
+            }
+
+            if (repairSessionLinks) {
+                try {
+                    await repairSessionLinks();
+                } catch (error) {
+                    const failure = normalizeApiError(
+                        error,
+                        'Session setup-link repair failed',
+                    );
+                    console.error(
+                        'Failed to synchronize sessions after setup upload:',
+                        createApiFailureLog(
+                            'session_synchronization_failed',
+                            'setup-card',
+                            failure,
+                        ),
+                    );
+                    this.commonService.openSnackBar(
+                        `Setup synchronized, but linked session repair failed: ${failure.userMessage}`,
+                        'error',
+                    );
+                }
             }
         } catch (error) {
             const failure = normalizeApiError(

@@ -54,6 +54,7 @@ import {
     Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import {
     createApiFailureLog,
@@ -133,6 +134,7 @@ export class Settings implements OnInit {
         private commonService: Common,
         private authService: Auth,
         private gameService: GameService,
+        private sessionSynchronization: SessionSynchronization,
         private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private userService: UserService,
@@ -556,6 +558,44 @@ export class Settings implements OnInit {
                     failure.kind === 'unauthenticated'
                         ? failure.userMessage
                         : `Login succeeded, but setup synchronization failed: ${failure.userMessage}`,
+                    'error',
+                );
+
+                // stay on the settings page if the user is unauthenticated
+                if (failure.kind === 'unauthenticated') {
+                    return;
+                }
+            }
+        }
+
+        // session synchronization still runs after a non-authentication setup
+        // failure because the API accepts unknown setup IDs as null links
+        if (
+            this.savedSettings.auto_sync_sessions &&
+            this.authService.currentUser()
+        ) {
+            try {
+                await this.sessionSynchronization.synchronizeAll(
+                    this.savedSettings.synced_session_visibility,
+                );
+            } catch (error) {
+                synchronizationSucceeded = false;
+                const failure = normalizeApiError(
+                    error,
+                    'Session synchronization failed',
+                );
+                console.error(
+                    'Failed to synchronize sessions after login:',
+                    createApiFailureLog(
+                        'session_synchronization_failed',
+                        'post-login',
+                        failure,
+                    ),
+                );
+                this.commonService.openSnackBar(
+                    failure.kind === 'unauthenticated'
+                        ? failure.userMessage
+                        : `Login succeeded, but session synchronization failed: ${failure.userMessage}`,
                     'error',
                 );
 

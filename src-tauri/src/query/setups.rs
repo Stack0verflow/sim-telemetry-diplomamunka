@@ -1,4 +1,5 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
+use std::collections::BTreeSet;
 
 use crate::structs::{
     AppState, Setup, SetupSyncMetadataUpdate, SetupValue, SetupValueWithoutId,
@@ -208,16 +209,19 @@ pub fn update_setup_from_source(
  * * `updates` - A vector of `SetupSyncMetadataUpdate` containing the updates to apply.
  *
  * # Returns
- * * `Ok(())` if all updates were successfully applied, or the error occurred during the update process.
+ * A sorted list of sessions marked for setup-link refresh, or an error if the
+ * transaction could not be applied.
  */
 pub fn update_setup_sync_metadata(
     state: &AppState,
     updates: Vec<SetupSyncMetadataUpdate>,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     let mut conn = state.db_connection.lock()
         .map_err(|e| e.to_string())?;
     let transaction = conn.transaction()
         .map_err(|e| e.to_string())?;
+
+    let mut affected_session_ids = BTreeSet::new();
 
     for update in updates {
         let updated_rows = transaction
@@ -241,10 +245,49 @@ pub fn update_setup_sync_metadata(
         if updated_rows != 1 {
             return Err(format!("Setup not found: {}", update.id));
         }
+
+        // update those sessions that are dependent on this setup
+        if update.refresh_dependent_session_links {
+            let mut statement = transaction
+                .prepare(
+                    "SELECT DISTINCT session_id
+                     FROM laps
+                     WHERE setup_id = ?1
+                     ORDER BY session_id",
+                )
+                .map_err(|e| e.to_string())?;
+            let session_ids = statement
+                .query_map([update.id.as_str()], |row| row.get::<_, String>(0))
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+
+            transaction
+                .execute(
+                    "UPDATE sessions
+                     SET is_synced = 0,
+                         needs_setup_link_refresh = 1
+                     WHERE id IN (
+                         SELECT session_id
+                         FROM laps
+                         WHERE setup_id = ?1
+                     )",
+                    [update.id.as_str()],
+                )
+                .map_err(|e| e.to_string())?;
+
+            affected_session_ids.extend(session_ids);
+        }
     }
 
     transaction.commit()
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    Ok(
+        affected_session_ids
+            .into_iter()
+            .collect()
+    )
 }
 
 pub fn save_setup_values(conn: &Connection, setup_id: String, setup_values: Vec<SetupValueWithoutId>) -> Result<(), String> {
@@ -318,7 +361,13 @@ fn convert_values_to_values_without_ids(values: Vec<SetupValue>) -> Vec<SetupVal
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::test_support::{database_with_connection, make_setup, state_with_connection};
+    use crate::query::{
+        sessions::{get_session_by_id, save_session},
+        test_support::{
+            database_with_connection, make_lap, make_session, make_setup,
+            state_with_connection,
+        },
+    };
 
     #[test]
     fn setup_round_trip_reads_values_and_finds_source_paths() {
@@ -470,10 +519,17 @@ mod tests {
 
     #[test]
     fn setup_sync_metadata_updates_are_atomic() {
-        let connection = database_with_connection();
+        let mut connection = database_with_connection();
 
         save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
         save_setup(&connection, make_setup("setup-2", Some("car-2"))).unwrap();
+
+        let mut linked_session = make_session("session-1", "2026-01-02");
+        linked_session.is_synced = true;
+        let mut linked_lap = make_lap("lap-1", "session-1");
+        linked_lap.setup_id = Some("setup-1".into());
+        linked_session.laps = vec![linked_lap];
+        save_session(&mut connection, linked_session).unwrap();
 
         let state = state_with_connection(connection);
 
@@ -486,6 +542,7 @@ mod tests {
                     sync_excluded: false,
                     sync_owner_id: Some("owner-1".into()),
                     server_is_public: Some(true),
+                    refresh_dependent_session_links: false,
                 },
                 SetupSyncMetadataUpdate {
                     id: "setup-2".into(),
@@ -493,6 +550,7 @@ mod tests {
                     sync_excluded: true,
                     sync_owner_id: Some("owner-2".into()),
                     server_is_public: Some(false),
+                    refresh_dependent_session_links: false,
                 },
             ],
         )
@@ -521,6 +579,7 @@ mod tests {
                     sync_excluded: true,
                     sync_owner_id: None,
                     server_is_public: None,
+                    refresh_dependent_session_links: true,
                 },
                 SetupSyncMetadataUpdate {
                     id: "missing".into(),
@@ -528,6 +587,7 @@ mod tests {
                     sync_excluded: false,
                     sync_owner_id: None,
                     server_is_public: None,
+                    refresh_dependent_session_links: false,
                 },
             ],
         )
@@ -543,6 +603,122 @@ mod tests {
         assert!(!first.sync_excluded);
         assert_eq!(first.sync_owner_id.as_deref(), Some("owner-1"));
         assert_eq!(first.server_is_public, Some(true));
+
+        let conn = state.db_connection.lock().unwrap();
+        let linked_session = get_session_by_id(&conn, "session-1").unwrap();
+        assert!(linked_session.is_synced);
+        assert!(!linked_session.needs_setup_link_refresh);
+    }
+
+    #[test]
+    fn setup_confirmation_marks_dependent_sessions_for_link_refresh() {
+        let mut connection = database_with_connection();
+
+        save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
+        save_setup(&connection, make_setup("setup-2", Some("car-2"))).unwrap();
+
+        let mut first_session = make_session("session-b", "2026-01-02");
+        first_session.is_synced = true;
+        first_session.sync_excluded = true;
+        first_session.sync_owner_id = Some("owner-1".into());
+        first_session.server_is_public = Some(true);
+        first_session.last_synced_metadata_hash = Some("hash-b".into());
+
+        let mut first_lap = make_lap("lap-b-1", "session-b");
+        first_lap.setup_id = Some("setup-1".into());
+        let mut second_lap = make_lap("lap-b-2", "session-b");
+        second_lap.lap_number = 2;
+        second_lap.setup_id = Some("setup-2".into());
+
+        first_session.laps = vec![first_lap, second_lap];
+        save_session(&mut connection, first_session).unwrap();
+
+        let mut second_session = make_session("session-a", "2026-01-03");
+        second_session.is_synced = true;
+        let mut second_session_lap = make_lap("lap-a-1", "session-a");
+        second_session_lap.setup_id = Some("setup-1".into());
+
+        second_session.laps = vec![second_session_lap];
+        save_session(&mut connection, second_session).unwrap();
+
+        let mut unrelated_session = make_session("session-c", "2026-01-04");
+        unrelated_session.is_synced = true;
+
+        unrelated_session.laps = vec![make_lap("lap-c-1", "session-c")];
+        save_session(&mut connection, unrelated_session).unwrap();
+
+        let state = state_with_connection(connection);
+        let affected = update_setup_sync_metadata(
+            &state,
+            vec![
+                SetupSyncMetadataUpdate {
+                    id: "setup-2".into(),
+                    is_synced: true,
+                    sync_excluded: false,
+                    sync_owner_id: Some("owner-1".into()),
+                    server_is_public: Some(false),
+                    refresh_dependent_session_links: true,
+                },
+                SetupSyncMetadataUpdate {
+                    id: "setup-1".into(),
+                    is_synced: true,
+                    sync_excluded: false,
+                    sync_owner_id: Some("owner-1".into()),
+                    server_is_public: Some(false),
+                    refresh_dependent_session_links: true,
+                },
+            ],
+        )
+        .unwrap();
+
+        assert_eq!(affected, vec!["session-a", "session-b"]);
+
+        let conn = state.db_connection.lock().unwrap();
+        let first_session = get_session_by_id(&conn, "session-b").unwrap();
+        assert!(!first_session.is_synced);
+        assert!(first_session.needs_setup_link_refresh);
+        assert!(first_session.sync_excluded);
+        assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
+        assert_eq!(first_session.server_is_public, Some(true));
+        assert_eq!(first_session.last_synced_metadata_hash.as_deref(), Some("hash-b"));
+
+        let second_session = get_session_by_id(&conn, "session-a").unwrap();
+        assert!(!second_session.is_synced);
+        assert!(second_session.needs_setup_link_refresh);
+
+        let unrelated_session = get_session_by_id(&conn, "session-c").unwrap();
+        assert!(unrelated_session.is_synced);
+        assert!(!unrelated_session.needs_setup_link_refresh);
+    }
+
+    #[test]
+    fn setup_confirmation_rolls_back_when_dependent_sessions_cannot_be_queried() {
+        let connection = database_with_connection();
+
+        save_setup(&connection, make_setup("setup-1", Some("car-1"))).unwrap();
+        connection.execute_batch("DROP TABLE laps;").unwrap();
+
+        let state = state_with_connection(connection);
+
+        let error = update_setup_sync_metadata(
+            &state,
+            vec![SetupSyncMetadataUpdate {
+                id: "setup-1".into(),
+                is_synced: true,
+                sync_excluded: false,
+                sync_owner_id: Some("owner-1".into()),
+                server_is_public: Some(true),
+                refresh_dependent_session_links: true,
+            }],
+        )
+        .unwrap_err();
+
+        assert!(error.contains("no such table: laps"));
+
+        let setup = get_all_setups(&state).unwrap().remove(0);
+        assert!(!setup.is_synced);
+        assert!(setup.sync_owner_id.is_none());
+        assert!(setup.server_is_public.is_none());
     }
 
     #[test]

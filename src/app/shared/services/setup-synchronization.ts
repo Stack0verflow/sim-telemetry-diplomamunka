@@ -71,6 +71,7 @@ export class SetupSynchronization {
                 setup.id,
                 user.id,
                 isPublic,
+                !setup.is_synced || manifest === undefined,
             );
 
             // if the setup matches the manifest and is already synchronized,
@@ -112,7 +113,7 @@ export class SetupSynchronization {
     async synchronizeOne(
         setup: Setup,
         defaultVisibility: SetupVisibility,
-    ): Promise<void> {
+    ): Promise<string[]> {
         return this.runWithAuthenticationHandling(() =>
             this.synchronizeOneInternal(setup, defaultVisibility),
         );
@@ -129,7 +130,7 @@ export class SetupSynchronization {
     private async synchronizeOneInternal(
         setup: Setup,
         defaultVisibility: SetupVisibility,
-    ): Promise<void> {
+    ): Promise<string[]> {
         const user = this.requireAuthenticatedUser();
         this.requireCompatibleOwner(setup, user);
 
@@ -153,8 +154,13 @@ export class SetupSynchronization {
         this.validateSyncResponse([request], response);
 
         // update the synchronization metadata for the processed setup
-        await this.setupService.updateSyncMetadata([
-            this.synchronizedMetadata(setup.id, user.id, isPublic),
+        return this.setupService.updateSyncMetadata([
+            this.synchronizedMetadata(
+                setup.id,
+                user.id,
+                isPublic,
+                !setup.is_synced || manifest === undefined,
+            ),
         ]);
     }
 
@@ -203,6 +209,7 @@ export class SetupSynchronization {
                 sync_excluded: true,
                 sync_owner_id: setup.sync_owner_id ?? user.id,
                 server_is_public: setup.server_is_public,
+                refresh_dependent_session_links: false,
             },
         ]);
     }
@@ -215,11 +222,11 @@ export class SetupSynchronization {
      * @returns A promise that resolves when the operation completes.
      * @throws Error if the operation fails for reasons other than authentication.
      */
-    private async runWithAuthenticationHandling(
-        operation: () => Promise<void>,
-    ): Promise<void> {
+    private async runWithAuthenticationHandling<T>(
+        operation: () => Promise<T>,
+    ): Promise<T> {
         try {
-            await operation();
+            return await operation();
         } catch (error) {
             if (error instanceof HttpErrorResponse && error.status === 401) {
                 this.authService.clearCurrentUser();
@@ -331,6 +338,8 @@ export class SetupSynchronization {
      * @param setupId The ID of the setup.
      * @param userId The ID of the user performing the synchronization.
      * @param isPublic The resolved visibility of the setup.
+     * @param refreshDependentSessionLinks Whether sessions referencing this setup
+     * should be marked for link repair or not.
      * @returns A `SetupSyncMetadataUpdate` object representing the
      * synchronized metadata.
      */
@@ -338,6 +347,7 @@ export class SetupSynchronization {
         setupId: string,
         userId: string,
         isPublic: boolean,
+        refreshDependentSessionLinks: boolean,
     ): SetupSyncMetadataUpdate {
         return {
             id: setupId,
@@ -345,6 +355,7 @@ export class SetupSynchronization {
             sync_excluded: false,
             sync_owner_id: userId,
             server_is_public: isPublic,
+            refresh_dependent_session_links: refreshDependentSessionLinks,
         };
     }
 

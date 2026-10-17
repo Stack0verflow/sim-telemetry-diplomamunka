@@ -11,6 +11,7 @@ import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Car as CarService } from '../../shared/services/car';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
+import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { Setup as SetupService } from '../../shared/services/setup';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { Track as TrackService } from '../../shared/services/track';
@@ -27,6 +28,7 @@ describe('Setups', () => {
     let trackService: jasmine.SpyObj<TrackService>;
     let trackLayoutService: jasmine.SpyObj<TrackLayoutService>;
     let setupService: jasmine.SpyObj<SetupService>;
+    let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let userService: jasmine.SpyObj<UserService>;
 
@@ -126,6 +128,7 @@ describe('Setups', () => {
             trackService,
             trackLayoutService,
             setupService,
+            sessionSynchronization,
             setupSynchronization,
             userService,
         );
@@ -156,6 +159,10 @@ describe('Setups', () => {
         setupService = jasmine.createSpyObj<SetupService>('Setup', [
             'getAllSetups',
         ]);
+        sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
+            'SessionSynchronization',
+            ['synchronizeSetupLinks'],
+        );
         setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
             'SetupSynchronization',
             ['synchronizeOne', 'removeRemote'],
@@ -180,6 +187,9 @@ describe('Setups', () => {
                 is_synced: true,
             }),
         ]);
+        sessionSynchronization.synchronizeSetupLinks.and.resolveTo();
+        setupSynchronization.synchronizeOne.and.resolveTo([]);
+        setupSynchronization.removeRemote.and.resolveTo();
         userService.getSettings.and.returnValue({
             ...DEFAULT_USER_SETTINGS,
             synced_setup_visibility: 'public',
@@ -340,9 +350,9 @@ describe('Setups', () => {
             server_is_public: true,
         });
 
-        let finishSynchronization!: () => void;
+        let finishSynchronization!: (sessionIds: string[]) => void;
         setupSynchronization.synchronizeOne.and.returnValue(
-            new Promise<void>((resolve) => {
+            new Promise<string[]>((resolve) => {
                 finishSynchronization = resolve;
             }),
         );
@@ -366,7 +376,7 @@ describe('Setups', () => {
         await component.handleCloudAction(setup);
         expect(setupSynchronization.synchronizeOne).toHaveBeenCalledTimes(1);
 
-        finishSynchronization();
+        finishSynchronization([]);
         await action;
 
         expect(setupService.getAllSetups).toHaveBeenCalledTimes(1);
@@ -374,6 +384,150 @@ describe('Setups', () => {
         expect(component.setupDataSource.data).toEqual([refreshed]);
         expect(component.selectedSetup).toBe(refreshed);
         expect(component.isCloudActionPending(setup.id)).toBeFalse();
+    });
+
+    it('repairs affected sessions after a manual upload in after-session mode', async () => {
+        const operationOrder: string[] = [];
+        const component = createComponent();
+        const setup = makeSetup('one');
+        const refreshed = makeSetup('one', { is_synced: true });
+
+        setupSynchronization.synchronizeOne.and.resolveTo([
+            'session-a',
+            'session-b',
+        ]);
+        setupService.getAllSetups.and.callFake(async () => {
+            operationOrder.push('refresh');
+            return [refreshed];
+        });
+        sessionSynchronization.synchronizeSetupLinks.and.callFake(async () => {
+            operationOrder.push('repair');
+        });
+        userService.getSettings.and.returnValue({
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+            session_sync_mode: 'after_session',
+            synced_session_visibility: 'public',
+            synced_setup_visibility: 'private',
+        });
+
+        await component.handleCloudAction(setup);
+
+        expect(setupSynchronization.synchronizeOne).toHaveBeenCalledOnceWith(
+            setup,
+            'private',
+        );
+        expect(
+            sessionSynchronization.synchronizeSetupLinks,
+        ).toHaveBeenCalledOnceWith(['session-a', 'session-b'], 'public');
+        expect(operationOrder).toEqual(['refresh', 'repair']);
+        expect(component.selectedSetup).toBeNull();
+        expect(component.setups).toEqual([refreshed]);
+    });
+
+    it('leaves setup-link repairs pending outside enabled after-session mode', async () => {
+        const modes = [
+            {
+                auto_sync_sessions: true,
+                session_sync_mode: 'startup_only' as const,
+                affectedSessionIds: ['session-a'],
+            },
+            {
+                auto_sync_sessions: false,
+                session_sync_mode: 'after_session' as const,
+                affectedSessionIds: ['session-a'],
+            },
+            {
+                auto_sync_sessions: true,
+                session_sync_mode: 'after_session' as const,
+                affectedSessionIds: [],
+            },
+        ];
+
+        for (const mode of modes) {
+            const component = createComponent();
+            const setup = makeSetup('one');
+
+            setupSynchronization.synchronizeOne.and.resolveTo(
+                mode.affectedSessionIds,
+            );
+            setupService.getAllSetups.and.resolveTo([
+                makeSetup('one', { is_synced: true }),
+            ]);
+            userService.getSettings.and.returnValue({
+                ...DEFAULT_USER_SETTINGS,
+                auto_sync_sessions: mode.auto_sync_sessions,
+                session_sync_mode: mode.session_sync_mode,
+            });
+
+            await component.handleCloudAction(setup);
+
+            expect(
+                sessionSynchronization.synchronizeSetupLinks,
+            ).not.toHaveBeenCalled();
+
+            setupSynchronization.synchronizeOne.calls.reset();
+            setupService.getAllSetups.calls.reset();
+            sessionSynchronization.synchronizeSetupLinks.calls.reset();
+        }
+    });
+
+    it('does not repair sessions when the manual setup upload fails', async () => {
+        const component = createComponent();
+        const setup = makeSetup('one');
+
+        setupSynchronization.synchronizeOne.and.rejectWith(
+            new Error('Setup upload failed'),
+        );
+        userService.getSettings.and.returnValue({
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+            session_sync_mode: 'after_session',
+        });
+        spyOn(console, 'error');
+
+        await component.handleCloudAction(setup);
+
+        expect(
+            sessionSynchronization.synchronizeSetupLinks,
+        ).not.toHaveBeenCalled();
+        expect(setupService.getAllSetups).not.toHaveBeenCalled();
+    });
+
+    it('keeps the setup upload successful when immediate session repair fails', async () => {
+        const error = new Error('Session repair failed');
+        const consoleError = spyOn(console, 'error');
+        const component = createComponent();
+        const setup = makeSetup('one');
+        const refreshed = makeSetup('one', { is_synced: true });
+
+        setupSynchronization.synchronizeOne.and.resolveTo(['session-a']);
+        setupService.getAllSetups.and.resolveTo([refreshed]);
+        sessionSynchronization.synchronizeSetupLinks.and.rejectWith(error);
+        userService.getSettings.and.returnValue({
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+            session_sync_mode: 'after_session',
+        });
+
+        await component.handleCloudAction(setup);
+
+        expect(component.setups).toEqual([refreshed]);
+        expect(consoleError).toHaveBeenCalledOnceWith(
+            'Failed to synchronize sessions after setup upload:',
+            jasmine.objectContaining({
+                event: 'session_synchronization_failed',
+                trigger: 'setup-card',
+            }),
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Setup synchronized, but linked session repair failed: Session repair failed',
+            'error',
+        );
+        expect(consoleError).not.toHaveBeenCalledWith(
+            'Failed to update setup cloud status:',
+            jasmine.anything(),
+        );
     });
 
     it('removes a synchronized setup and reloads its persisted exclusion state', async () => {
@@ -395,6 +549,10 @@ describe('Setups', () => {
             setup,
         );
         expect(setupSynchronization.synchronizeOne).not.toHaveBeenCalled();
+        expect(
+            sessionSynchronization.synchronizeSetupLinks,
+        ).not.toHaveBeenCalled();
+        expect(userService.getSettings).not.toHaveBeenCalled();
         expect(component.selectedSetup).toBe(refreshed);
         expect(component.selectedSetup?.is_synced).toBeFalse();
         expect(component.selectedSetup?.sync_excluded).toBeTrue();
@@ -406,7 +564,7 @@ describe('Setups', () => {
         const other = makeSetup('two');
         const refreshed = makeSetup('one', { is_synced: true });
 
-        setupSynchronization.synchronizeOne.and.resolveTo();
+        setupSynchronization.synchronizeOne.and.resolveTo([]);
         setupService.getAllSetups.and.resolveTo([refreshed, other]);
         component.setups = [setup, other];
         component.selectedSetup = setup;

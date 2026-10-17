@@ -30,9 +30,9 @@ export class Setup {
      * Updates the synchronization metadata for a list of setups.
      *
      * @param updates A list of setup synchronization metadata updates to apply.
-     * @returns A promise that resolves when the updates have been applied.
+     * @returns A promise that resolves to the IDs of sessions marked for setup-link refresh.
      */
-    updateSyncMetadata(updates: SetupSyncMetadataUpdate[]): Promise<void> {
+    updateSyncMetadata(updates: SetupSyncMetadataUpdate[]): Promise<string[]> {
         return invoke('update_setup_sync_metadata', { updates });
     }
 

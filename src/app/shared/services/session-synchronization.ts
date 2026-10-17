@@ -71,6 +71,30 @@ export class SessionSynchronization {
     }
 
     /**
+     * Synchronizes only the supplied sessions after their setup links were marked
+     * for repair. Unlike explicit single-session synchronization, this preserves
+     * the bulk filtering rules for excluded and foreign-owned sessions.
+     *
+     * @param sessionIds The local session IDs selected for setup-link repair.
+     * @param defaultVisibility The default visibility to apply to the sessions.
+     */
+    synchronizeSetupLinks(
+        sessionIds: readonly string[],
+        defaultVisibility: SessionVisibility,
+    ): Promise<void> {
+        const selectedSessionIds = new Set(sessionIds);
+
+        return this.enqueue(() =>
+            this.runWithAuthenticationHandling(() =>
+                this.synchronizeAllInternal(
+                    defaultVisibility,
+                    selectedSessionIds,
+                ),
+            ),
+        );
+    }
+
+    /**
      * Adds an operation to the synchronization queue. This builds a promise chain
      * that executes synchronization operations sequentially. The internal queue tail
      * always recovers, so one failure does not prevent later operations.
@@ -91,6 +115,7 @@ export class SessionSynchronization {
      */
     private async synchronizeAllInternal(
         defaultVisibility: SessionVisibility,
+        selectedSessionIds?: ReadonlySet<string>,
     ): Promise<void> {
         const user = this.requireAuthenticatedUser();
         const sessions = await this.sessionService.getAllSessions();
@@ -104,6 +129,11 @@ export class SessionSynchronization {
         const preparedSessions: PreparedSession[] = [];
         const canonicalIds = new Set<string>();
         for (const session of sessions) {
+            // subset synchronization only processes explicitly selected local IDs
+            if (selectedSessionIds && !selectedSessionIds.has(session.id)) {
+                continue;
+            }
+
             // skip sessions that are excluded from synchronization or owned by another user
             if (
                 session.sync_excluded ||

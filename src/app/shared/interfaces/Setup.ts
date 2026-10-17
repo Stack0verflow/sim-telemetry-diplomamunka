@@ -26,4 +26,5 @@ export interface SetupSyncMetadataUpdate {
     sync_excluded: boolean;
     sync_owner_id: string | null;
     server_is_public: boolean | null;
+    refresh_dependent_session_links: boolean;
 }

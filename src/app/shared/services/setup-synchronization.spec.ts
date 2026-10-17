@@ -143,7 +143,7 @@ describe('SetupSynchronization', () => {
         ]);
 
         setupService.getAllSetups.and.resolveTo([]);
-        setupService.updateSyncMetadata.and.resolveTo();
+        setupService.updateSyncMetadata.and.resolveTo([]);
         setupService.getManifests.and.returnValue(of([]));
         setupService.setupToUpsertRequest.and.callFake(makeRequest);
         setupService.syncSetups.and.callFake((requests) =>
@@ -290,6 +290,7 @@ describe('SetupSynchronization', () => {
         });
         const missingStoredPrivate = makeSetup({
             id: 'missing-stored-private',
+            is_synced: true,
             server_is_public: false,
         });
         const missingDefaultPublic = makeSetup({
@@ -363,6 +364,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: true,
+                refresh_dependent_session_links: true,
             },
             {
                 id: missingStoredPrivate.id,
@@ -370,6 +372,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: false,
+                refresh_dependent_session_links: true,
             },
             {
                 id: missingDefaultPublic.id,
@@ -377,6 +380,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: true,
+                refresh_dependent_session_links: true,
             },
             {
                 id: differing.id,
@@ -384,6 +388,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: true,
+                refresh_dependent_session_links: true,
             },
         ]);
     });
@@ -406,6 +411,31 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: false,
+                refresh_dependent_session_links: true,
+            },
+        ]);
+    });
+
+    it('does not repeatedly refresh session links for an already-confirmed manifest match', async () => {
+        const setup = makeSetup({
+            is_synced: true,
+            server_is_public: false,
+        });
+
+        setupService.getAllSetups.and.resolveTo([setup]);
+        setupService.getManifests.and.returnValue(of([makeManifest(setup)]));
+
+        await service.synchronizeAll('public');
+
+        expect(setupService.syncSetups).not.toHaveBeenCalled();
+        expect(setupService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            {
+                id: setup.id,
+                is_synced: true,
+                sync_excluded: false,
+                sync_owner_id: authenticatedUser.id,
+                server_is_public: false,
+                refresh_dependent_session_links: false,
             },
         ]);
     });
@@ -476,7 +506,12 @@ describe('SetupSynchronization', () => {
             of([makeManifest(setup, { isPublic: false })]),
         );
 
-        await service.synchronizeOne(setup, 'public');
+        setupService.updateSyncMetadata.and.resolveTo(['referencing-session']);
+
+        const affectedSessionIds = await service.synchronizeOne(
+            setup,
+            'public',
+        );
 
         const request = makeRequest(setup, false);
         expect(setupService.upsertSetup).toHaveBeenCalledOnceWith(request);
@@ -488,8 +523,10 @@ describe('SetupSynchronization', () => {
                 sync_excluded: false,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: false,
+                refresh_dependent_session_links: true,
             },
         ]);
+        expect(affectedSessionIds).toEqual(['referencing-session']);
     });
 
     it('rejects a single setup owned by another account before remote work', async () => {
@@ -537,6 +574,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: true,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: true,
+                refresh_dependent_session_links: false,
             },
         ]);
     });
@@ -570,6 +608,7 @@ describe('SetupSynchronization', () => {
                 sync_excluded: true,
                 sync_owner_id: authenticatedUser.id,
                 server_is_public: false,
+                refresh_dependent_session_links: false,
             },
         ]);
     });

@@ -7,6 +7,7 @@ import { AppInitialization } from './app-initialization';
 import { Auth } from './auth';
 import { Common } from './common';
 import { Game } from './game';
+import { SessionSynchronization } from './session-synchronization';
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
@@ -16,6 +17,7 @@ describe('AppInitialization', () => {
     let authService: jasmine.SpyObj<Auth>;
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<Game>;
+    let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
     let systemTrayService: jasmine.SpyObj<SystemTray>;
@@ -40,6 +42,10 @@ describe('AppInitialization', () => {
         gameService = jasmine.createSpyObj<Game>('Game', [
             'initializeGameTracking',
         ]);
+        sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
+            'SessionSynchronization',
+            ['synchronizeAll'],
+        );
         setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
             'SetupSynchronization',
             ['synchronizeAll'],
@@ -54,6 +60,7 @@ describe('AppInitialization', () => {
 
         authService.me.and.returnValue(of(null));
         gameService.initializeGameTracking.and.resolveTo();
+        sessionSynchronization.synchronizeAll.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.initializeWindow.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -64,6 +71,10 @@ describe('AppInitialization', () => {
                 { provide: Auth, useValue: authService },
                 { provide: Common, useValue: commonService },
                 { provide: Game, useValue: gameService },
+                {
+                    provide: SessionSynchronization,
+                    useValue: sessionSynchronization,
+                },
                 {
                     provide: SetupSynchronization,
                     useValue: setupSynchronization,
@@ -77,23 +88,33 @@ describe('AppInitialization', () => {
 
     it('waits for discovery and synchronization before releasing the startup barrier', fakeAsync(() => {
         let completeTracking!: () => void;
-        let completeSynchronization!: () => void;
+        let completeSetupSynchronization!: () => void;
+        let completeSessionSynchronization!: () => void;
         const trackingComplete = new Promise<void>((resolve) => {
             completeTracking = resolve;
         });
-        const synchronizationComplete = new Promise<void>((resolve) => {
-            completeSynchronization = resolve;
+        const setupSynchronizationComplete = new Promise<void>((resolve) => {
+            completeSetupSynchronization = resolve;
+        });
+        const sessionSynchronizationComplete = new Promise<void>((resolve) => {
+            completeSessionSynchronization = resolve;
         });
         const settings = {
             ...DEFAULT_USER_SETTINGS,
             auto_sync_setups: true,
             synced_setup_visibility: 'public' as const,
+            auto_sync_sessions: true,
+            session_sync_mode: 'startup_only' as const,
+            synced_session_visibility: 'public' as const,
         };
 
         currentUserState.set(authenticatedUser);
         gameService.initializeGameTracking.and.returnValue(trackingComplete);
         setupSynchronization.synchronizeAll.and.returnValue(
-            synchronizationComplete,
+            setupSynchronizationComplete,
+        );
+        sessionSynchronization.synchronizeAll.and.returnValue(
+            sessionSynchronizationComplete,
         );
 
         let startupCompleted = false;
@@ -115,7 +136,16 @@ describe('AppInitialization', () => {
         );
         expect(startupCompleted).toBeFalse();
 
-        completeSynchronization();
+        completeSetupSynchronization();
+        flushMicrotasks();
+
+        expect(service.status()).toBe('Synchronizing sessions…');
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
+        expect(startupCompleted).toBeFalse();
+
+        completeSessionSynchronization();
         flushMicrotasks();
 
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
@@ -137,6 +167,7 @@ describe('AppInitialization', () => {
         });
 
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
     });
 
     it('continues startup and releases the barrier after a task fails', async () => {
@@ -190,6 +221,7 @@ describe('AppInitialization', () => {
             5000,
         );
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(service.startupCompleted).toBeTrue();
     });
 
@@ -214,6 +246,29 @@ describe('AppInitialization', () => {
             error,
         );
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(service.startupCompleted).toBeTrue();
+    });
+
+    it('still synchronizes sessions after game discovery fails', async () => {
+        const error = new Error('Tracking unavailable');
+        const settings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+            auto_sync_sessions: true,
+            synced_session_visibility: 'public' as const,
+        };
+
+        currentUserState.set(authenticatedUser);
+        gameService.initializeGameTracking.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        await service.initialize(settings);
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
         expect(service.startupCompleted).toBeTrue();
     });
 
@@ -225,7 +280,7 @@ describe('AppInitialization', () => {
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
     });
 
-    it('logs synchronization failures and still completes startup', async () => {
+    it('logs setup synchronization failures and still completes startup', async () => {
         const error = new HttpErrorResponse({
             status: 403,
             error: {
@@ -238,6 +293,7 @@ describe('AppInitialization', () => {
         const settings = {
             ...DEFAULT_USER_SETTINGS,
             auto_sync_setups: true,
+            auto_sync_sessions: true,
         };
 
         currentUserState.set(authenticatedUser);
@@ -258,6 +314,67 @@ describe('AppInitialization', () => {
                 message: 'Origin not allowed',
             },
         );
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'private',
+        );
+        expect(service.startupCompleted).toBeTrue();
+    });
+
+    it('logs session synchronization failures and still completes startup', async () => {
+        const error = new Error('Session synchronization unavailable');
+        const settings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: true,
+        };
+
+        currentUserState.set(authenticatedUser);
+        sessionSynchronization.synchronizeAll.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        await service.initialize(settings);
+
+        expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to synchronize sessions during startup:',
+            {
+                event: 'session_synchronization_failed',
+                trigger: 'startup',
+                kind: 'application',
+                status: null,
+                code: null,
+                field: null,
+                message: 'Session synchronization unavailable',
+            },
+        );
+        expect(service.startupCompleted).toBeTrue();
+    });
+
+    it('does not start session synchronization if setup synchronization clears authentication', async () => {
+        const error = new HttpErrorResponse({
+            status: 401,
+            error: {
+                error: {
+                    code: 'UNAUTHENTICATED',
+                    message: 'Authentication required',
+                },
+            },
+        });
+        const settings = {
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_setups: true,
+            auto_sync_sessions: true,
+        };
+
+        currentUserState.set(authenticatedUser);
+        setupSynchronization.synchronizeAll.and.callFake(() => {
+            currentUserState.set(null);
+            return Promise.reject(error);
+        });
+        spyOn(console, 'error');
+
+        await service.initialize(settings);
+
+        expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(service.startupCompleted).toBeTrue();
     });
 
