@@ -8,6 +8,7 @@ import { Auth } from './auth';
 import { Common } from './common';
 import { Game } from './game';
 import { SessionSynchronization } from './session-synchronization';
+import { SessionSynchronizationTriggers } from './session-synchronization-triggers';
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
@@ -18,6 +19,7 @@ describe('AppInitialization', () => {
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<Game>;
     let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
+    let sessionSynchronizationTriggers: jasmine.SpyObj<SessionSynchronizationTriggers>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
     let startupService: jasmine.SpyObj<Startup>;
     let systemTrayService: jasmine.SpyObj<SystemTray>;
@@ -46,6 +48,11 @@ describe('AppInitialization', () => {
             'SessionSynchronization',
             ['synchronizeAll'],
         );
+        sessionSynchronizationTriggers =
+            jasmine.createSpyObj<SessionSynchronizationTriggers>(
+                'SessionSynchronizationTriggers',
+                ['initialize'],
+            );
         setupSynchronization = jasmine.createSpyObj<SetupSynchronization>(
             'SetupSynchronization',
             ['synchronizeAll'],
@@ -61,6 +68,7 @@ describe('AppInitialization', () => {
         authService.me.and.returnValue(of(null));
         gameService.initializeGameTracking.and.resolveTo();
         sessionSynchronization.synchronizeAll.and.resolveTo();
+        sessionSynchronizationTriggers.initialize.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.initializeWindow.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -74,6 +82,10 @@ describe('AppInitialization', () => {
                 {
                     provide: SessionSynchronization,
                     useValue: sessionSynchronization,
+                },
+                {
+                    provide: SessionSynchronizationTriggers,
+                    useValue: sessionSynchronizationTriggers,
                 },
                 {
                     provide: SetupSynchronization,
@@ -200,6 +212,43 @@ describe('AppInitialization', () => {
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
         expect(gameService.initializeGameTracking).toHaveBeenCalled();
         expect(commonService.openSnackBar).not.toHaveBeenCalled();
+    });
+
+    it('initializes automatic session triggers after restoring authentication', async () => {
+        const callOrder: string[] = [];
+        authService.me.and.callFake(() => {
+            callOrder.push('authentication');
+            return of(authenticatedUser);
+        });
+        sessionSynchronizationTriggers.initialize.and.callFake(async () => {
+            callOrder.push('triggers');
+        });
+        gameService.initializeGameTracking.and.callFake(async () => {
+            callOrder.push('tracking');
+        });
+
+        await service.initialize(DEFAULT_USER_SETTINGS);
+
+        expect(callOrder).toEqual(['authentication', 'triggers', 'tracking']);
+        expect(
+            sessionSynchronizationTriggers.initialize,
+        ).toHaveBeenCalledOnceWith();
+    });
+
+    it('continues startup when automatic session trigger registration fails', async () => {
+        const error = new Error('Event listener unavailable');
+        sessionSynchronizationTriggers.initialize.and.rejectWith(error);
+        spyOn(console, 'error');
+
+        await service.initialize(DEFAULT_USER_SETTINGS);
+
+        expect(console.error).toHaveBeenCalledWith(
+            'Failed to initialize automatic session synchronization:',
+            error,
+        );
+        expect(systemTrayService.initializeCloseHandler).toHaveBeenCalled();
+        expect(gameService.initializeGameTracking).toHaveBeenCalled();
+        expect(service.startupCompleted).toBeTrue();
     });
 
     it('reports connection-refused authentication restoration as offline mode', async () => {
@@ -409,6 +458,9 @@ describe('AppInitialization', () => {
         service.completeStartup();
 
         expect(systemTrayService.initializeCloseHandler).toHaveBeenCalledTimes(
+            1,
+        );
+        expect(sessionSynchronizationTriggers.initialize).toHaveBeenCalledTimes(
             1,
         );
         expect(authService.me).toHaveBeenCalledTimes(1);

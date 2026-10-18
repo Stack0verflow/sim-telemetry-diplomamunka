@@ -125,20 +125,46 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
 }
 
 fn set_status(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connection>>, session_id: &str, status: &str) {
-    if let Ok(conn) = db_connection.lock() {
-        let _ = update_analysis_status(&conn, session_id, status);
+    set_status_with_notifier(db_connection, session_id, status, |session_id, status| {
+        emit_status(app_handle, session_id, status)
+    });
+}
+
+/**
+ * Set the analysis status for a given session and notify via the provided app handle.
+ */
+fn set_status_with_notifier<F>(
+    db_connection: &Arc<Mutex<Connection>>,
+    session_id: &str,
+    status: &str,
+    notify: F,
+) where
+    F: FnOnce(&str, &str),
+{
+    let update_result = db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())
+        .and_then(|conn| update_analysis_status(&conn, session_id, status));
+
+    match update_result {
+        Ok(()) => notify(session_id, status),
+        Err(e) => eprintln!(
+            "Failed to persist analysis status '{status}' for session {session_id}: {e}"
+        ),
     }
-    emit_status(app_handle, session_id, status);
 }
 
 fn emit_status(app_handle: &AppHandle, session_id: &str, status: &str) {
-    let _ = app_handle.emit(
+    if let Err(e) = app_handle.emit(
         "analysis_status_changed",
         AnalysisStatusEvent {
             session_id: session_id.to_string(),
             status: status.to_string(),
         },
-    );
+    ) {
+        eprintln!(
+            "Failed to emit analysis status '{status}' for session {session_id}: {e}"
+        );
+    }
 }
 
 // return the application-data directory used for game/layout/car model artifacts,
@@ -502,6 +528,62 @@ pub(crate) fn resolve_analysis_file(app_handle: &AppHandle, file_name: &str) -> 
 mod tests {
     use super::*;
     use crate::query::test_support::make_session;
+    use std::cell::Cell;
+
+    #[test]
+    fn status_notifications_follow_successful_persistence() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sessions (
+                id TEXT PRIMARY KEY,
+                analysis_status TEXT NOT NULL,
+                is_synced INTEGER NOT NULL
+            );
+            INSERT INTO sessions (id, analysis_status, is_synced)
+            VALUES ('session-1', 'queued', 1);",
+        )
+        .unwrap();
+
+        let db_connection = Arc::new(Mutex::new(conn));
+        let notification_count = Cell::new(0);
+
+        set_status_with_notifier(
+            &db_connection,
+            "session-1",
+            "failed",
+            |session_id, status| {
+                let conn = db_connection.lock().unwrap();
+                let persisted: (String, bool) = conn
+                    .query_row(
+                        "SELECT analysis_status, is_synced FROM sessions WHERE id = ?1",
+                        [session_id],
+                        |row| Ok((row.get(0)?, row.get(1)?)),
+                    )
+                    .unwrap();
+
+                assert_eq!(status, "failed");
+                assert_eq!(persisted, ("failed".to_string(), false));
+                notification_count.set(notification_count.get() + 1);
+            },
+        );
+
+        assert_eq!(notification_count.get(), 1);
+    }
+
+    #[test]
+    fn failed_status_persistence_does_not_notify() {
+        let db_connection = Arc::new(Mutex::new(Connection::open_in_memory().unwrap()));
+        let notification_count = Cell::new(0);
+
+        set_status_with_notifier(
+            &db_connection,
+            "session-1",
+            "failed",
+            |_, _| notification_count.set(notification_count.get() + 1),
+        );
+
+        assert_eq!(notification_count.get(), 0);
+    }
 
     #[test]
     fn training_queue_runs_one_session_and_retains_only_the_newest_pending_one() {

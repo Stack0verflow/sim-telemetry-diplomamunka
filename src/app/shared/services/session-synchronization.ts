@@ -71,6 +71,32 @@ export class SessionSynchronization {
     }
 
     /**
+     * Synchronizes a single session in response to a background application event.
+     * Unlike explicit single-session synchronization, this preserves local
+     * exclusions and ownership boundaries.
+     *
+     * @param sessionId The session ID to synchronize.
+     * @param defaultVisibility The default visibility to apply to the session
+     * during synchronization.
+     */
+    synchronizeOneAutomatically(
+        sessionId: string,
+        defaultVisibility: SessionVisibility,
+    ): Promise<void> {
+        return this.enqueue(async () => {
+            // authentication may have disappeared while this operation waited
+            // behind another synchronization operation
+            if (!this.authService.currentUser()) {
+                return;
+            }
+
+            await this.runWithAuthenticationHandling(() =>
+                this.synchronizeOneInternal(sessionId, defaultVisibility, true),
+            );
+        });
+    }
+
+    /**
      * Synchronizes only the supplied sessions after their setup links were marked
      * for repair. Unlike explicit single-session synchronization, this preserves
      * the bulk filtering rules for excluded and foreign-owned sessions.
@@ -216,14 +242,27 @@ export class SessionSynchronization {
      * @param sessionId The session ID to synchronize.
      * @param defaultVisibility The default visibility to apply to the session
      * during synchronization.
+     * @param respectBulkEligibility Whether to respect bulk eligibility rules
+     * during synchronization or not.
      */
     private async synchronizeOneInternal(
         sessionId: string,
         defaultVisibility: SessionVisibility,
+        respectBulkEligibility = false,
     ): Promise<void> {
         const user = this.requireAuthenticatedUser();
         const session = await this.sessionService.getSessionById(sessionId);
-        this.requireCompatibleOwner(session, user);
+
+        if (
+            respectBulkEligibility &&
+            (session.sync_excluded || this.isOwnedByAnotherUser(session, user))
+        ) {
+            return;
+        }
+
+        if (!respectBulkEligibility) {
+            this.requireCompatibleOwner(session, user);
+        }
 
         const manifests = await firstValueFrom(
             this.sessionService.getManifests(),

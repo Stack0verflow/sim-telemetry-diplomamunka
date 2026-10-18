@@ -343,6 +343,11 @@ pub struct AnalysisStatusEvent {
     pub status: String,
 }
 
+#[derive(Serialize, Clone)]
+pub struct SessionFinalizedEvent {
+    pub session_id: String,
+}
+
 /* analysis overall feedback */
 #[derive(Debug)]
 pub struct RecentSessionMetrics {

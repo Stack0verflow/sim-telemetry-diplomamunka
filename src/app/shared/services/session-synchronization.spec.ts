@@ -686,6 +686,86 @@ describe('SessionSynchronization', () => {
         ]);
     });
 
+    it('automatically upserts one eligible session through the shared single-session flow', async () => {
+        const session = makeSession(1, { server_is_public: true });
+        sessionService.getSessionById.and.resolveTo(session);
+
+        await service.synchronizeOneAutomatically(session.id, 'private');
+
+        const request = makeRequest(session, true);
+        expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
+            session.id,
+        );
+        expect(sessionService.upsertSession).toHaveBeenCalledOnceWith(request);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            makeExpectedMetadata(session, true),
+        ]);
+    });
+
+    it('automatically repairs matching session metadata without uploading', async () => {
+        const session = makeSession(1, { server_is_public: false });
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.getManifests.and.returnValue(
+            of([makeManifest(session, { isPublic: true })]),
+        );
+
+        await service.synchronizeOneAutomatically(session.id, 'private');
+
+        expect(sessionService.upsertSession).not.toHaveBeenCalled();
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            makeExpectedMetadata(session, true),
+        ]);
+    });
+
+    it('silently skips excluded and foreign-owned sessions during automatic synchronization', async () => {
+        const ineligibleSessions = [
+            makeSession(1, { sync_excluded: true }),
+            makeSession(2, { sync_owner_id: 'user-b' }),
+        ];
+
+        for (const session of ineligibleSessions) {
+            sessionService.getSessionById.and.resolveTo(session);
+
+            await expectAsync(
+                service.synchronizeOneAutomatically(session.id, 'private'),
+            ).toBeResolved();
+
+            expect(sessionService.getManifests).not.toHaveBeenCalled();
+            expect(
+                sessionService.sessionToUpsertRequest,
+            ).not.toHaveBeenCalled();
+            expect(sessionService.upsertSession).not.toHaveBeenCalled();
+            expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+
+            sessionService.getSessionById.calls.reset();
+        }
+    });
+
+    it('silently skips automatic synchronization if authentication disappears in the queue', async () => {
+        let resolveSnapshot!: (sessions: SessionModel[]) => void;
+        const pendingSnapshot = new Promise<SessionModel[]>((resolve) => {
+            resolveSnapshot = resolve;
+        });
+        const session = makeSession(1);
+        sessionService.getAllSessions.and.returnValue(pendingSnapshot);
+
+        const bulk = service.synchronizeAll('private');
+        const automatic = service.synchronizeOneAutomatically(
+            session.id,
+            'private',
+        );
+        await Promise.resolve();
+
+        currentUserState.set(null);
+        resolveSnapshot([]);
+
+        await bulk;
+        await expectAsync(automatic).toBeResolved();
+
+        expect(sessionService.getSessionById).not.toHaveBeenCalled();
+        expect(sessionService.upsertSession).not.toHaveBeenCalled();
+    });
+
     it('upserts one session when setup-link repair is pending', async () => {
         const session = makeSession(1, {
             needs_setup_link_refresh: true,

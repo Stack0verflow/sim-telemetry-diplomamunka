@@ -6,13 +6,18 @@ mod sources;
 mod storage;
 
 use chrono::{DateTime, Utc};
-use tauri::{AppHandle, State};
+use std::fmt::Display;
+use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::{
-    analysis::spawn_session_analysis, query::{
+    analysis::spawn_session_analysis,
+    query::{
         games::get_game_by_state, sessions::save_session, track_layouts::get_track_layout_by_state,
-    }, structs::{AppState, Game, Session, TrackLayout}, telemetry::model::{ListenerTaskOutput, SamplingRate}, training::spawn_workout_progress_check,
+    },
+    structs::{AppState, Game, Session, SessionFinalizedEvent, TrackLayout},
+    telemetry::model::{ListenerTaskOutput, SamplingRate},
+    training::spawn_workout_progress_check,
 };
 
 pub use storage::load_lap_telemetry;
@@ -139,13 +144,88 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
 
     println!("Session ended with {} completed lap(s)", session.laps.len());
 
-    // spawn analysis and progress check tasks
-    spawn_session_analysis(
-        app_handle.clone(),
-        state.db_connection.clone(),
-        session.clone(),
+    // after the session has been saved to the database, run post-commit tasks
+    let session_id = session.id.clone();
+    run_post_commit_tasks(
+        &session_id,
+        |session_id| {
+            app_handle.emit(
+                "session_finalized",
+                SessionFinalizedEvent {
+                    session_id: session_id.to_string(),
+                },
+            )
+        },
+        || {
+            // spawn analysis and progress check tasks after the finalized event
+            spawn_session_analysis(
+                app_handle.clone(),
+                state.db_connection.clone(),
+                session.clone(),
+            );
+            spawn_workout_progress_check(
+                app_handle.clone(),
+                state.db_connection.clone(),
+                session,
+            );
+        },
     );
-    spawn_workout_progress_check(app_handle.clone(), state.db_connection.clone(), session);
 
     Ok(())
+}
+
+/**
+ * Runs notification and background work after session persistence has successfully completed.
+ * Notification delivery is best effort and never prevents analysis or workout processing for
+ * an already committed session.
+ */
+fn run_post_commit_tasks<E, N, B>(session_id: &str, notify: N, background_work: B)
+where
+    E: Display,
+    N: FnOnce(&str) -> Result<(), E>,
+    B: FnOnce(),
+{
+    if let Err(error) = notify(session_id) {
+        eprintln!("Failed to emit finalized session event: {error}");
+    }
+
+    background_work();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_post_commit_tasks;
+    use std::cell::{Cell, RefCell};
+
+    #[test]
+    fn post_commit_tasks_notify_once_before_starting_background_work() {
+        let order = RefCell::new(Vec::new());
+
+        run_post_commit_tasks(
+            "session-1",
+            |session_id| {
+                order.borrow_mut().push(format!("event:{session_id}"));
+                Ok::<_, String>(())
+            },
+            || order.borrow_mut().push("background".to_string()),
+        );
+
+        assert_eq!(
+            order.into_inner(),
+            vec!["event:session-1".to_string(), "background".to_string()]
+        );
+    }
+
+    #[test]
+    fn event_delivery_failure_does_not_prevent_background_work() {
+        let background_started = Cell::new(false);
+
+        run_post_commit_tasks(
+            "session-1",
+            |_| Err("event delivery failed"),
+            || background_started.set(true),
+        );
+
+        assert!(background_started.get());
+    }
 }

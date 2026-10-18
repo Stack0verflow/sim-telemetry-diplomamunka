@@ -5,6 +5,7 @@ import { Auth } from './auth';
 import { Common } from './common';
 import { Game } from './game';
 import { SessionSynchronization } from './session-synchronization';
+import { SessionSynchronizationTriggers } from './session-synchronization-triggers';
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
@@ -30,6 +31,7 @@ export class AppInitialization {
         private commonService: Common,
         private gameService: Game,
         private sessionSynchronization: SessionSynchronization,
+        private sessionSynchronizationTriggers: SessionSynchronizationTriggers,
         private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private systemTrayService: SystemTray,
@@ -58,6 +60,10 @@ export class AppInitialization {
             await this.runStartupTask(
                 () => this.restoreAuthentication(),
                 'Failed to restore authenticated user:',
+            );
+            await this.runStartupTask(
+                () => this.sessionSynchronizationTriggers.initialize(),
+                'Failed to initialize automatic session synchronization:',
             );
             await this.runStartupTask(
                 () => this.systemTrayService.initializeCloseHandler(),

@@ -7,7 +7,10 @@ import {
 } from '@angular/core';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Session } from '../../shared/interfaces/Session';
+import {
+    AnalysisStatusChangedEvent,
+    Session,
+} from '../../shared/interfaces/Session';
 import { Game } from '../../shared/interfaces/Game';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
 import { Track } from '../../shared/interfaces/Track';
@@ -104,14 +107,14 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
 
     async ngOnInit(): Promise<void> {
         // listen for analysis status changes and reload the session if the status changes
-        this.analysisUnlisten = await listen<{
-            session_id: string;
-            status: Session['analysis_status'];
-        }>('analysis_status_changed', async (event) => {
-            if (event.payload.session_id === this.session?.id) {
-                await this.reloadSession(event.payload.session_id);
-            }
-        });
+        this.analysisUnlisten = await listen<AnalysisStatusChangedEvent>(
+            'analysis_status_changed',
+            async (event) => {
+                if (event.payload.session_id === this.session?.id) {
+                    await this.reloadSession(event.payload.session_id);
+                }
+            },
+        );
         this.route.queryParamMap.subscribe(async (params) => {
             const id = params.get('id');
 

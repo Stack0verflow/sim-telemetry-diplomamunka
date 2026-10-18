@@ -45,3 +45,12 @@ export interface SessionSyncMetadataUpdate {
     last_synced_metadata_hash: string | null;
     needs_setup_link_refresh: boolean;
 }
+
+export interface SessionFinalizedEvent {
+    session_id: string;
+}
+
+export interface AnalysisStatusChangedEvent {
+    session_id: string;
+    status: Session['analysis_status'];
+}
