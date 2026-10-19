@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { of, Subject, throwError } from 'rxjs';
+import {
+    fakeAsync,
+    flushMicrotasks,
+    TestBed,
+    tick,
+} from '@angular/core/testing';
+import { defer, of, Subject, throwError } from 'rxjs';
 import {
     Session as SessionModel,
     SessionSyncMetadataUpdate,
@@ -280,20 +285,268 @@ describe('SessionSynchronization', () => {
         currentUserState.set(authenticatedUser);
         authService.clearCurrentUser.calls.reset();
 
-        const serverError = new HttpErrorResponse({ status: 500 });
+        const requestError = new HttpErrorResponse({ status: 400 });
         sessionService.getManifests.and.returnValue(of([]));
         sessionService.upsertSession.and.returnValue(
-            throwError(() => serverError),
+            throwError(() => requestError),
         );
 
         await expectAsync(
             sessionSyncService.synchronizeOne(idFor(1), 'private'),
-        ).toBeRejectedWith(serverError);
+        ).toBeRejectedWith(requestError);
 
         expect(authService.clearCurrentUser).not.toHaveBeenCalled();
         expect(currentUserState()).toBe(authenticatedUser);
         expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
     });
+
+    it('retries one manifest request without reloading the local snapshot', fakeAsync(() => {
+        const session = makeSession(1);
+        const transientErrors = [
+            new HttpErrorResponse({ status: 0 }),
+            new HttpErrorResponse({ status: 503 }),
+        ];
+        let manifestAttempts = 0;
+        let completed = false;
+
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.getManifests.and.returnValue(
+            defer(() => {
+                const error = transientErrors[manifestAttempts++];
+                return error ? throwError(() => error) : of([]);
+            }),
+        );
+
+        void sessionSyncService
+            .synchronizeOne(session.id, 'private')
+            .then(() => (completed = true));
+        flushMicrotasks();
+
+        expect(manifestAttempts).toBe(1);
+        expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
+            session.id,
+        );
+        expect(sessionService.getManifests).toHaveBeenCalledTimes(1);
+
+        tick(1000);
+        flushMicrotasks();
+
+        expect(manifestAttempts).toBe(2);
+        expect(completed).toBeFalse();
+
+        tick(2000);
+        flushMicrotasks();
+
+        expect(manifestAttempts).toBe(3);
+        expect(completed).toBeTrue();
+        expect(sessionService.getSessionById).toHaveBeenCalledTimes(1);
+        expect(sessionService.sessionToUpsertRequest).toHaveBeenCalledTimes(1);
+        expect(sessionService.upsertSession).toHaveBeenCalledTimes(1);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(1);
+    }));
+
+    it('retries one immutable upsert without recanonicalizing', fakeAsync(() => {
+        const session = makeSession(1);
+        const serverError = new HttpErrorResponse({ status: 502 });
+        const networkError = new HttpErrorResponse({ status: 0 });
+        const subscribedRequests: SessionUpsertRequest[] = [];
+        let upsertAttempts = 0;
+        let capturedRequest: SessionUpsertRequest | undefined;
+        let completed = false;
+
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.upsertSession.and.callFake((request) => {
+            capturedRequest = request;
+
+            return defer(() => {
+                subscribedRequests.push(request);
+                upsertAttempts++;
+
+                if (upsertAttempts === 1) {
+                    return throwError(() => serverError);
+                }
+
+                if (upsertAttempts === 2) {
+                    return throwError(() => networkError);
+                }
+
+                return of(makeSyncResponse([request]));
+            });
+        });
+
+        void sessionSyncService
+            .synchronizeOne(session.id, 'private')
+            .then(() => (completed = true));
+
+        flushMicrotasks();
+        tick(3000);
+        flushMicrotasks();
+
+        expect(completed).toBeTrue();
+        expect(upsertAttempts).toBe(3);
+        expect(sessionService.upsertSession).toHaveBeenCalledTimes(1);
+        expect(sessionService.sessionToUpsertRequest).toHaveBeenCalledTimes(1);
+        expect(subscribedRequests).toEqual([
+            capturedRequest!,
+            capturedRequest!,
+            capturedRequest!,
+        ]);
+        expect(
+            subscribedRequests.every((request) => request === capturedRequest),
+        ).toBeTrue();
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            makeExpectedMetadata(session, false),
+        ]);
+    }));
+
+    it('retries the same bulk batch before persisting its metadata', fakeAsync(() => {
+        const session = makeSession(1);
+        const serverError = new HttpErrorResponse({ status: 500 });
+        const subscribedBatches: SessionUpsertRequest[][] = [];
+        let batchAttempts = 0;
+        let capturedBatch: SessionUpsertRequest[] | undefined;
+        let completed = false;
+
+        sessionService.getAllSessions.and.resolveTo([session]);
+        sessionService.syncSessions.and.callFake((requests) => {
+            capturedBatch = requests;
+
+            return defer(() => {
+                subscribedBatches.push(requests);
+                batchAttempts++;
+
+                return batchAttempts === 1
+                    ? throwError(() => serverError)
+                    : of(makeSyncResponse(requests));
+            });
+        });
+
+        void sessionSyncService
+            .synchronizeAll('private')
+            .then(() => (completed = true));
+
+        flushMicrotasks();
+
+        expect(batchAttempts).toBe(1);
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+
+        tick(1000);
+        flushMicrotasks();
+
+        expect(completed).toBeTrue();
+        expect(batchAttempts).toBe(2);
+        expect(sessionService.syncSessions).toHaveBeenCalledTimes(1);
+        expect(subscribedBatches).toEqual([capturedBatch!, capturedBatch!]);
+        expect(subscribedBatches[0]).toBe(subscribedBatches[1]);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            makeExpectedMetadata(session, false),
+        ]);
+    }));
+
+    it('retries visibility and deletion before changing metadata', fakeAsync(() => {
+        const session = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+            server_is_public: false,
+            last_synced_metadata_hash: 'a'.repeat(64),
+        });
+        const serverError = new HttpErrorResponse({ status: 500 });
+        const networkError = new HttpErrorResponse({ status: 0 });
+        let visibilityAttempts = 0;
+        let deletionAttempts = 0;
+
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.updateRemoteVisibility.and.callFake(
+            (sessionId, isPublic) =>
+                defer(() => {
+                    visibilityAttempts++;
+                    return visibilityAttempts === 1
+                        ? throwError(() => serverError)
+                        : of({ id: sessionId, isPublic });
+                }),
+        );
+        sessionService.deleteRemoteSession.and.callFake((sessionId) =>
+            defer(() => {
+                deletionAttempts++;
+                return deletionAttempts === 1
+                    ? throwError(() => networkError)
+                    : of({
+                          results: [
+                              {
+                                  id: sessionId,
+                                  status: 'deleted' as const,
+                              },
+                          ],
+                      });
+            }),
+        );
+
+        let visibilityCompleted = false;
+        void sessionSyncService
+            .updateVisibility(session.id, true)
+            .then(() => (visibilityCompleted = true));
+
+        flushMicrotasks();
+
+        expect(visibilityAttempts).toBe(1);
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+
+        tick(1000);
+        flushMicrotasks();
+
+        expect(visibilityCompleted).toBeTrue();
+        expect(visibilityAttempts).toBe(2);
+        expect(sessionService.updateRemoteVisibility).toHaveBeenCalledTimes(1);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(1);
+
+        let deletionCompleted = false;
+        void sessionSyncService
+            .removeRemote(session.id)
+            .then(() => (deletionCompleted = true));
+
+        flushMicrotasks();
+
+        expect(deletionAttempts).toBe(1);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(1);
+
+        tick(1000);
+        flushMicrotasks();
+
+        expect(deletionCompleted).toBeTrue();
+        expect(deletionAttempts).toBe(2);
+        expect(sessionService.deleteRemoteSession).toHaveBeenCalledTimes(1);
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(2);
+    }));
+
+    it('leaves a session dirty after exhausting upsert retries', fakeAsync(() => {
+        const session = makeSession(1);
+        const serverError = new HttpErrorResponse({ status: 500 });
+        let attempts = 0;
+        let receivedError: unknown;
+
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.upsertSession.and.returnValue(
+            defer(() => {
+                attempts++;
+                return throwError(() => serverError);
+            }),
+        );
+
+        void sessionSyncService
+            .synchronizeOne(session.id, 'private')
+            .catch((error) => (receivedError = error));
+
+        flushMicrotasks();
+        tick(3000);
+        flushMicrotasks();
+
+        expect(attempts).toBe(3);
+        expect(receivedError).toBe(serverError);
+        expect(sessionService.getSessionById).toHaveBeenCalledTimes(1);
+        expect(sessionService.sessionToUpsertRequest).toHaveBeenCalledTimes(1);
+        expect(sessionService.upsertSession).toHaveBeenCalledTimes(1);
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+    }));
 
     it('filters bulk sessions, resolves visibility and repairs matching metadata', async () => {
         const matching = makeSession(5, { server_is_public: false });
@@ -867,7 +1120,7 @@ describe('SessionSynchronization', () => {
         ]);
     });
 
-    it('treats an owned SESSION_NOT_FOUND deletion as an idempotent success', async () => {
+    it('treats an owned SESSION_NOT_FOUND deletion as a conflict', async () => {
         const session = makeSession(1, {
             is_synced: true,
             sync_owner_id: authenticatedUser.id,
@@ -888,19 +1141,14 @@ describe('SessionSynchronization', () => {
             throwError(() => notFound),
         );
 
-        await sessionSyncService.removeRemote(session.id);
+        await expectAsync(
+            sessionSyncService.removeRemote(session.id),
+        ).toBeRejectedWith(notFound);
 
-        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
-            jasmine.objectContaining({
-                id: session.id,
-                is_synced: false,
-                sync_excluded: true,
-                sync_owner_id: authenticatedUser.id,
-            }),
-        ]);
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
     });
 
-    it('does not treat an unowned SESSION_NOT_FOUND deletion as success', async () => {
+    it('also rejects SESSION_NOT_FOUND when no local owner is persisted', async () => {
         const session = makeSession(1, {
             is_synced: true,
             sync_owner_id: null,

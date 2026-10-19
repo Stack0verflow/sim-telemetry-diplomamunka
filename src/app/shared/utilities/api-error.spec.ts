@@ -27,7 +27,7 @@ describe('API error utilities', () => {
         });
     });
 
-    it('maps session, origin and network failures to actionable messages', () => {
+    it('maps session, origin, conflict and network failures to actionable messages', () => {
         const unauthenticated = normalizeApiError(
             new HttpErrorResponse({
                 status: 401,
@@ -56,6 +56,18 @@ describe('API error utilities', () => {
             new HttpErrorResponse({ status: 0 }),
             'Fallback',
         );
+        const conflict = normalizeApiError(
+            new HttpErrorResponse({
+                status: 404,
+                error: {
+                    error: {
+                        code: 'SESSION_NOT_FOUND',
+                        message: 'Session not found',
+                    },
+                },
+            }),
+            'Fallback',
+        );
 
         expect(unauthenticated.kind).toBe('unauthenticated');
         expect(unauthenticated.userMessage).toBe(
@@ -63,8 +75,17 @@ describe('API error utilities', () => {
         );
         expect(origin.kind).toBe('server_configuration');
         expect(origin.userMessage).toBe(
-            "Setup synchronization is blocked by the server configuration because this application's origin is not allowed.",
+            "Cloud synchronization is blocked by the server configuration because this application's origin is not allowed.",
         );
+        expect(conflict).toEqual({
+            kind: 'conflict',
+            status: 404,
+            code: 'SESSION_NOT_FOUND',
+            field: null,
+            message: 'Session not found',
+            userMessage:
+                'The remote session is missing or unavailable to the current account. Refresh and try again.',
+        });
         expect(network.kind).toBe('network');
         expect(network.userMessage).toBe(
             'Unable to reach the server. Check your internet connection.',
@@ -105,5 +126,36 @@ describe('API error utilities', () => {
             field: null,
             message: 'Failed',
         });
+    });
+
+    it('includes validation fields in structured logs', () => {
+        const failure = normalizeApiError(
+            new HttpErrorResponse({
+                status: 400,
+                error: {
+                    error: {
+                        code: 'VALIDATION_ERROR',
+                        message: 'Supporting lap is invalid',
+                        field: 'supporting_lap_ids',
+                    },
+                },
+            }),
+            'Fallback',
+        );
+
+        expect(
+            createApiFailureLog(
+                'session_synchronization_failed',
+                'session-card',
+                failure,
+            ),
+        ).toEqual(
+            jasmine.objectContaining({
+                kind: 'api',
+                status: 400,
+                code: 'VALIDATION_ERROR',
+                field: 'supporting_lap_ids',
+            }),
+        );
     });
 });

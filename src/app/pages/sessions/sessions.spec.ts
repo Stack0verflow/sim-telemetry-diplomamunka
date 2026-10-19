@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { ConfirmDialog } from '../../shared/elements/confirm-dialog/confirm-dialog';
@@ -545,6 +546,40 @@ describe('Sessions', () => {
             'error',
         );
         expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('reports a session mutation 404 as one normalized conflict', async () => {
+        const consoleError = spyOn(console, 'error');
+        const conflict = new HttpErrorResponse({
+            status: 404,
+            error: {
+                error: {
+                    code: 'SESSION_NOT_FOUND',
+                    message: 'Session not found',
+                },
+            },
+        });
+
+        sessionSynchronization.synchronizeOne.and.rejectWith(conflict);
+        const component = createComponent();
+        const session = makeSession('one');
+        component.sessions = [session];
+
+        await component.synchronizeSession(session);
+
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'The remote session is missing or unavailable to the current account. Refresh and try again.',
+            'error',
+        );
+        expect(consoleError).toHaveBeenCalledOnceWith(
+            'Failed to update session cloud status:',
+            jasmine.objectContaining({
+                kind: 'conflict',
+                status: 404,
+                code: 'SESSION_NOT_FOUND',
+            }),
+        );
+        expect(sessionService.getSessionById).not.toHaveBeenCalled();
     });
 
     it('reports a refresh failure separately after a successful cloud action', async () => {

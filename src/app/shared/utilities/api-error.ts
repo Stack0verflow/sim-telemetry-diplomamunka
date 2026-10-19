@@ -4,7 +4,9 @@ import { ApiError, ApiFailureDetails, ApiFailureLog } from '../interfaces/Api';
 const SESSION_EXPIRED_MESSAGE =
     'Your session has expired. Please log in again.';
 const ORIGIN_NOT_ALLOWED_MESSAGE =
-    "Setup synchronization is blocked by the server configuration because this application's origin is not allowed.";
+    "Cloud synchronization is blocked by the server configuration because this application's origin is not allowed.";
+const SESSION_CONFLICT_MESSAGE =
+    'The remote session is missing or unavailable to the current account. Refresh and try again.';
 const NETWORK_ERROR_MESSAGE =
     'Unable to reach the server. Check your internet connection.';
 
@@ -58,6 +60,17 @@ export function normalizeApiError(
                 field,
                 message,
                 userMessage: ORIGIN_NOT_ALLOWED_MESSAGE,
+            };
+        }
+
+        if (error.status === 404 && code === 'SESSION_NOT_FOUND') {
+            return {
+                kind: 'conflict',
+                status: error.status,
+                code,
+                field,
+                message,
+                userMessage: SESSION_CONFLICT_MESSAGE,
             };
         }
 

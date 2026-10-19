@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ApiError } from '../interfaces/Api';
+import { firstValueFrom, Observable } from 'rxjs';
 import {
     Session as SessionModel,
     SessionSyncMetadataUpdate,
@@ -14,6 +13,7 @@ import {
     SessionVisibilityResponse,
 } from '../interfaces/SessionApi';
 import { SessionVisibility, User } from '../interfaces/User';
+import { retryCloudRequest } from '../utilities/cloud-request-retry';
 import { Auth } from './auth';
 import { Session as SessionService } from './session';
 import { normalizeSessionId } from '../utilities/session-canonicalization';
@@ -178,19 +178,11 @@ export class SessionSynchronization {
 
         const canonicalId = normalizeSessionId(session.id);
 
-        try {
-            const response = await firstValueFrom(
-                this.sessionService.deleteRemoteSession(canonicalId),
-            );
-            this.validateDeleteResponse(canonicalId, response);
-        } catch (error) {
-            if (!this.isOwnedSessionNotFound(error, session, user)) {
-                throw error;
-            }
-        }
+        const request = this.sessionService.deleteRemoteSession(canonicalId);
+        const response = await this.executeCloudRequest(request);
+        this.validateDeleteResponse(canonicalId, response);
 
-        // if the deletion was successful or the session was not found remotely,
-        // update the local sync metadata
+        // update the local sync metadata only after a confirmed deletion
         await this.sessionService.updateSyncMetadata([
             {
                 id: session.id,
@@ -222,9 +214,11 @@ export class SessionSynchronization {
 
         const canonicalId = normalizeSessionId(session.id);
 
-        const response = await firstValueFrom(
-            this.sessionService.updateRemoteVisibility(canonicalId, isPublic),
+        const request = this.sessionService.updateRemoteVisibility(
+            canonicalId,
+            isPublic,
         );
+        const response = await this.executeCloudRequest(request);
         this.validateVisibilityResponse(canonicalId, isPublic, response);
 
         // update the local sync metadata with the new visibility
@@ -254,9 +248,8 @@ export class SessionSynchronization {
     ): Promise<void> {
         const user = this.requireAuthenticatedUser();
         const sessions = await this.sessionService.getAllSessions();
-        const manifests = await firstValueFrom(
-            this.sessionService.getManifests(),
-        );
+        const manifestRequest = this.sessionService.getManifests();
+        const manifests = await this.executeCloudRequest(manifestRequest);
         const manifestsById = new Map(
             manifests.map((manifest) => [manifest.id, manifest]),
         );
@@ -331,9 +324,8 @@ export class SessionSynchronization {
                 batchStart + MAX_SYNC_BATCH_SIZE,
             );
             const requests = batch.map((prepared) => prepared.request);
-            const response = await firstValueFrom(
-                this.sessionService.syncSessions(requests),
-            );
+            const batchRequest = this.sessionService.syncSessions(requests);
+            const response = await this.executeCloudRequest(batchRequest);
 
             this.validateSyncResponse(requests, response);
             await this.sessionService.updateSyncMetadata(
@@ -373,9 +365,8 @@ export class SessionSynchronization {
             this.requireCompatibleOwner(session, user);
         }
 
-        const manifests = await firstValueFrom(
-            this.sessionService.getManifests(),
-        );
+        const manifestRequest = this.sessionService.getManifests();
+        const manifests = await this.executeCloudRequest(manifestRequest);
         const manifestsById = new Map(
             manifests.map((manifest) => [manifest.id, manifest]),
         );
@@ -402,9 +393,10 @@ export class SessionSynchronization {
         }
 
         // upsert the session to the server
-        const response = await firstValueFrom(
-            this.sessionService.upsertSession(preparedSession.request),
+        const upsertRequest = this.sessionService.upsertSession(
+            preparedSession.request,
         );
+        const response = await this.executeCloudRequest(upsertRequest);
 
         this.validateSyncResponse([preparedSession.request], response);
         await this.sessionService.updateSyncMetadata([
@@ -586,6 +578,17 @@ export class SessionSynchronization {
     }
 
     /**
+     * Executes one already-constructed cloud request with bounded retries for
+     * network and server failures.
+     *
+     * @param request The immutable HTTP observable to execute.
+     * @returns The response emitted by the request.
+     */
+    private executeCloudRequest<T>(request: Observable<T>): Promise<T> {
+        return firstValueFrom(request.pipe(retryCloudRequest()));
+    }
+
+    /**
      * Requires that a user is currently authenticated.
      *
      * @returns The currently authenticated user.
@@ -641,33 +644,6 @@ export class SessionSynchronization {
         if (!session.is_synced) {
             throw new Error(`Session ${session.id} is not synchronized`);
         }
-    }
-
-    /**
-     * Recognizes an idempotent deletion retry for a session known to belong to
-     * the current user. Other not-found responses remain ownership conflicts.
-     *
-     * @param error The error received from the API.
-     * @param session The session that was attempted to be deleted.
-     * @param user The currently authenticated user.
-     * @returns `true` if the error indicates that the session was not found but
-     * is owned by the current user, `false` otherwise.
-     */
-    private isOwnedSessionNotFound(
-        error: unknown,
-        session: SessionModel,
-        user: User,
-    ): boolean {
-        if (
-            !(error instanceof HttpErrorResponse) ||
-            error.status !== 404 ||
-            session.sync_owner_id !== user.id
-        ) {
-            return false;
-        }
-
-        const apiError = error.error as ApiError | undefined;
-        return apiError?.error?.code === 'SESSION_NOT_FOUND';
     }
 
     /**

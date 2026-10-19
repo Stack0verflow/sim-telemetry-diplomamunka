@@ -12,6 +12,7 @@ export type ApiFailureKind =
     | 'network'
     | 'unauthenticated'
     | 'server_configuration'
+    | 'conflict'
     | 'api'
     | 'application';
 

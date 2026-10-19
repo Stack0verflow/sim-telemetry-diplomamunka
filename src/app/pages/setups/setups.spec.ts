@@ -631,7 +631,7 @@ describe('Setups', () => {
                     },
                 }),
                 expectedMessage:
-                    "Setup synchronization is blocked by the server configuration because this application's origin is not allowed.",
+                    "Cloud synchronization is blocked by the server configuration because this application's origin is not allowed.",
             },
             {
                 error: new HttpErrorResponse({ status: 0 }),
