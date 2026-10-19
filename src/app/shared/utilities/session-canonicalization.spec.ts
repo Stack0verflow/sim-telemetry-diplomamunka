@@ -4,6 +4,7 @@ import {
     buildSessionCanonicalMetadata,
     buildSessionUpsertRequest,
     hashSessionCanonicalMetadata,
+    normalizeSessionId,
     serializeSessionCanonicalMetadata,
     SessionValidationError,
 } from './session-canonicalization';
@@ -172,6 +173,16 @@ function expectValidationError(session: Session, field: string): void {
 }
 
 describe('session canonicalization', () => {
+    it('normalizes standalone session IDs without requiring a session snapshot', () => {
+        expect(
+            normalizeSessionId(SESSION_ID.replaceAll('-', '').toUpperCase()),
+        ).toBe(SESSION_ID);
+        expect(() => normalizeSessionId(`{${SESSION_ID}}`)).toThrowError(
+            SessionValidationError,
+            'id: must be a valid UUID',
+        );
+    });
+
     it('matches the reference canonical JSON and SHA-256 fixture', async () => {
         const canonical = buildSessionCanonicalMetadata(
             makeSession({ analysis_status: 'pending' as never }),

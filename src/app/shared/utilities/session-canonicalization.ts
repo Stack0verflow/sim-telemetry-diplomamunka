@@ -34,6 +34,16 @@ export class SessionValidationError extends Error {
 }
 
 /**
+ * Normalizes a local session ID.
+ *
+ * @param value The session ID to normalize.
+ * @returns The lowercase, hyphenated UUID.
+ */
+export function normalizeSessionId(value: unknown): string {
+    return normalizeUuid(value, 'id');
+}
+
+/**
  * Converts a local session object to the normalized metadata used for hashing.
  *
  * @param session The local session object to be converted.
@@ -42,7 +52,7 @@ export class SessionValidationError extends Error {
 export function buildSessionCanonicalMetadata(
     session: Session,
 ): SessionCanonicalMetadata {
-    const id = normalizeUuid(session.id, 'id');
+    const id = normalizeSessionId(session.id);
 
     if (!Array.isArray(session.laps)) {
         throw new SessionValidationError('laps', 'must be an array');

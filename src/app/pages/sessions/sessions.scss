@@ -1,5 +1,25 @@
 @use '../../../utilities/style-definitions.scss';
 
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #sync-sessions-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+
+        &:disabled {
+            opacity: 0.4;
+        }
+    }
+}
+
 #session-list {
     display: flex;
     flex-direction: column;

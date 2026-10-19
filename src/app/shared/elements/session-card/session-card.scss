@@ -61,6 +61,44 @@
         align-items: center;
     }
 
+    .cloud-actions {
+        display: flex;
+        align-items: center;
+        column-gap: 5px;
+
+        .cloud-action {
+            display: none;
+        }
+
+        .visibility-button, .remove-cloud-button, .synchronize-button {
+            color: style-definitions.$secondary-color;
+
+            &:hover {
+                color: style-definitions.$main-color !important;
+
+                .cloud-current {
+                    display: none;
+                }
+
+                .cloud-action {
+                    display: block;
+                }
+            }
+
+            &.public {
+                color: style-definitions.$green;
+            }
+
+            &.synced {
+                color: style-definitions.$blue;
+            }
+        }
+
+        button:disabled {
+            opacity: 0.4;
+        }
+    }
+
     #analysis-button {
         background-color: style-definitions.$main-color;
         color: style-definitions.$text-on-accent-color;

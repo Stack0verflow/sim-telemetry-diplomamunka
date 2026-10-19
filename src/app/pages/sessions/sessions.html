@@ -1,6 +1,17 @@
 <section id="heading">
-    <h1 class="font-h1">Session History</h1>
-    <p class="font-small text-secondary">Browse and analyze past sessions</p>
+    <div>
+        <h1 class="font-h1">Session History</h1>
+        <p class="font-small text-secondary">Browse and analyze past sessions</p>
+    </div>
+    <button
+        id="sync-sessions-button"
+        mat-button
+        (click)="synchronizeAllSessions()"
+        [disabled]="bulkSynchronizationPending || hasPendingCloudActions() || sessions.length === 0"
+    >
+        <mat-icon>sync</mat-icon>
+        {{ bulkSynchronizationPending ? 'Syncing...' : 'Sync all now' }}
+    </button>
 </section>
 
 <app-filter-card
@@ -16,12 +27,17 @@
 
 <section id="session-list">
     <p id="session-counter" class="font-small text-secondary">Showing {{ getSessions().length }} of {{ sessions.length }} sessions</p>
-    @for (session of getSessions(); track $index) {
+    @for (session of getSessions(); track session.id) {
         <app-session-card
             [session]="session"
             [gameName]="getGameAbbreviationById(session.game_id)"
             [trackName]="getTrackAbbreviationByLayoutId(session.layout_id)"
             [carName]="getCarName(session.car_id)"
+            [showCloudControls]="true"
+            [cloudActionPending]="isCloudActionPending(session.id)"
+            (synchronizeRequested)="synchronizeSession($event)"
+            (removeRemoteRequested)="confirmRemoteRemoval($event)"
+            (visibilityChangeRequested)="updateSessionVisibility($event)"
         ></app-session-card>
     }
 </section>

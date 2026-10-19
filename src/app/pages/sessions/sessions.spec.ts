@@ -1,13 +1,20 @@
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { ConfirmDialog } from '../../shared/elements/confirm-dialog/confirm-dialog';
 import { Car } from '../../shared/interfaces/Car';
 import { Game } from '../../shared/interfaces/Game';
 import { Session } from '../../shared/interfaces/Session';
 import { Track } from '../../shared/interfaces/Track';
 import { TrackLayout } from '../../shared/interfaces/TrackLayout';
+import { DEFAULT_USER_SETTINGS } from '../../shared/interfaces/User';
 import { Car as CarService } from '../../shared/services/car';
+import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
 import { Session as SessionService } from '../../shared/services/session';
+import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
+import { User as UserService } from '../../shared/services/user';
 import { Sessions } from './sessions';
 
 describe('Sessions', () => {
@@ -16,6 +23,12 @@ describe('Sessions', () => {
     let trackService: jasmine.SpyObj<TrackService>;
     let trackLayoutService: jasmine.SpyObj<TrackLayoutService>;
     let sessionService: jasmine.SpyObj<SessionService>;
+    let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
+    let userService: jasmine.SpyObj<UserService>;
+    let commonService: jasmine.SpyObj<Common>;
+    let dialog: jasmine.SpyObj<MatDialog>;
+    let dialogRef: jasmine.SpyObj<MatDialogRef<ConfirmDialog>>;
+    let setDialogInput: jasmine.Spy;
 
     const games: Game[] = [
         {
@@ -97,10 +110,20 @@ describe('Sessions', () => {
             layout_id: 'layout-a',
             car_id: carId,
             conditions,
+            started_at:
+                id === 'newer'
+                    ? '2026-09-13T09:00:00Z'
+                    : '2026-09-12T09:00:00Z',
             ended_at:
                 id === 'newer'
                     ? '2026-09-13T10:00:00Z'
                     : '2026-09-12T10:00:00Z',
+            is_synced: false,
+            sync_excluded: false,
+            sync_owner_id: null,
+            server_is_public: null,
+            last_synced_metadata_hash: null,
+            needs_setup_link_refresh: false,
             laps: [],
         } as unknown as Session;
     }
@@ -116,6 +139,10 @@ describe('Sessions', () => {
             trackService,
             trackLayoutService,
             sessionService,
+            sessionSynchronization,
+            userService,
+            commonService,
+            dialog,
         );
     }
 
@@ -133,7 +160,32 @@ describe('Sessions', () => {
         );
         sessionService = jasmine.createSpyObj<SessionService>('Session', [
             'getAllSessions',
+            'getSessionById',
         ]);
+        sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
+            'SessionSynchronization',
+            [
+                'synchronizeAll',
+                'synchronizeOne',
+                'removeRemote',
+                'updateVisibility',
+            ],
+        );
+        userService = jasmine.createSpyObj<UserService>('User', [
+            'getSettings',
+        ]);
+        commonService = jasmine.createSpyObj<Common>('Common', [
+            'openSnackBar',
+        ]);
+        dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+        dialogRef = jasmine.createSpyObj<MatDialogRef<ConfirmDialog>>(
+            'MatDialogRef',
+            ['afterClosed'],
+        );
+        setDialogInput = jasmine.createSpy('setInput');
+        Object.defineProperty(dialogRef, 'componentRef', {
+            value: { setInput: setDialogInput },
+        });
 
         gameService.getAllGames.and.resolveTo(games);
         carService.getAllCars.and.resolveTo(cars);
@@ -143,6 +195,21 @@ describe('Sessions', () => {
             makeSession('older'),
             makeSession('newer', 'car-b', 'wet'),
         ]);
+        sessionService.getSessionById.and.callFake(async (sessionId) =>
+            makeSession(sessionId),
+        );
+        sessionSynchronization.synchronizeAll.and.resolveTo();
+        sessionSynchronization.synchronizeOne.and.resolveTo();
+        sessionSynchronization.removeRemote.and.resolveTo();
+        sessionSynchronization.updateVisibility.and.resolveTo();
+        userService.getSettings.and.returnValue({
+            ...DEFAULT_USER_SETTINGS,
+            auto_sync_sessions: false,
+            session_sync_mode: 'startup_only',
+            synced_session_visibility: 'public',
+        });
+        dialogRef.afterClosed.and.returnValue(of(false));
+        dialog.open.and.returnValue(dialogRef);
     });
 
     it('starts loading on initialization', () => {
@@ -282,5 +349,226 @@ describe('Sessions', () => {
         expect(component.getTrackAbbreviationByLayoutId('missing')).toBe('');
         expect(component.getCarName('car-a')).toBe('Car A');
         expect(component.getCarName('missing')).toBe('');
+    });
+
+    it('synchronizes all sessions independently of automatic settings and reloads the full list', async () => {
+        const component = createComponent();
+        component.sessions = [makeSession('older')];
+
+        await component.synchronizeAllSessions();
+
+        expect(userService.getSettings).toHaveBeenCalledTimes(1);
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledOnceWith(
+            'public',
+        );
+        expect(sessionService.getAllSessions).toHaveBeenCalledTimes(1);
+        expect(component.sessions.map((session) => session.id)).toEqual([
+            'newer',
+            'older',
+        ]);
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Sessions synchronized',
+            'success',
+        );
+        expect(component.bulkSynchronizationPending).toBeFalse();
+    });
+
+    it('prevents duplicate bulk synchronization and marks every card pending', async () => {
+        let resolveSynchronization!: () => void;
+        const pendingSynchronization = new Promise<void>((resolve) => {
+            resolveSynchronization = resolve;
+        });
+        sessionSynchronization.synchronizeAll.and.returnValue(
+            pendingSynchronization,
+        );
+        const component = createComponent();
+        const session = makeSession('one');
+        component.sessions = [session];
+
+        const first = component.synchronizeAllSessions();
+        const duplicate = component.synchronizeAllSessions();
+
+        await Promise.resolve();
+
+        expect(component.bulkSynchronizationPending).toBeTrue();
+        expect(component.isCloudActionPending(session.id)).toBeTrue();
+        expect(sessionSynchronization.synchronizeAll).toHaveBeenCalledTimes(1);
+
+        resolveSynchronization();
+        await first;
+        await duplicate;
+
+        expect(component.bulkSynchronizationPending).toBeFalse();
+    });
+
+    it('uploads one session explicitly and refreshes only its card', async () => {
+        const component = createComponent();
+        const session = makeSession('one');
+        const other = makeSession('other');
+        const refreshed = {
+            ...session,
+            is_synced: true,
+            sync_excluded: false,
+            server_is_public: true,
+        };
+        component.sessions = [session, other];
+        sessionService.getSessionById.and.resolveTo(refreshed);
+
+        await component.synchronizeSession(session);
+
+        expect(sessionSynchronization.synchronizeOne).toHaveBeenCalledOnceWith(
+            session.id,
+            'public',
+        );
+        expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
+            session.id,
+        );
+        expect(component.sessions).toContain(refreshed);
+        expect(component.sessions).toContain(other);
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Session synchronized',
+            'success',
+        );
+        expect(component.isCloudActionPending(session.id)).toBeFalse();
+    });
+
+    it('updates visibility and refreshes the affected session', async () => {
+        const component = createComponent();
+        const session = {
+            ...makeSession('one'),
+            is_synced: true,
+            server_is_public: false,
+        };
+        const refreshed = { ...session, server_is_public: true };
+        component.sessions = [session];
+        sessionService.getSessionById.and.resolveTo(refreshed);
+
+        await component.updateSessionVisibility({
+            session,
+            isPublic: true,
+        });
+
+        expect(
+            sessionSynchronization.updateVisibility,
+        ).toHaveBeenCalledOnceWith(session.id, true);
+        expect(component.sessions).toEqual([refreshed]);
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Session is now public',
+            'success',
+        );
+    });
+
+    it('removes a remote session only after confirmation and refreshes its card', async () => {
+        const component = createComponent();
+        const session = {
+            ...makeSession('one'),
+            is_synced: true,
+            server_is_public: true,
+        };
+        const refreshed = {
+            ...session,
+            is_synced: false,
+            sync_excluded: true,
+            server_is_public: null,
+        };
+        component.sessions = [session];
+        sessionService.getSessionById.and.resolveTo(refreshed);
+
+        await component.confirmRemoteRemoval(session);
+        expect(sessionSynchronization.removeRemote).not.toHaveBeenCalled();
+
+        dialogRef.afterClosed.and.returnValue(of(true));
+        await component.confirmRemoteRemoval(session);
+
+        expect(dialog.open).toHaveBeenCalledWith(ConfirmDialog, {
+            panelClass: 'confirm-dialog-panel',
+        });
+        expect(setDialogInput).toHaveBeenCalledWith(
+            'title',
+            'Remove session from server',
+        );
+        expect(setDialogInput).toHaveBeenCalledWith(
+            'cancelButtonTitle',
+            'Cancel',
+        );
+        expect(setDialogInput).toHaveBeenCalledWith(
+            'confirmButtonTitle',
+            'Remove',
+        );
+        expect(sessionSynchronization.removeRemote).toHaveBeenCalledOnceWith(
+            session.id,
+        );
+        expect(component.sessions).toEqual([refreshed]);
+    });
+
+    it('prevents duplicate card actions while an operation is pending', async () => {
+        let resolveSynchronization!: () => void;
+        sessionSynchronization.synchronizeOne.and.returnValue(
+            new Promise<void>((resolve) => {
+                resolveSynchronization = resolve;
+            }),
+        );
+        const component = createComponent();
+        const session = makeSession('one');
+        component.sessions = [session];
+
+        const first = component.synchronizeSession(session);
+        const duplicate = component.synchronizeSession(session);
+
+        await Promise.resolve();
+
+        expect(component.isCloudActionPending(session.id)).toBeTrue();
+        expect(sessionSynchronization.synchronizeOne).toHaveBeenCalledTimes(1);
+
+        resolveSynchronization();
+        await first;
+        await duplicate;
+
+        expect(component.isCloudActionPending(session.id)).toBeFalse();
+    });
+
+    it('reports cloud failures without refreshing or retaining pending state', async () => {
+        const consoleError = spyOn(console, 'error');
+        const error = new Error('Upload failed');
+        sessionSynchronization.synchronizeOne.and.rejectWith(error);
+        const component = createComponent();
+        const session = makeSession('one');
+        component.sessions = [session];
+
+        await component.synchronizeSession(session);
+
+        expect(sessionService.getSessionById).not.toHaveBeenCalled();
+        expect(component.sessions).toEqual([session]);
+        expect(component.isCloudActionPending(session.id)).toBeFalse();
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Upload failed',
+            'error',
+        );
+        expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('reports a refresh failure separately after a successful cloud action', async () => {
+        const consoleError = spyOn(console, 'error');
+        const refreshError = new Error('Snapshot unavailable');
+        sessionService.getSessionById.and.rejectWith(refreshError);
+        const component = createComponent();
+        const session = makeSession('one');
+        component.sessions = [session];
+
+        await component.synchronizeSession(session);
+
+        expect(sessionSynchronization.synchronizeOne).toHaveBeenCalledTimes(1);
+        expect(commonService.openSnackBar).toHaveBeenCalledOnceWith(
+            'Cloud action succeeded, but the session view could not be refreshed: Snapshot unavailable',
+            'error',
+        );
+        expect(consoleError).toHaveBeenCalledWith(
+            'Session cloud action succeeded, but the local session refresh failed:',
+            jasmine.objectContaining({
+                event: 'session_refresh_failed',
+                trigger: 'session-card-upload',
+            }),
+        );
+        expect(component.isCloudActionPending(session.id)).toBeFalse();
     });
 });

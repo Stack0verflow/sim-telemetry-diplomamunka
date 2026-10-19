@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import {
     Session as SessionModel,
     SessionSyncMetadataUpdate,
@@ -17,7 +17,7 @@ import { Session as SessionService } from './session';
 import { SessionSynchronization } from './session-synchronization';
 
 describe('SessionSynchronization', () => {
-    let service: SessionSynchronization;
+    let sessionSyncService: SessionSynchronization;
     let authService: jasmine.SpyObj<Auth>;
     let sessionService: jasmine.SpyObj<SessionService>;
     let currentUserState: WritableSignal<User | null>;
@@ -204,6 +204,8 @@ describe('SessionSynchronization', () => {
             'syncSessions',
             'upsertSession',
             'sessionToUpsertRequest',
+            'updateRemoteVisibility',
+            'deleteRemoteSession',
         ]);
 
         const defaultSession = makeSession();
@@ -220,6 +222,12 @@ describe('SessionSynchronization', () => {
         sessionService.upsertSession.and.callFake((request) =>
             of(makeSyncResponse([request])),
         );
+        sessionService.updateRemoteVisibility.and.callFake(
+            (sessionId, isPublic) => of({ id: sessionId, isPublic }),
+        );
+        sessionService.deleteRemoteSession.and.callFake((sessionId) =>
+            of({ results: [{ id: sessionId, status: 'deleted' }] }),
+        );
 
         TestBed.configureTestingModule({
             providers: [
@@ -227,7 +235,7 @@ describe('SessionSynchronization', () => {
                 { provide: SessionService, useValue: sessionService },
             ],
         });
-        service = TestBed.inject(SessionSynchronization);
+        sessionSyncService = TestBed.inject(SessionSynchronization);
     });
 
     it('rejects bulk and single synchronization before local work when unauthenticated', async () => {
@@ -236,13 +244,19 @@ describe('SessionSynchronization', () => {
             'An authenticated user is required to synchronize sessions';
 
         await expectAsync(
-            service.synchronizeAll('private'),
+            sessionSyncService.synchronizeAll('private'),
         ).toBeRejectedWithError(errorMessage);
         await expectAsync(
-            service.synchronizeOne(idFor(1), 'private'),
+            sessionSyncService.synchronizeOne(idFor(1), 'private'),
         ).toBeRejectedWithError(errorMessage);
         await expectAsync(
-            service.synchronizeSetupLinks([idFor(1)], 'private'),
+            sessionSyncService.synchronizeSetupLinks([idFor(1)], 'private'),
+        ).toBeRejectedWithError(errorMessage);
+        await expectAsync(
+            sessionSyncService.removeRemote(idFor(1)),
+        ).toBeRejectedWithError(errorMessage);
+        await expectAsync(
+            sessionSyncService.updateVisibility(idFor(1), true),
         ).toBeRejectedWithError(errorMessage);
 
         expect(sessionService.getAllSessions).not.toHaveBeenCalled();
@@ -256,9 +270,9 @@ describe('SessionSynchronization', () => {
             throwError(() => unauthorized),
         );
 
-        await expectAsync(service.synchronizeAll('private')).toBeRejectedWith(
-            unauthorized,
-        );
+        await expectAsync(
+            sessionSyncService.synchronizeAll('private'),
+        ).toBeRejectedWith(unauthorized);
 
         expect(authService.clearCurrentUser).toHaveBeenCalledOnceWith();
         expect(currentUserState()).toBeNull();
@@ -273,7 +287,7 @@ describe('SessionSynchronization', () => {
         );
 
         await expectAsync(
-            service.synchronizeOne(idFor(1), 'private'),
+            sessionSyncService.synchronizeOne(idFor(1), 'private'),
         ).toBeRejectedWith(serverError);
 
         expect(authService.clearCurrentUser).not.toHaveBeenCalled();
@@ -317,7 +331,7 @@ describe('SessionSynchronization', () => {
             ]),
         );
 
-        await service.synchronizeAll('public');
+        await sessionSyncService.synchronizeAll('public');
 
         const convertedSessions = sessionService.sessionToUpsertRequest.calls
             .allArgs()
@@ -388,7 +402,7 @@ describe('SessionSynchronization', () => {
             ]),
         );
 
-        await service.synchronizeSetupLinks(
+        await sessionSyncService.synchronizeSetupLinks(
             [selected.id, excluded.id, selected.id, foreignOwned.id, idFor(99)],
             'private',
         );
@@ -424,7 +438,7 @@ describe('SessionSynchronization', () => {
         });
 
         await expectAsync(
-            service.synchronizeSetupLinks(
+            sessionSyncService.synchronizeSetupLinks(
                 sessions.map((session) => session.id),
                 'private',
             ),
@@ -456,7 +470,7 @@ describe('SessionSynchronization', () => {
             of([makeManifest(session, { isPublic: false })]),
         );
 
-        await service.synchronizeAll('public');
+        await sessionSyncService.synchronizeAll('public');
 
         expect(sessionService.syncSessions).not.toHaveBeenCalled();
         expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
@@ -478,7 +492,7 @@ describe('SessionSynchronization', () => {
             ]),
         );
 
-        await service.synchronizeAll('private');
+        await sessionSyncService.synchronizeAll('private');
 
         expect(sessionService.syncSessions).not.toHaveBeenCalled();
         expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
@@ -495,7 +509,7 @@ describe('SessionSynchronization', () => {
         sessionService.getAllSessions.and.resolveTo([first, second]);
 
         await expectAsync(
-            service.synchronizeAll('private'),
+            sessionSyncService.synchronizeAll('private'),
         ).toBeRejectedWithError(
             `Session synchronization contains duplicate canonical ID ${canonicalId}`,
         );
@@ -509,9 +523,9 @@ describe('SessionSynchronization', () => {
         sessionService.getAllSessions.and.resolveTo([makeSession(1)]);
         sessionService.sessionToUpsertRequest.and.rejectWith(error);
 
-        await expectAsync(service.synchronizeAll('private')).toBeRejectedWith(
-            error,
-        );
+        await expectAsync(
+            sessionSyncService.synchronizeAll('private'),
+        ).toBeRejectedWith(error);
 
         expect(sessionService.syncSessions).not.toHaveBeenCalled();
         expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
@@ -523,7 +537,7 @@ describe('SessionSynchronization', () => {
         );
         sessionService.getAllSessions.and.resolveTo(sessions);
 
-        await service.synchronizeAll('private');
+        await sessionSyncService.synchronizeAll('private');
 
         expect(sessionService.syncSessions).toHaveBeenCalledTimes(3);
         expect(
@@ -556,9 +570,9 @@ describe('SessionSynchronization', () => {
                 : throwError(() => error);
         });
 
-        await expectAsync(service.synchronizeAll('private')).toBeRejectedWith(
-            error,
-        );
+        await expectAsync(
+            sessionSyncService.synchronizeAll('private'),
+        ).toBeRejectedWith(error);
 
         expect(sessionService.syncSessions).toHaveBeenCalledTimes(2);
         expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(1);
@@ -577,9 +591,9 @@ describe('SessionSynchronization', () => {
         sessionService.getAllSessions.and.resolveTo(sessions);
         sessionService.updateSyncMetadata.and.rejectWith(error);
 
-        await expectAsync(service.synchronizeAll('private')).toBeRejectedWith(
-            error,
-        );
+        await expectAsync(
+            sessionSyncService.synchronizeAll('private'),
+        ).toBeRejectedWith(error);
 
         expect(sessionService.syncSessions).toHaveBeenCalledTimes(1);
         expect(sessionService.updateSyncMetadata).toHaveBeenCalledTimes(1);
@@ -652,7 +666,7 @@ describe('SessionSynchronization', () => {
                 of(invalid.response(requests) as SessionSyncResponse),
             );
 
-            await expectAsync(service.synchronizeAll('private'))
+            await expectAsync(sessionSyncService.synchronizeAll('private'))
                 .withContext(invalid.name)
                 .toBeRejectedWithError(invalid.expectedMessage);
 
@@ -675,7 +689,7 @@ describe('SessionSynchronization', () => {
             of([makeManifest(session, { isPublic: true })]),
         );
 
-        await service.synchronizeOne(session.id, 'private');
+        await sessionSyncService.synchronizeOne(session.id, 'private');
 
         expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
             session.id,
@@ -690,7 +704,10 @@ describe('SessionSynchronization', () => {
         const session = makeSession(1, { server_is_public: true });
         sessionService.getSessionById.and.resolveTo(session);
 
-        await service.synchronizeOneAutomatically(session.id, 'private');
+        await sessionSyncService.synchronizeOneAutomatically(
+            session.id,
+            'private',
+        );
 
         const request = makeRequest(session, true);
         expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
@@ -709,7 +726,10 @@ describe('SessionSynchronization', () => {
             of([makeManifest(session, { isPublic: true })]),
         );
 
-        await service.synchronizeOneAutomatically(session.id, 'private');
+        await sessionSyncService.synchronizeOneAutomatically(
+            session.id,
+            'private',
+        );
 
         expect(sessionService.upsertSession).not.toHaveBeenCalled();
         expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
@@ -727,7 +747,10 @@ describe('SessionSynchronization', () => {
             sessionService.getSessionById.and.resolveTo(session);
 
             await expectAsync(
-                service.synchronizeOneAutomatically(session.id, 'private'),
+                sessionSyncService.synchronizeOneAutomatically(
+                    session.id,
+                    'private',
+                ),
             ).toBeResolved();
 
             expect(sessionService.getManifests).not.toHaveBeenCalled();
@@ -749,8 +772,8 @@ describe('SessionSynchronization', () => {
         const session = makeSession(1);
         sessionService.getAllSessions.and.returnValue(pendingSnapshot);
 
-        const bulk = service.synchronizeAll('private');
-        const automatic = service.synchronizeOneAutomatically(
+        const bulk = sessionSyncService.synchronizeAll('private');
+        const automatic = sessionSyncService.synchronizeOneAutomatically(
             session.id,
             'private',
         );
@@ -776,7 +799,7 @@ describe('SessionSynchronization', () => {
             of([makeManifest(session, { isPublic: false })]),
         );
 
-        await service.synchronizeOne(session.id, 'public');
+        await sessionSyncService.synchronizeOne(session.id, 'public');
 
         const request = makeRequest(session, false);
         expect(sessionService.upsertSession).toHaveBeenCalledOnceWith(request);
@@ -791,7 +814,7 @@ describe('SessionSynchronization', () => {
         sessionService.upsertSession.and.returnValue(of({ results: [] }));
 
         await expectAsync(
-            service.synchronizeOne(session.id, 'private'),
+            sessionSyncService.synchronizeOne(session.id, 'private'),
         ).toBeRejectedWithError(
             'Session synchronization returned an invalid result count',
         );
@@ -804,13 +827,186 @@ describe('SessionSynchronization', () => {
         sessionService.getSessionById.and.resolveTo(session);
 
         await expectAsync(
-            service.synchronizeOne(session.id, 'private'),
+            sessionSyncService.synchronizeOne(session.id, 'private'),
         ).toBeRejectedWithError(
             `Session ${session.id} is synchronized with another account`,
         );
 
         expect(sessionService.getManifests).not.toHaveBeenCalled();
         expect(sessionService.upsertSession).not.toHaveBeenCalled();
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('deletes a synchronized session by canonical ID and persists its local exclusion', async () => {
+        const canonicalId = idFor(9);
+        const session = makeSession(9, {
+            id: canonicalId.replaceAll('-', '').toUpperCase(),
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+            server_is_public: true,
+            last_synced_metadata_hash: 'a'.repeat(64),
+            needs_setup_link_refresh: true,
+        });
+        sessionService.getSessionById.and.resolveTo(session);
+
+        await sessionSyncService.removeRemote(session.id);
+
+        expect(sessionService.deleteRemoteSession).toHaveBeenCalledOnceWith(
+            canonicalId,
+        );
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            {
+                id: session.id,
+                is_synced: false,
+                sync_excluded: true,
+                sync_owner_id: authenticatedUser.id,
+                server_is_public: null,
+                last_synced_metadata_hash: null,
+                needs_setup_link_refresh: true,
+            },
+        ]);
+    });
+
+    it('treats an owned SESSION_NOT_FOUND deletion as an idempotent success', async () => {
+        const session = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+            server_is_public: false,
+            last_synced_metadata_hash: 'a'.repeat(64),
+        });
+        const notFound = new HttpErrorResponse({
+            status: 404,
+            error: {
+                error: {
+                    code: 'SESSION_NOT_FOUND',
+                    message: 'Session not found',
+                },
+            },
+        });
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.deleteRemoteSession.and.returnValue(
+            throwError(() => notFound),
+        );
+
+        await sessionSyncService.removeRemote(session.id);
+
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            jasmine.objectContaining({
+                id: session.id,
+                is_synced: false,
+                sync_excluded: true,
+                sync_owner_id: authenticatedUser.id,
+            }),
+        ]);
+    });
+
+    it('does not treat an unowned SESSION_NOT_FOUND deletion as success', async () => {
+        const session = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: null,
+        });
+        const notFound = new HttpErrorResponse({
+            status: 404,
+            error: {
+                error: {
+                    code: 'SESSION_NOT_FOUND',
+                    message: 'Session not found',
+                },
+            },
+        });
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.deleteRemoteSession.and.returnValue(
+            throwError(() => notFound),
+        );
+
+        await expectAsync(
+            sessionSyncService.removeRemote(session.id),
+        ).toBeRejectedWith(notFound);
+
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('updates visibility by canonical ID while preserving other metadata', async () => {
+        const canonicalId = idFor(9);
+        const session = makeSession(9, {
+            id: canonicalId.replaceAll('-', '').toUpperCase(),
+            is_synced: true,
+            sync_excluded: false,
+            sync_owner_id: authenticatedUser.id,
+            server_is_public: false,
+            last_synced_metadata_hash: 'b'.repeat(64),
+            needs_setup_link_refresh: true,
+        });
+        sessionService.getSessionById.and.resolveTo(session);
+
+        await sessionSyncService.updateVisibility(session.id, true);
+
+        expect(sessionService.updateRemoteVisibility).toHaveBeenCalledOnceWith(
+            canonicalId,
+            true,
+        );
+        expect(sessionService.updateSyncMetadata).toHaveBeenCalledOnceWith([
+            {
+                id: session.id,
+                is_synced: true,
+                sync_excluded: false,
+                sync_owner_id: authenticatedUser.id,
+                server_is_public: true,
+                last_synced_metadata_hash: 'b'.repeat(64),
+                needs_setup_link_refresh: true,
+            },
+        ]);
+    });
+
+    it('rejects malformed deletion and visibility responses without changing metadata', async () => {
+        const session = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+        });
+        sessionService.getSessionById.and.resolveTo(session);
+        sessionService.deleteRemoteSession.and.returnValue(of({ results: [] }));
+
+        await expectAsync(
+            sessionSyncService.removeRemote(session.id),
+        ).toBeRejectedWithError(
+            `Session deletion returned an invalid result for ${session.id}`,
+        );
+
+        sessionService.updateRemoteVisibility.and.returnValue(
+            of({ id: session.id, isPublic: false }),
+        );
+        await expectAsync(
+            sessionSyncService.updateVisibility(session.id, true),
+        ).toBeRejectedWithError(
+            `Session visibility update returned an invalid result for ${session.id}`,
+        );
+
+        expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
+    });
+
+    it('rejects foreign-owned or unsynchronized manual cloud mutations before HTTP work', async () => {
+        const foreign = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: 'user-b',
+        });
+        sessionService.getSessionById.and.resolveTo(foreign);
+
+        await expectAsync(
+            sessionSyncService.removeRemote(foreign.id),
+        ).toBeRejectedWithError(
+            `Session ${foreign.id} is synchronized with another account`,
+        );
+
+        const unsynchronized = makeSession(2, { is_synced: false });
+        sessionService.getSessionById.and.resolveTo(unsynchronized);
+        await expectAsync(
+            sessionSyncService.updateVisibility(unsynchronized.id, true),
+        ).toBeRejectedWithError(
+            `Session ${unsynchronized.id} is not synchronized`,
+        );
+
+        expect(sessionService.deleteRemoteSession).not.toHaveBeenCalled();
+        expect(sessionService.updateRemoteVisibility).not.toHaveBeenCalled();
         expect(sessionService.updateSyncMetadata).not.toHaveBeenCalled();
     });
 
@@ -823,8 +1019,8 @@ describe('SessionSynchronization', () => {
         sessionService.getAllSessions.and.returnValue(pendingSnapshot);
         sessionService.getSessionById.and.resolveTo(session);
 
-        const bulk = service.synchronizeAll('private');
-        const single = service.synchronizeOne(session.id, 'private');
+        const bulk = sessionSyncService.synchronizeAll('private');
+        const single = sessionSyncService.synchronizeOne(session.id, 'private');
         await Promise.resolve();
 
         expect(sessionService.getAllSessions).toHaveBeenCalledTimes(1);
@@ -836,6 +1032,51 @@ describe('SessionSynchronization', () => {
 
         expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
             session.id,
+        );
+    });
+
+    it('serializes manual visibility and deletion operations through the shared queue', async () => {
+        const visibilityResponse = new Subject<{
+            id: string;
+            isPublic: boolean;
+        }>();
+        const firstSession = makeSession(1, {
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+        });
+        const secondSession = makeSession(2, {
+            is_synced: true,
+            sync_owner_id: authenticatedUser.id,
+        });
+        sessionService.getSessionById.and.callFake(async (sessionId) =>
+            sessionId === firstSession.id ? firstSession : secondSession,
+        );
+        sessionService.updateRemoteVisibility.and.returnValue(
+            visibilityResponse,
+        );
+
+        const visibility = sessionSyncService.updateVisibility(
+            firstSession.id,
+            true,
+        );
+        const deletion = sessionSyncService.removeRemote(secondSession.id);
+
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(sessionService.getSessionById).toHaveBeenCalledOnceWith(
+            firstSession.id,
+        );
+        expect(sessionService.deleteRemoteSession).not.toHaveBeenCalled();
+
+        visibilityResponse.next({ id: firstSession.id, isPublic: true });
+        visibilityResponse.complete();
+
+        await visibility;
+        await deletion;
+
+        expect(sessionService.deleteRemoteSession).toHaveBeenCalledOnceWith(
+            secondSession.id,
         );
     });
 
@@ -852,8 +1093,11 @@ describe('SessionSynchronization', () => {
         sessionService.getSessionById.and.returnValue(pendingSession);
         sessionService.getAllSessions.and.resolveTo([repairSession]);
 
-        const single = service.synchronizeOne(firstSession.id, 'private');
-        const repair = service.synchronizeSetupLinks(
+        const single = sessionSyncService.synchronizeOne(
+            firstSession.id,
+            'private',
+        );
+        const repair = sessionSyncService.synchronizeSetupLinks(
             [repairSession.id],
             'private',
         );
@@ -879,8 +1123,11 @@ describe('SessionSynchronization', () => {
         sessionService.getAllSessions.and.rejectWith(error);
         sessionService.getSessionById.and.resolveTo(session);
 
-        const failedBulk = service.synchronizeAll('private');
-        const queuedSingle = service.synchronizeOne(session.id, 'private');
+        const failedBulk = sessionSyncService.synchronizeAll('private');
+        const queuedSingle = sessionSyncService.synchronizeOne(
+            session.id,
+            'private',
+        );
 
         await expectAsync(failedBulk).toBeRejectedWith(error);
         await expectAsync(queuedSingle).toBeResolved();

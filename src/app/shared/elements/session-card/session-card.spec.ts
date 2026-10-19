@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SessionCard } from './session-card';
 import { Lap } from '../../interfaces/Lap';
 import { Session } from '../../interfaces/Session';
@@ -49,6 +51,17 @@ describe('SessionCard', () => {
             value: 77,
             unit: '°F',
         });
+        TestBed.configureTestingModule({
+            imports: [SessionCard],
+            providers: [
+                provideRouter([]),
+                { provide: Common, useValue: commonService },
+                {
+                    provide: UnitConversion,
+                    useValue: unitConversionService,
+                },
+            ],
+        });
     });
 
     it('returns the fastest lap without changing its value', () => {
@@ -75,5 +88,73 @@ describe('SessionCard', () => {
             25,
             UnitType.TEMPERATURE,
         );
+    });
+
+    it('keeps cloud controls opt-in', () => {
+        const component = createComponent();
+
+        expect(component.showCloudControls).toBeFalse();
+    });
+
+    it('renders cloud controls only when explicitly enabled', () => {
+        const fixture = TestBed.createComponent(SessionCard);
+        const component = fixture.componentInstance;
+        component.session = {
+            ...createComponent().session,
+            started_at: '2026-10-18T10:00:00Z',
+            conditions: 'dry',
+            session_type: 'practice',
+            is_synced: false,
+        } as Session;
+        component.gameName = 'Game';
+        component.trackName = 'Track';
+        component.carName = 'Car';
+
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.cloud-actions'),
+        ).toBeNull();
+
+        component.showCloudControls = true;
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.synchronize-button'),
+        ).not.toBeNull();
+    });
+
+    it('emits upload, removal and inverse visibility requests', () => {
+        const component = createComponent();
+        component.session.is_synced = true;
+        component.session.server_is_public = false;
+        const synchronize = spyOn(component.synchronizeRequested, 'emit');
+        const remove = spyOn(component.removeRemoteRequested, 'emit');
+        const visibility = spyOn(component.visibilityChangeRequested, 'emit');
+
+        component.requestSynchronization();
+        component.requestRemoteRemoval();
+        component.requestVisibilityChange();
+
+        expect(synchronize).toHaveBeenCalledOnceWith(component.session);
+        expect(remove).toHaveBeenCalledOnceWith(component.session);
+        expect(visibility).toHaveBeenCalledOnceWith({
+            session: component.session,
+            isPublic: true,
+        });
+    });
+
+    it('does not emit cloud requests while an action is pending', () => {
+        const component = createComponent();
+        component.cloudActionPending = true;
+        const synchronize = spyOn(component.synchronizeRequested, 'emit');
+        const remove = spyOn(component.removeRemoteRequested, 'emit');
+        const visibility = spyOn(component.visibilityChangeRequested, 'emit');
+
+        component.requestSynchronization();
+        component.requestRemoteRemoval();
+        component.requestVisibilityChange();
+
+        expect(synchronize).not.toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+        expect(visibility).not.toHaveBeenCalled();
     });
 });

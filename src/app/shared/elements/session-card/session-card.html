@@ -50,6 +50,50 @@
     </div>
 
     <div class="card-side">
+        @if (showCloudControls) {
+            <div class="cloud-actions">
+                @if (session.is_synced) {
+                    <button
+                        mat-icon-button
+                        class="visibility-button"
+                        [class.public]="session.server_is_public"
+                        (click)="requestVisibilityChange()"
+                        [disabled]="cloudActionPending"
+                        [title]="session.server_is_public ? 'Make session private' : 'Make session public'"
+                    >
+                        <mat-icon class="cloud-current" fontSet="material-icons-outlined">
+                            {{ session.server_is_public ? 'public' : 'lock' }}
+                        </mat-icon>
+                        <mat-icon class="cloud-action" fontSet="material-icons-outlined">
+                            {{ session.server_is_public ? 'public_off' : 'lock_open' }}
+                        </mat-icon>
+                    </button>
+
+                    <button
+                        mat-icon-button
+                        class="remove-cloud-button"
+                        [class.synced]="session.is_synced"
+                        (click)="requestRemoteRemoval()"
+                        [disabled]="cloudActionPending"
+                        title="Remove session from server"
+                    >
+                        <mat-icon class="cloud-current" fontSet="material-icons-outlined">cloud_done</mat-icon>
+                        <mat-icon class="cloud-action" fontSet="material-icons-outlined">cloud_off</mat-icon>
+                    </button>
+                } @else {
+                    <button
+                        mat-icon-button
+                        class="synchronize-button"
+                        (click)="requestSynchronization()"
+                        [disabled]="cloudActionPending"
+                        title="Sync session to server"
+                    >
+                        <mat-icon fontSet="material-icons-outlined">cloud_upload</mat-icon>
+                    </button>
+                }
+            </div>
+        }
+
         @if (showBestLap) {
             <div class="best-lap">
                 <h3 class="font-small text-normal text-secondary">Best Lap</h3>

@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Session } from '../../interfaces/Session';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,6 +9,11 @@ import { Common } from '../../services/common';
 import { CapitalizePipe } from '../../pipes/capitalize-pipe';
 import { UnitConversion } from '../../services/unit-conversion';
 import { UnitType } from '../../types/UnitConversion';
+
+export interface SessionVisibilityChange {
+    session: Session;
+    isPublic: boolean;
+}
 
 @Component({
     selector: 'app-session-card',
@@ -30,6 +35,13 @@ export class SessionCard {
     @Input() carName!: string;
     @Input() showNavButton?: boolean = true;
     @Input() showBestLap?: boolean = true;
+    @Input() showCloudControls: boolean = false;
+    @Input() cloudActionPending: boolean = false;
+
+    @Output() synchronizeRequested = new EventEmitter<Session>();
+    @Output() removeRemoteRequested = new EventEmitter<Session>();
+    @Output() visibilityChangeRequested =
+        new EventEmitter<SessionVisibilityChange>();
 
     constructor(
         private commonService: Common,
@@ -53,5 +65,32 @@ export class SessionCard {
             UnitType.TEMPERATURE,
         );
         return `${temperature.value.toFixed(1)} ${temperature.unit}`;
+    }
+
+    requestSynchronization(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.synchronizeRequested.emit(this.session);
+    }
+
+    requestRemoteRemoval(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.removeRemoteRequested.emit(this.session);
+    }
+
+    requestVisibilityChange(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.visibilityChangeRequested.emit({
+            session: this.session,
+            isPublic: !this.session.server_is_public,
+        });
     }
 }

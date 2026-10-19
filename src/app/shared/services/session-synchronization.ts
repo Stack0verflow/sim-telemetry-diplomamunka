@@ -1,18 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ApiError } from '../interfaces/Api';
 import {
     Session as SessionModel,
     SessionSyncMetadataUpdate,
 } from '../interfaces/Session';
 import {
+    SessionDeleteResponse,
     SessionManifest,
     SessionSyncResponse,
     SessionUpsertRequest,
+    SessionVisibilityResponse,
 } from '../interfaces/SessionApi';
 import { SessionVisibility, User } from '../interfaces/User';
 import { Auth } from './auth';
 import { Session as SessionService } from './session';
+import { normalizeSessionId } from '../utilities/session-canonicalization';
 
 /**
  * Maximum number of sessions to synchronize in a single batch.
@@ -121,6 +125,35 @@ export class SessionSynchronization {
     }
 
     /**
+     * Removes a synchronized session from the remote server while keeping the
+     * local session excluded from future automatic and bulk synchronization.
+     *
+     * @param sessionId The local session ID to remove remotely.
+     */
+    removeRemote(sessionId: string): Promise<void> {
+        return this.enqueue(() =>
+            this.runWithAuthenticationHandling(() =>
+                this.removeRemoteInternal(sessionId),
+            ),
+        );
+    }
+
+    /**
+     * Changes the visibility of a synchronized remote session without changing
+     * its canonical metadata hash.
+     *
+     * @param sessionId The local session ID whose visibility should be changed.
+     * @param isPublic Whether the remote session should be public or not.
+     */
+    updateVisibility(sessionId: string, isPublic: boolean): Promise<void> {
+        return this.enqueue(() =>
+            this.runWithAuthenticationHandling(() =>
+                this.updateVisibilityInternal(sessionId, isPublic),
+            ),
+        );
+    }
+
+    /**
      * Adds an operation to the synchronization queue. This builds a promise chain
      * that executes synchronization operations sequentially. The internal queue tail
      * always recovers, so one failure does not prevent later operations.
@@ -130,6 +163,82 @@ export class SessionSynchronization {
         this.operationQueue = result.catch(() => undefined);
 
         return result;
+    }
+
+    /**
+     * Performs a single remote deletion and persists the resulting local state.
+     *
+     * @param sessionId The local session ID to remove remotely.
+     */
+    private async removeRemoteInternal(sessionId: string): Promise<void> {
+        const user = this.requireAuthenticatedUser();
+        const session = await this.sessionService.getSessionById(sessionId);
+        this.requireCompatibleOwner(session, user);
+        this.requireSynchronizedSession(session);
+
+        const canonicalId = normalizeSessionId(session.id);
+
+        try {
+            const response = await firstValueFrom(
+                this.sessionService.deleteRemoteSession(canonicalId),
+            );
+            this.validateDeleteResponse(canonicalId, response);
+        } catch (error) {
+            if (!this.isOwnedSessionNotFound(error, session, user)) {
+                throw error;
+            }
+        }
+
+        // if the deletion was successful or the session was not found remotely,
+        // update the local sync metadata
+        await this.sessionService.updateSyncMetadata([
+            {
+                id: session.id,
+                is_synced: false,
+                sync_excluded: true,
+                sync_owner_id: session.sync_owner_id ?? user.id,
+                server_is_public: null,
+                last_synced_metadata_hash: null,
+                needs_setup_link_refresh: session.needs_setup_link_refresh,
+            },
+        ]);
+    }
+
+    /**
+     * Performs a visibility update and persists only the changed remote
+     * visibility alongside the session's existing synchronization metadata.
+     *
+     * @param sessionId The local session ID whose visibility should be changed.
+     * @param isPublic Whether the remote session should be public or not.
+     */
+    private async updateVisibilityInternal(
+        sessionId: string,
+        isPublic: boolean,
+    ): Promise<void> {
+        const user = this.requireAuthenticatedUser();
+        const session = await this.sessionService.getSessionById(sessionId);
+        this.requireCompatibleOwner(session, user);
+        this.requireSynchronizedSession(session);
+
+        const canonicalId = normalizeSessionId(session.id);
+
+        const response = await firstValueFrom(
+            this.sessionService.updateRemoteVisibility(canonicalId, isPublic),
+        );
+        this.validateVisibilityResponse(canonicalId, isPublic, response);
+
+        // update the local sync metadata with the new visibility
+        await this.sessionService.updateSyncMetadata([
+            {
+                id: session.id,
+                is_synced: session.is_synced,
+                sync_excluded: session.sync_excluded,
+                sync_owner_id: session.sync_owner_id ?? user.id,
+                server_is_public: isPublic,
+                last_synced_metadata_hash: session.last_synced_metadata_hash,
+                needs_setup_link_refresh: session.needs_setup_link_refresh,
+            },
+        ]);
     }
 
     /**
@@ -369,7 +478,7 @@ export class SessionSynchronization {
     }
 
     /**
-     * Validates the response from the API against the original requests.
+     * Validates the synchronization response from the API against the original requests.
      *
      * @param requests The list of session upsert requests that were sent.
      * @param response The response received from the API.
@@ -406,6 +515,52 @@ export class SessionSynchronization {
                 );
             }
         });
+    }
+
+    /**
+     * Validates the deletion response from the API after deleting one remote session.
+     *
+     * @param sessionId The local session ID that was requested to be deleted.
+     * @param response The response received from the API.
+     */
+    private validateDeleteResponse(
+        sessionId: string,
+        response: SessionDeleteResponse | null | undefined,
+    ): void {
+        if (
+            !response ||
+            !Array.isArray(response.results) ||
+            response.results.length !== 1 ||
+            response.results[0]?.id !== sessionId ||
+            response.results[0].status !== 'deleted'
+        ) {
+            throw new Error(
+                `Session deletion returned an invalid result for ${sessionId}`,
+            );
+        }
+    }
+
+    /**
+     * Validates the visibility response from the API after changing one session's visibility.
+     *
+     * @param sessionId The local session ID whose visibility was changed.
+     * @param isPublic The expected visibility status of the remote session.
+     * @param response The response received from the API.
+     */
+    private validateVisibilityResponse(
+        sessionId: string,
+        isPublic: boolean,
+        response: SessionVisibilityResponse | null | undefined,
+    ): void {
+        if (
+            !response ||
+            response.id !== sessionId ||
+            response.isPublic !== isPublic
+        ) {
+            throw new Error(
+                `Session visibility update returned an invalid result for ${sessionId}`,
+            );
+        }
     }
 
     /**
@@ -474,6 +629,45 @@ export class SessionSynchronization {
                 `Session ${session.id} is synchronized with another account`,
             );
         }
+    }
+
+    /**
+     * Requires that the session is currently synchronized remotely.
+     *
+     * @param session The session to check if it is synchronized remotely.
+     * @throws An error if the session is not synchronized remotely.
+     */
+    private requireSynchronizedSession(session: SessionModel): void {
+        if (!session.is_synced) {
+            throw new Error(`Session ${session.id} is not synchronized`);
+        }
+    }
+
+    /**
+     * Recognizes an idempotent deletion retry for a session known to belong to
+     * the current user. Other not-found responses remain ownership conflicts.
+     *
+     * @param error The error received from the API.
+     * @param session The session that was attempted to be deleted.
+     * @param user The currently authenticated user.
+     * @returns `true` if the error indicates that the session was not found but
+     * is owned by the current user, `false` otherwise.
+     */
+    private isOwnedSessionNotFound(
+        error: unknown,
+        session: SessionModel,
+        user: User,
+    ): boolean {
+        if (
+            !(error instanceof HttpErrorResponse) ||
+            error.status !== 404 ||
+            session.sync_owner_id !== user.id
+        ) {
+            return false;
+        }
+
+        const apiError = error.error as ApiError | undefined;
+        return apiError?.error?.code === 'SESSION_NOT_FOUND';
     }
 
     /**
