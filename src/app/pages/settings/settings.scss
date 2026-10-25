@@ -264,6 +264,141 @@
     }
 }
 
+.local-model {
+    display: flex;
+    flex-direction: column;
+    gap: style-definitions.$small-card-padding;
+
+    .local-model-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: style-definitions.$small-card-padding;
+
+        .local-model-status {
+            flex: 0 0 auto;
+            padding: 6px 10px;
+            color: style-definitions.$text-secondary-color;
+            background-color: style-definitions.$theme-level-3;
+            border: 1px solid style-definitions.$theme-level-6;
+            border-radius: style-definitions.$standard-border-radius;
+
+            &.installed {
+                color: style-definitions.$white;
+                background-color: style-definitions.$green;
+                border-color: style-definitions.$green;
+            }
+
+            &.warning {
+                color: style-definitions.$white;
+                background-color: style-definitions.$orange;
+                border-color: style-definitions.$orange;
+            }
+
+            &.busy {
+                color: style-definitions.$text-on-accent-color;
+                background-color: style-definitions.$main-color;
+                border-color: style-definitions.$main-color;
+            }
+        }
+    }
+
+    .local-model-info-grid {
+        > div {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+            padding: calc(style-definitions.$small-card-padding / 2);
+            background-color: style-definitions.$theme-level-3;
+            border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+        }
+    }
+
+    .local-model-progress {
+        display: flex;
+        flex-direction: column;
+        gap: calc(style-definitions.$small-card-padding / 2);
+
+        .local-model-progress-labels {
+            display: flex;
+            justify-content: space-between;
+            gap: style-definitions.$small-card-padding;
+        }
+
+        mat-progress-bar {
+            --mdc-linear-progress-active-indicator-color: #{style-definitions.$main-color};
+            --mdc-linear-progress-track-color: #{style-definitions.$theme-level-4};
+        }
+    }
+
+    .local-model-location {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+
+        code {
+            overflow: hidden;
+            padding: calc(style-definitions.$small-card-padding / 2);
+            color: style-definitions.$text-main-color;
+            background-color: style-definitions.$theme-level-3;
+            border: 1px solid style-definitions.$theme-level-6;
+            border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .local-model-actions,
+    .local-model-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(style-definitions.$small-card-padding / 2);
+
+        button {
+            border-radius: style-definitions.$standard-border-radius;
+        }
+
+        button[mat-flat-button] {
+            color: style-definitions.$text-on-accent-color;
+            background-color: style-definitions.$main-color;
+        }
+
+        button[mat-button] {
+            color: style-definitions.$text-main-color;
+
+            &:hover {
+                background-color: style-definitions.$main-color-hover;
+            }
+        }
+    }
+
+    .local-model-details {
+        padding-top: style-definitions.$small-card-padding;
+        border-top: 1px solid style-definitions.$theme-level-6;
+
+        summary {
+            cursor: pointer;
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 8px style-definitions.$small-card-padding;
+            margin: style-definitions.$small-card-padding 0;
+
+            dt {
+                color: style-definitions.$text-secondary-color;
+            }
+
+            dd {
+                overflow-wrap: anywhere;
+                margin: 0;
+            }
+        }
+    }
+}
+
 .unsaved-changes-popup {
     position: fixed;
     z-index: 1000;
@@ -383,6 +518,23 @@
 
 /* media queries */
 @media (max-width: 600px) {
+    .local-model-summary {
+        flex-direction: column;
+    }
+
+    .local-model-actions button {
+        width: 100%;
+    }
+
+    .local-model-details dl {
+        grid-template-columns: 1fr;
+        gap: 5px;
+
+        dd + dt {
+            margin-top: 10px;
+        }
+    }
+
     .account-profile {
         flex-direction: column;
         align-items: flex-start;

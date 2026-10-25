@@ -6,6 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatSliderModule } from '@angular/material/slider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Selector } from '../../shared/elements/selector/selector';
 import {
     AccentColor,
@@ -56,6 +58,13 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
+import { LocalModel as LocalModelService } from '../../shared/services/local-model';
+import {
+    LocalModelInfo,
+    ModelManagerError,
+} from '../../shared/interfaces/LocalModel';
+import { ConfirmDialog } from '../../shared/elements/confirm-dialog/confirm-dialog';
+import { firstValueFrom } from 'rxjs';
 import {
     createApiFailureLog,
     normalizeApiError,
@@ -69,6 +78,8 @@ import {
         MatIconModule,
         MatFormFieldModule,
         MatInputModule,
+        MatProgressBarModule,
+        MatDialogModule,
         MatSlideToggleModule,
         MatSliderModule,
         Selector,
@@ -82,6 +93,8 @@ import {
 export class Settings implements OnInit {
     developerToolsEnabled = environment.developerTools;
     readonly currentUser: Signal<UserModel | null>;
+    readonly localModelInfo: Signal<LocalModelInfo | null>;
+    readonly localModelLoadFailed = signal(false);
     games: Game[] = [];
     showManualGameForm: boolean = false;
     selectedManualGameId: string | null = null;
@@ -134,13 +147,16 @@ export class Settings implements OnInit {
         private commonService: Common,
         private authService: Auth,
         private gameService: GameService,
+        private localModelService: LocalModelService,
         private sessionSynchronization: SessionSynchronization,
         private setupSynchronization: SetupSynchronization,
         private startupService: Startup,
         private userService: UserService,
         private router: Router,
+        private dialog: MatDialog,
     ) {
         this.currentUser = this.authService.currentUser;
+        this.localModelInfo = this.localModelService.modelInfo;
 
         const settings = this.userService.getSettings();
         this.settings = { ...settings };
@@ -155,7 +171,225 @@ export class Settings implements OnInit {
     }
 
     async loadInitialData(): Promise<void> {
-        this.games = await this.gameService.getAllGames();
+        this.localModelLoadFailed.set(false);
+        const [gamesResult, modelResult] = await Promise.allSettled([
+            this.gameService.getAllGames(),
+            this.localModelService.refreshModelInfo(),
+        ]);
+
+        if (gamesResult.status === 'fulfilled') {
+            this.games = gamesResult.value;
+        }
+
+        if (modelResult.status === 'rejected') {
+            this.handleLocalModelLoadFailure(modelResult.reason);
+        }
+    }
+
+    async retryLocalModelInfo(): Promise<void> {
+        this.localModelLoadFailed.set(false);
+
+        try {
+            await this.localModelService.refreshModelInfo();
+        } catch (error) {
+            this.handleLocalModelLoadFailure(error);
+        }
+    }
+
+    displayModelInfo(): string {
+        const model = this.localModelInfo();
+        if (!model) {
+            return '';
+        }
+
+        return `${model.creator} with ${model.parameter_count} parameters (${model.quantization})`;
+    }
+
+    async installLocalModel(): Promise<void> {
+        try {
+            await this.localModelService.install();
+            this.commonService.openSnackBar(
+                'Local LLM model installed',
+                'success',
+            );
+        } catch (error) {
+            if (this.isModelManagerError(error) && error.code === 'cancelled') {
+                return;
+            }
+            this.showModelError(error, 'Failed to install the local LLM model');
+        }
+    }
+
+    async cancelLocalModelInstallation(): Promise<void> {
+        try {
+            await this.localModelService.cancelInstallation();
+        } catch (error) {
+            this.showModelError(
+                error,
+                'Failed to cancel the local LLM model download',
+            );
+        }
+    }
+
+    async confirmLocalModelRemoval(): Promise<void> {
+        const model = this.localModelInfo();
+        if (!model || this.isLocalModelBusy()) {
+            return;
+        }
+
+        const isInstalled = model.status === 'installed';
+        const dialogRef = this.dialog.open(ConfirmDialog, {
+            panelClass: 'confirm-dialog-panel',
+        });
+        dialogRef.componentRef?.setInput(
+            'title',
+            isInstalled ? 'Uninstall local LLM model' : 'Remove model files',
+        );
+        dialogRef.componentRef?.setInput(
+            'description',
+            isInstalled
+                ? 'This removes the local LLM model from this computer. Existing telemetry analysis remains available, and you can download the model again later.'
+                : 'This removes the partial or invalid model files. A future installation will start from the beginning.',
+        );
+        dialogRef.componentRef?.setInput('cancelButtonTitle', 'Cancel');
+        dialogRef.componentRef?.setInput(
+            'confirmButtonTitle',
+            isInstalled ? 'Uninstall' : 'Remove',
+        );
+
+        const confirmed = await firstValueFrom(dialogRef.afterClosed());
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await this.localModelService.uninstall();
+            this.commonService.openSnackBar(
+                isInstalled
+                    ? 'Local LLM model uninstalled'
+                    : 'Local model files removed',
+                'success',
+            );
+        } catch (error) {
+            this.showModelError(error, 'Failed to remove the local LLM model');
+        }
+    }
+
+    async showLocalModelInFolder(): Promise<void> {
+        try {
+            await this.localModelService.showInFolder();
+        } catch (error) {
+            this.showModelError(error, 'Failed to open the model folder');
+        }
+    }
+
+    async openModelUrl(url: string): Promise<void> {
+        try {
+            await this.localModelService.openExternalUrl(url);
+        } catch (error) {
+            this.showModelError(error, 'Failed to open the model URL');
+        }
+    }
+
+    /** Checks if the local LLM model is currently having a download, verification, or cancellation in progress. */
+    isLocalModelBusy(): boolean {
+        return ['downloading', 'verifying', 'cancelling'].includes(
+            this.localModelInfo()?.status ?? '',
+        );
+    }
+
+    /** Returns the download progress of the local LLM model as a percentage. */
+    getLocalModelProgress(): number {
+        const model = this.localModelInfo();
+        if (!model || model.expected_size_bytes <= 0) {
+            return 0;
+        }
+
+        return Math.min(
+            100,
+            (model.downloaded_bytes / model.expected_size_bytes) * 100,
+        );
+    }
+
+    /** Returns the status text of the local LLM model based on its current state. */
+    getLocalModelStatusText(): string {
+        switch (this.localModelInfo()?.status) {
+            case 'partial':
+                return 'Download paused';
+            case 'downloading':
+                return 'Downloading';
+            case 'verifying':
+                return 'Verifying download';
+            case 'cancelling':
+                return 'Cancelling';
+            case 'installed':
+                return 'Installed';
+            case 'corrupt':
+                return 'Repair required';
+            case 'not_installed':
+                return 'Not installed';
+            default:
+                return 'Loading';
+        }
+    }
+
+    /**
+     * Formats a byte value into a human-readable string with appropriate units.
+     *
+     * @example
+     * formatBytes(1024) // "1.0 KB"
+     * formatBytes(1348576) // "1.3 MB"
+     * formatBytes(2707513696) // "2.71 GB"
+     */
+    formatBytes(bytes: number | null): string {
+        if (bytes === null || !Number.isFinite(bytes) || bytes < 0) {
+            return 'Unknown';
+        }
+
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let value = bytes;
+        let unitIndex = 0;
+        while (value >= 1000 && unitIndex < units.length - 1) {
+            value /= 1000;
+            unitIndex++;
+        }
+
+        const fractionDigits = unitIndex >= 3 ? 2 : unitIndex === 0 ? 0 : 1;
+        return `${value.toFixed(fractionDigits)} ${units[unitIndex]}`;
+    }
+
+    /**
+     * Formats a date string into a human-readable local date and time string.
+     */
+    formatModelDate(value: string): string {
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+    }
+
+    private isModelManagerError(error: unknown): error is ModelManagerError {
+        return Boolean(
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            'message' in error,
+        );
+    }
+
+    private showModelError(error: unknown, fallback: string): void {
+        const message = this.isModelManagerError(error)
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : fallback;
+        this.commonService.openSnackBar(message, 'error');
+    }
+
+    private handleLocalModelLoadFailure(error: unknown): void {
+        this.localModelLoadFailed.set(true);
+        this.showModelError(
+            error,
+            'Failed to load local LLM model information',
+        );
     }
 
     getInstalledGames(): Game[] {

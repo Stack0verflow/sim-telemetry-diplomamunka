@@ -8,8 +8,10 @@ import {
 } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { Game } from '../../shared/interfaces/Game';
+import { LocalModelInfo } from '../../shared/interfaces/LocalModel';
 import {
     DEFAULT_USER_SETTINGS,
     User as UserModel,
@@ -18,16 +20,22 @@ import {
 import { Auth } from '../../shared/services/auth';
 import { Common } from '../../shared/services/common';
 import { Game as GameService } from '../../shared/services/game';
+import { LocalModel as LocalModelService } from '../../shared/services/local-model';
 import { SessionSynchronization } from '../../shared/services/session-synchronization';
 import { SetupSynchronization } from '../../shared/services/setup-synchronization';
 import { Startup } from '../../shared/services/startup';
 import { User } from '../../shared/services/user';
+import { ConfirmDialog } from '../../shared/elements/confirm-dialog/confirm-dialog';
 import { Settings } from './settings';
 
 describe('Settings', () => {
     let authService: jasmine.SpyObj<Auth>;
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<GameService>;
+    let localModelService: jasmine.SpyObj<LocalModelService>;
+    let localModelState: WritableSignal<LocalModelInfo | null>;
+    let dialog: jasmine.SpyObj<MatDialog>;
+    let dialogRef: jasmine.SpyObj<MatDialogRef<ConfirmDialog>>;
     let router: jasmine.SpyObj<Router>;
     let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
@@ -57,6 +65,28 @@ describe('Settings', () => {
         abbreviation: 'MG',
         is_auto_detected: false,
     };
+    const notInstalledModel: LocalModelInfo = {
+        model_id: 'qwen3.5-4b-q4-k-m',
+        display_name: 'Qwen3.5-4B',
+        creator: 'Qwen / Alibaba Cloud',
+        parameter_count: '4B',
+        format: 'GGUF',
+        quantization: 'Q4_K_M',
+        license: 'Apache-2.0',
+        source_url: 'https://example.com/model',
+        artifact_url: 'https://example.com/artifact',
+        license_url: 'https://example.com/license',
+        source_revision: 'revision',
+        sha256: 'checksum',
+        expected_size_bytes: 2_707_513_696,
+        installed_size_bytes: null,
+        downloaded_bytes: 0,
+        available_space_bytes: 10_000_000_000,
+        install_directory: 'C:\\AppData\\Sim Telemetry\\ai\\models',
+        model_path: 'C:\\AppData\\Sim Telemetry\\ai\\models\\model.gguf',
+        installed_at: null,
+        status: 'not_installed',
+    };
 
     /**
      * Creates a synthetic input event with the given value.
@@ -76,11 +106,13 @@ describe('Settings', () => {
             commonService,
             authService,
             gameService,
+            localModelService,
             sessionSynchronization,
             setupSynchronization,
             startupService,
             userService,
             router,
+            dialog,
         );
     }
 
@@ -120,6 +152,7 @@ describe('Settings', () => {
                 { provide: Auth, useValue: authService },
                 { provide: Common, useValue: commonService },
                 { provide: GameService, useValue: gameService },
+                { provide: LocalModelService, useValue: localModelService },
                 {
                     provide: SessionSynchronization,
                     useValue: sessionSynchronization,
@@ -130,6 +163,7 @@ describe('Settings', () => {
                 },
                 { provide: Startup, useValue: startupService },
                 { provide: User, useValue: userService },
+                { provide: MatDialog, useValue: dialog },
             ],
         }).compileComponents();
 
@@ -156,6 +190,31 @@ describe('Settings', () => {
             'selectGameFolder',
             'updateGameLocation',
         ]);
+        localModelState = signal<LocalModelInfo | null>(notInstalledModel);
+        localModelService = jasmine.createSpyObj<LocalModelService>(
+            'LocalModel',
+            [
+                'refreshModelInfo',
+                'install',
+                'cancelInstallation',
+                'uninstall',
+                'showInFolder',
+                'openExternalUrl',
+            ],
+            { modelInfo: localModelState.asReadonly() },
+        );
+        dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
+        dialogRef = jasmine.createSpyObj<MatDialogRef<ConfirmDialog>>(
+            'MatDialogRef',
+            ['afterClosed'],
+        );
+        Object.defineProperty(dialogRef, 'componentRef', {
+            value: {
+                setInput: jasmine.createSpy('setInput'),
+            },
+        });
+        dialogRef.afterClosed.and.returnValue(of(false));
+        dialog.open.and.returnValue(dialogRef);
         sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
             'SessionSynchronization',
             ['synchronizeAll'],
@@ -184,6 +243,19 @@ describe('Settings', () => {
                 location,
             }),
         );
+        localModelService.refreshModelInfo.and.resolveTo(notInstalledModel);
+        localModelService.install.and.resolveTo({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        localModelService.cancelInstallation.and.resolveTo({
+            ...notInstalledModel,
+            status: 'cancelling',
+        });
+        localModelService.uninstall.and.resolveTo(notInstalledModel);
+        localModelService.showInFolder.and.resolveTo();
+        localModelService.openExternalUrl.and.resolveTo();
         sessionSynchronization.synchronizeAll.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -578,6 +650,135 @@ describe('Settings', () => {
         await component.loadInitialData();
 
         expect(component.games).toEqual([installedGame, manualGame]);
+        expect(localModelService.refreshModelInfo).toHaveBeenCalled();
+    });
+
+    it('renders local model information and installation controls', async () => {
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('#local-llm-model')).not.toBeNull();
+        expect(element.textContent).toContain('Qwen3.5-4B');
+        expect(element.textContent).toContain('Q4_K_M');
+        expect(element.textContent).toContain('Apache-2.0');
+        expect(element.textContent).toContain('Install model');
+        expect(element.textContent).toContain(
+            notInstalledModel.install_directory,
+        );
+    });
+
+    it('shows a retry action when model information fails to load and recovers', async () => {
+        localModelState.set(null);
+        localModelService.refreshModelInfo.and.rejectWith({
+            code: 'path_unavailable',
+            message: 'Model path is unavailable',
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const retryButton = element.querySelector<HTMLButtonElement>(
+            '.local-model-retry-button',
+        );
+
+        expect(element.textContent).toContain(
+            'Local model information could not be loaded.',
+        );
+        expect(element.textContent).not.toContain(
+            'Loading local model information',
+        );
+        expect(retryButton).not.toBeNull();
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Model path is unavailable',
+            'error',
+        );
+
+        localModelService.refreshModelInfo.and.callFake(async () => {
+            localModelState.set(notInstalledModel);
+            return notInstalledModel;
+        });
+
+        retryButton!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(localModelService.refreshModelInfo).toHaveBeenCalledTimes(2);
+        expect(element.textContent).toContain('Qwen3.5-4B');
+        expect(element.textContent).not.toContain(
+            'Local model information could not be loaded.',
+        );
+    });
+
+    it('installs and cancels local model operations', async () => {
+        const component = createComponent();
+
+        await component.installLocalModel();
+        await component.cancelLocalModelInstallation();
+
+        expect(localModelService.install).toHaveBeenCalled();
+        expect(localModelService.cancelInstallation).toHaveBeenCalled();
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Local LLM model installed',
+            'success',
+        );
+    });
+
+    it('reports structured model installation failures but ignores cancellation', async () => {
+        const component = createComponent();
+
+        localModelService.install.and.rejectWith({
+            code: 'checksum_mismatch',
+            message: 'Integrity check failed',
+        });
+        await component.installLocalModel();
+
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Integrity check failed',
+            'error',
+        );
+
+        commonService.openSnackBar.calls.reset();
+        localModelService.install.and.rejectWith({
+            code: 'cancelled',
+            message: 'Cancelled',
+        });
+        await component.installLocalModel();
+
+        expect(commonService.openSnackBar).not.toHaveBeenCalled();
+    });
+
+    it('confirms and uninstalls an installed model', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+            installed_at: '2026-10-25T12:00:00Z',
+        });
+        dialogRef.afterClosed.and.returnValue(of(true));
+        const component = createComponent();
+
+        await component.confirmLocalModelRemoval();
+
+        expect(dialog.open).toHaveBeenCalled();
+        expect(localModelService.uninstall).toHaveBeenCalled();
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Local LLM model uninstalled',
+            'success',
+        );
+    });
+
+    it('derives model status, progress and readable sizes', () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'downloading',
+            downloaded_bytes: notInstalledModel.expected_size_bytes / 2,
+        });
+        const component = createComponent();
+
+        expect(component.isLocalModelBusy()).toBeTrue();
+        expect(component.getLocalModelStatusText()).toBe('Downloading');
+        expect(component.getLocalModelProgress()).toBe(50);
+        expect(component.formatBytes(2_707_513_696)).toBe('2.71 GB');
+        expect(component.formatBytes(null)).toBe('Unknown');
     });
 
     it('separates installed and uninstalled games', () => {
