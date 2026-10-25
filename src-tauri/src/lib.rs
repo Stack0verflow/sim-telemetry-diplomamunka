@@ -9,6 +9,7 @@ mod startup;
 mod analysis;
 mod corner_maps;
 mod training;
+mod local_model;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -24,6 +25,10 @@ use startup::{initialize_startup_window, set_launch_on_system_startup};
 use analysis::reanalyze_session;
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
+};
+use local_model::{
+    cancel_local_model_install, get_local_model_info, install_local_model,
+    uninstall_local_model, LocalModelState,
 };
 
 #[cfg(desktop)]
@@ -272,6 +277,7 @@ pub fn run() {
                 db_connection: Arc::new(Mutex::new(conn)),
                 telemetry: TelemetryRuntime::default(),
             });
+            app.manage(LocalModelState::default());
 
             Ok(())
         })
@@ -307,7 +313,11 @@ pub fn run() {
             reanalyze_session,
             load_corner_map_record,
             import_corner_map_record,
-            export_corner_map_record
+            export_corner_map_record,
+            get_local_model_info,
+            install_local_model,
+            cancel_local_model_install,
+            uninstall_local_model
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
