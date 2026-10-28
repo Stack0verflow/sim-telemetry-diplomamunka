@@ -24,7 +24,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": ["analysis/**/*"],
+    "resources": [
+      "analysis/**/*",
+      "licenses/LICENSE-LLAMA-CPP-RS.txt",
+      "licenses/LICENSE-LLAMA-CPP.txt",
+      "licenses/LOCAL-AI-RUNTIME-NOTICE.txt"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

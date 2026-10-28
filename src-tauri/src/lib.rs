@@ -10,6 +10,7 @@ mod analysis;
 mod corner_maps;
 mod training;
 mod local_model;
+mod local_ai;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -29,6 +30,9 @@ use corner_maps::{
 use local_model::{
     cancel_local_model_install, get_local_model_info, install_local_model,
     uninstall_local_model, LocalModelState,
+};
+use local_ai::{
+    cancel_local_ai_request, get_local_ai_runtime_info, test_local_ai_runtime, LocalAiState,
 };
 
 #[cfg(desktop)]
@@ -254,7 +258,7 @@ fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_pl
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -277,7 +281,14 @@ pub fn run() {
                 db_connection: Arc::new(Mutex::new(conn)),
                 telemetry: TelemetryRuntime::default(),
             });
+
+            // set the local model state
             app.manage(LocalModelState::default());
+
+            // create the shared local AI runtime
+            let local_ai_state = LocalAiState::new(app.handle().clone())
+                .map_err(std::io::Error::other)?;
+            app.manage(local_ai_state);
 
             Ok(())
         })
@@ -317,8 +328,19 @@ pub fn run() {
             get_local_model_info,
             install_local_model,
             cancel_local_model_install,
-            uninstall_local_model
+            uninstall_local_model,
+            get_local_ai_runtime_info,
+            test_local_ai_runtime,
+            cancel_local_ai_request
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running tauri application");
+
+    // run the Tauri application
+    app.run(|app_handle, event| {
+        // if the application is exiting, shut down the local AI runtime
+        if matches!(event, tauri::RunEvent::Exit) {
+            app_handle.state::<LocalAiState>().shutdown();
+        }
+    });
 }

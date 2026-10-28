@@ -13,7 +13,8 @@ Sim Telemetry
 |   `-- Visualization: ApexCharts and Paper.js
 |-- Backend: Rust, Tokio and Serde
 |   |-- Storage: SQLite through rusqlite
-|   `-- Telemetry: ACC shared memory and JSONL/Gzip files
+|   |-- Telemetry: ACC shared memory and JSONL/Gzip files
+|   `-- Local inference: llama.cpp through pinned llama-cpp-rs bindings
 |-- Session analyzer: Python, NumPy, SciPy, scikit-learn and joblib
 |   `-- Packaging: PyInstaller standalone executable
 `-- Testing: Jasmine/Karma, Python unittest and Cargo test
@@ -39,6 +40,16 @@ pnpm tauri dev
 Install Python and PyInstaller, then run `pnpm tauri:bundle` to package the local telemetry analyzer and build the application. The built files are located in the ***src-tauri\target\release\bundle*** folder. For example on Windows, there will be an ***msi*** folder with a ***.msi*** file and an ***nsis*** folder with a  ***.exe*** file inside this bundle folder.
 
 During development, the app uses `src-tauri/analysis/session_analyzer.py` through the system Python installation. Packaged builds use the generated standalone analyzer executable, so end users do not need Python installed.
+
+The in-process local AI runtime compiles llama.cpp from source and requires CMake, Clang/libclang and a native C++ compiler:
+
+- Windows x64: LLVM/Clang and Visual Studio Build Tools with the Desktop development with C++ workload. Set `LIBCLANG_PATH` to the directory containing `libclang.dll` if it is not discovered automatically.
+- Linux x64: CMake, Clang, libclang development files and a C++ compiler, in addition to the normal Tauri Linux prerequisites.
+- Apple Silicon macOS: Xcode Command Line Tools, CMake and LLVM. Set `LIBCLANG_PATH="$(brew --prefix llvm)/lib"` when using Homebrew LLVM.
+
+The runtime is built CPU-only: CUDA, Vulkan, ROCm and OpenMP are disabled, and model layers are never offloaded to a GPU. The optional GGUF model is downloaded from Settings and is not embedded in the application installer.
+
+The `.gitlab-ci.yml` uses GitLab.com hosted runners to compile the native Rust and llama.cpp code on Linux x64 and Windows x64 whenever `src-tauri` changes. The Windows runner is selected with GitLab's `saas-windows-medium-amd64` tag. Apple Silicon compilation is not part of this pipeline because GitLab.com's hosted macOS runners require separate runner access.
 
 ### Running tests
 
@@ -129,6 +140,14 @@ Run one test by name:
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml analysis::tests::training_headers_filter_order_and_limit_sessions
 ```
+
+An ignored smoke test can verify that a real GGUF artifact loads and generates a health-check response. Set `SIM_TELEMETRY_MODEL_PATH` to the Qwen3.5-4B Q4_K_M file and run:
+
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_model_health_check -- --ignored
+```
+
+Before a release, run this real-model health check on Windows x64, Linux x64 and Apple Silicon macOS with networking disabled.
 
 To perform a complete local test pass, run the one-shot Angular command, the Python analyzer command and the Cargo command separately. There is currently no combined test script.
 

@@ -19,6 +19,8 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tokio::io::AsyncWriteExt;
 use tokio_util::sync::CancellationToken;
 
+use crate::local_ai::LocalAiState;
+
 // local model metadata and installation information
 const MODEL_ID: &str = "qwen3.5-4b-q4-k-m";
 const MODEL_NAME: &str = "Qwen3.5-4B";
@@ -177,6 +179,7 @@ impl InstallOperation {
 #[derive(Default)]
 pub struct LocalModelState {
     active_install: Mutex<Option<Arc<InstallOperation>>>,
+    lifecycle_operation: tokio::sync::Mutex<()>,
 }
 
 #[derive(Debug)]
@@ -272,10 +275,18 @@ pub fn get_local_model_info(
 }
 
 #[tauri::command]
-pub fn uninstall_local_model(
+pub async fn uninstall_local_model(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
+    ai_state: State<'_, LocalAiState>,
 ) -> Result<LocalModelInfo, ModelManagerError> {
+    let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
+        ModelManagerError::new(
+            "operation_in_progress",
+            "Another model operation is already in progress",
+        )
+    })?;
+
     if active_operation(state.inner()).is_some() {
         return Err(ModelManagerError::new(
             "operation_in_progress",
@@ -284,7 +295,18 @@ pub fn uninstall_local_model(
     }
 
     let paths = model_paths(&app_handle)?;
-    remove_managed_artifacts(&paths)?;
+    ai_state.cancel_all_and_unload().await.map_err(|e| {
+        ModelManagerError::new(
+            &e.code,
+            "The local AI runtime could not be unloaded. The model files were retained.",
+        )
+    })?;
+
+    if let Err(error) = remove_managed_artifacts(&paths) {
+        ai_state.set_model_available(installed_model_path(&app_handle).is_ok());
+        return Err(error);
+    }
+    ai_state.set_model_available(false);
 
     build_model_info(&app_handle, state.inner())
 }
@@ -308,8 +330,16 @@ pub fn cancel_local_model_install(
 pub async fn install_local_model(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
+    ai_state: State<'_, LocalAiState>,
     on_event: Channel<ModelInstallEvent>,
 ) -> Result<LocalModelInfo, ModelManagerError> {
+    let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
+        ModelManagerError::new(
+            "operation_in_progress",
+            "Another model operation is already in progress",
+        )
+    })?;
+
     let current_info = build_model_info(&app_handle, state.inner())?;
     if current_info.status == LocalModelStatus::Installed {
         return Ok(current_info);
@@ -347,7 +377,31 @@ pub async fn install_local_model(
     // propagate any error from the installation process
     result?;
 
-    build_model_info(&app_handle, state.inner())
+    let info = build_model_info(&app_handle, state.inner())?;
+    ai_state.set_model_available(info.status == LocalModelStatus::Installed);
+
+    Ok(info)
+}
+
+/** Returns the ID of the local AI model. */
+pub(crate) fn local_model_id() -> &'static str {
+    MODEL_ID
+}
+
+/** Returns the path to the installed local AI model. */
+pub(crate) fn installed_model_path(
+    app_handle: &AppHandle,
+) -> Result<PathBuf, ModelManagerError> {
+    let state = app_handle.state::<LocalModelState>();
+    let info = build_model_info(app_handle, state.inner())?;
+    if info.status != LocalModelStatus::Installed {
+        return Err(ModelManagerError::new(
+            "model_not_installed",
+            "The local AI model is not installed",
+        ));
+    }
+
+    Ok(PathBuf::from(info.model_path))
 }
 
 fn model_paths(app_handle: &AppHandle) -> Result<ModelPaths, ModelManagerError> {
