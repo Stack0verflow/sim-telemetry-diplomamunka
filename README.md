@@ -49,7 +49,7 @@ The in-process local AI runtime compiles llama.cpp from source and requires CMak
 
 The runtime is built CPU-only: CUDA, Vulkan, ROCm and OpenMP are disabled, and model layers are never offloaded to a GPU. The optional GGUF model is downloaded from Settings and is not embedded in the application installer.
 
-The `.gitlab-ci.yml` uses GitLab.com hosted runners to compile the native Rust and llama.cpp code on Linux x64 and Windows x64 whenever `src-tauri` changes. The Windows runner is selected with GitLab's `saas-windows-medium-amd64` tag. Apple Silicon compilation is not part of this pipeline because GitLab.com's hosted macOS runners require separate runner access.
+The `.gitlab-ci.yml` uses GitLab.com hosted runners to compile the native Rust and llama.cpp code and run the Rust library tests on Linux x64 and Windows x64 whenever `src-tauri` changes. The Windows runner is selected with GitLab's `saas-windows-medium-amd64` tag. Apple Silicon compilation is not part of this pipeline because GitLab.com's hosted macOS runners require separate runner access.
 
 ### Running tests
 
