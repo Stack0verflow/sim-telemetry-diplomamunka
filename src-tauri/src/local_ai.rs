@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     num::NonZeroU32,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
@@ -50,6 +51,21 @@ const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(2 * 60);
  * e.g. when the model is loaded, unloaded, or encounters an error.
  */
 const RUNTIME_STATUS_EVENT: &str = "local_ai_runtime_status_changed";
+
+#[derive(Debug, Clone, Copy)]
+struct LocalAiRuntimeConfig {
+    request_queue_capacity: usize,
+    idle_unload_timeout: Duration,
+}
+
+impl Default for LocalAiRuntimeConfig {
+    fn default() -> Self {
+        Self {
+            request_queue_capacity: REQUEST_QUEUE_CAPACITY,
+            idle_unload_timeout: IDLE_UNLOAD_TIMEOUT,
+        }
+    }
+}
 
 /**
  * Represents the current status of the local AI runtime.
@@ -271,6 +287,97 @@ pub(crate) struct AiGenerationResult {
     pub generation_duration_ms: u64,
 }
 
+type ModelPathResolver = Arc<dyn Fn() -> Result<PathBuf, AiEngineError> + Send + Sync>;
+type RuntimeStatusEmitter = Arc<dyn Fn(&LocalAiRuntimeInfo) + Send + Sync>;
+type InferenceBackendFactory =
+    Box<dyn FnOnce() -> Result<Box<dyn InferenceBackend>, AiEngineError> + Send>;
+
+/**
+ * Represents the interface for an AI inference backend.
+ *
+ * Implementors of this trait are responsible for loading models, generating responses,
+ * and unloading models.
+ */
+trait InferenceBackend: Send {
+    fn is_model_loaded(&self) -> bool;
+
+    fn load_model(&mut self, model_path: &Path) -> Result<(), AiEngineError>;
+
+    fn generate(
+        &mut self,
+        request: &AiGenerationRequest,
+        cancellation: &CancellationToken,
+        event_sender: &tokio_mpsc::UnboundedSender<AiGenerationEvent>,
+    ) -> Result<AiGenerationResult, AiEngineError>;
+
+    fn unload_model(&mut self);
+}
+
+/** Represents the backend implementation for the Llama.cpp inference engine. */
+struct LlamaCppBackend {
+    backend: LlamaBackend,
+    model: Option<LlamaModel>,
+}
+
+impl LlamaCppBackend {
+    fn new() -> Result<Self, AiEngineError> {
+        let backend = LlamaBackend::init().map_err(|e| {
+            eprintln!("Failed to initialize llama.cpp: {e}");
+            AiEngineError::model_load_failed()
+        })?;
+
+        Ok(Self {
+            backend,
+            model: None,
+        })
+    }
+}
+
+impl InferenceBackend for LlamaCppBackend {
+    fn is_model_loaded(&self) -> bool {
+        self.model.is_some()
+    }
+
+    fn load_model(&mut self, model_path: &Path) -> Result<(), AiEngineError> {
+        // sets the model parameters for loading:
+        // 0 GPU layers, mmap (memory-mapped file) usage enabled, mlock (locked memory) disabled
+        let params = LlamaModelParams::default()
+            .with_n_gpu_layers(0)
+            .with_use_mmap(true)
+            .with_use_mlock(false);
+
+        let model =
+            LlamaModel::load_from_file(&self.backend, model_path, &params).map_err(|e| {
+                eprintln!("Failed to load the local AI model: {e}");
+                AiEngineError::model_load_failed()
+            })?;
+        self.model = Some(model);
+
+        Ok(())
+    }
+
+    fn generate(
+        &mut self,
+        request: &AiGenerationRequest,
+        cancellation: &CancellationToken,
+        event_sender: &tokio_mpsc::UnboundedSender<AiGenerationEvent>,
+    ) -> Result<AiGenerationResult, AiEngineError> {
+        generate(
+            &self.backend,
+            self.model
+                .as_ref()
+                .expect("the runtime only generates after loading the model"),
+            request,
+            cancellation,
+            event_sender,
+        )
+    }
+
+    fn unload_model(&mut self) {
+        self.model = None;
+    }
+}
+
 /**
  * Represents the different events that can occur during the lifecycle of an AI generation request.
  *
@@ -338,16 +445,17 @@ enum WorkerMessage {
 /**
  * Represents the shared state of the local AI runtime.
  *
- * This struct holds the application handle, runtime information, cancellation tokens
+ * This struct holds runtime information, cancellation tokens, host callbacks
  * and flags for request acceptance and model availability.
  */
 struct RuntimeShared {
-    app_handle: AppHandle,
     info: Mutex<LocalAiRuntimeInfo>,
     cancellations: Mutex<HashMap<String, CancellationToken>>,
     submission_gate: Mutex<()>,
     accepting_requests: AtomicBool,
     model_available: AtomicBool,
+    model_path_resolver: ModelPathResolver,
+    status_emitter: RuntimeStatusEmitter,
 }
 
 impl RuntimeShared {
@@ -363,7 +471,7 @@ impl RuntimeShared {
             update(&mut info);
             info.clone()
         };
-        let _ = self.app_handle.emit(RUNTIME_STATUS_EVENT, snapshot.clone());
+        (self.status_emitter)(&snapshot);
 
         snapshot
     }
@@ -382,9 +490,45 @@ impl LocalAiState {
      * The created `LocalAiState` instance, or an error if the worker thread could not be started.
      */
     pub fn new(app_handle: AppHandle) -> Result<Self, String> {
-        let model_available = installed_model_path(&app_handle).is_ok();
+        let model_path_app_handle = app_handle.clone();
+        let model_path_resolver: ModelPathResolver = Arc::new(move || {
+            installed_model_path(&model_path_app_handle)
+                .map_err(|_| AiEngineError::model_not_installed())
+        });
+        let status_emitter: RuntimeStatusEmitter = Arc::new(move |snapshot| {
+            let _ = app_handle.emit(RUNTIME_STATUS_EVENT, snapshot.clone());
+        });
+        let backend_factory: InferenceBackendFactory = Box::new(|| {
+            LlamaCppBackend::new().map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
+        });
+
+        Self::new_with_dependencies(
+            model_path_resolver,
+            status_emitter,
+            backend_factory,
+            LocalAiRuntimeConfig::default(),
+        )
+    }
+
+    /** Creates a new instance of the local AI state with the specified dependencies.
+     *
+     * # Parameters
+     * - `model_path_resolver`: A resolver for the model path.
+     * - `status_emitter`: A callback for emitting runtime status updates.
+     * - `backend_factory`: A factory for creating the inference backend.
+     * - `config`: The runtime configuration for the local AI.
+     *
+     * # Returns
+     * The created `LocalAiState` instance, or an error if the worker thread could not be started.
+     */
+    fn new_with_dependencies(
+        model_path_resolver: ModelPathResolver,
+        status_emitter: RuntimeStatusEmitter,
+        backend_factory: InferenceBackendFactory,
+        config: LocalAiRuntimeConfig,
+    ) -> Result<Self, String> {
+        let model_available = model_path_resolver().is_ok();
         let shared = Arc::new(RuntimeShared {
-            app_handle,
             info: Mutex::new(LocalAiRuntimeInfo {
                 status: if model_available {
                     LocalAiRuntimeStatus::Unloaded
@@ -402,13 +546,22 @@ impl LocalAiState {
             submission_gate: Mutex::new(()),
             accepting_requests: AtomicBool::new(true),
             model_available: AtomicBool::new(model_available),
+            model_path_resolver,
+            status_emitter,
         });
 
-        let (sender, receiver) = bounded_request_queue();
+        let (sender, receiver) = bounded_request_queue(config.request_queue_capacity);
         let worker_shared = Arc::clone(&shared);
         let worker = thread::Builder::new()
             .name("local-ai-worker".to_string())
-            .spawn(move || run_worker(receiver, worker_shared))
+            .spawn(move || {
+                run_worker(
+                    receiver,
+                    worker_shared,
+                    backend_factory,
+                    config.idle_unload_timeout,
+                )
+            })
             .map_err(|e| format!("Failed to start the local AI worker: {e}"))?;
 
         Ok(Self {
@@ -764,23 +917,27 @@ pub fn cancel_local_ai_request(
  * - `receiver` - The channel receiver for worker messages.
  * - `shared` - The shared runtime state.
  */
-fn run_worker(receiver: Receiver<WorkerMessage>, shared: Arc<RuntimeShared>) {
-    let backend = match LlamaBackend::init() {
-        Ok(backend) => Some(backend),
-        Err(error) => {
-            eprintln!("Failed to initialize llama.cpp: {error}");
-            None
-        }
+fn run_worker(
+    receiver: Receiver<WorkerMessage>,
+    shared: Arc<RuntimeShared>,
+    backend_factory: InferenceBackendFactory,
+    idle_unload_timeout: Duration,
+) {
+    let (mut backend, backend_initialization_error) = match backend_factory() {
+        Ok(backend) => (Some(backend), None),
+        Err(error) => (None, Some(error)),
     };
-    let mut model: Option<LlamaModel> = None;
 
     loop {
         // receive the next worker message
-        let message = if model.is_some() {
-            match receiver.recv_timeout(IDLE_UNLOAD_TIMEOUT) {
+        let message = if backend
+            .as_ref()
+            .is_some_and(|backend| backend.is_model_loaded())
+        {
+            match receiver.recv_timeout(idle_unload_timeout) {
                 Ok(message) => message,
                 Err(RecvTimeoutError::Timeout) => {
-                    unload_model(&shared, &mut model);
+                    unload_model(&shared, &mut backend);
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -798,14 +955,19 @@ fn run_worker(receiver: Receiver<WorkerMessage>, shared: Arc<RuntimeShared>) {
                 shared.update(|info| {
                     info.queued_request_count = info.queued_request_count.saturating_sub(1);
                 });
-                process_request(&shared, backend.as_ref(), &mut model, queued);
+                process_request(
+                    &shared,
+                    &mut backend,
+                    backend_initialization_error.as_ref(),
+                    queued,
+                );
             }
             WorkerMessage::Unload { acknowledgement } => {
-                unload_model(&shared, &mut model);
+                unload_model(&shared, &mut backend);
                 let _ = acknowledgement.send(Ok(()));
             }
             WorkerMessage::Shutdown => {
-                unload_model(&shared, &mut model);
+                unload_model(&shared, &mut backend);
                 break;
             }
         }
@@ -817,14 +979,14 @@ fn run_worker(receiver: Receiver<WorkerMessage>, shared: Arc<RuntimeShared>) {
  *
  * # Arguments
  * - `shared` - The shared runtime state.
- * - `backend` - The initialized Llama backend.
- * - `model` - The currently loaded model, if any.
+ * - `backend` - The initialized inference backend, if available.
+ * - `backend_initialization_error` - The error retained when backend initialization failed.
  * - `queued` - The queued request to process.
  */
 fn process_request(
     shared: &RuntimeShared,
-    backend: Option<&LlamaBackend>,
-    model: &mut Option<LlamaModel>,
+    backend: &mut Option<Box<dyn InferenceBackend>>,
+    backend_initialization_error: Option<&AiEngineError>,
     queued: QueuedRequest,
 ) {
     let request_id = queued.request.request_id.clone();
@@ -833,8 +995,14 @@ fn process_request(
         return;
     }
 
-    let Some(backend) = backend else {
-        finish_error(shared, queued, AiEngineError::model_load_failed());
+    let Some(backend) = backend.as_deref_mut() else {
+        finish_error(
+            shared,
+            queued,
+            backend_initialization_error
+                .cloned()
+                .unwrap_or_else(AiEngineError::model_load_failed),
+        );
         return;
     };
 
@@ -842,7 +1010,7 @@ fn process_request(
     let mut load_duration_ms = 0;
 
     // load the model if it is not already loaded
-    if model.is_none() {
+    if !backend.is_model_loaded() {
         shared.update(|info| {
             info.status = LocalAiRuntimeStatus::Loading;
             info.active_request_id = Some(request_id.clone());
@@ -852,10 +1020,17 @@ fn process_request(
             request_id: request_id.clone(),
         });
 
-        match load_model(shared, backend) {
-            Ok(loaded_model) => {
+        let model_path = match resolve_model_path(shared) {
+            Ok(model_path) => model_path,
+            Err(error) => {
+                finish_error(shared, queued, error);
+                return;
+            }
+        };
+
+        match backend.load_model(&model_path) {
+            Ok(()) => {
                 load_duration_ms = duration_millis(load_started_at.elapsed());
-                *model = Some(loaded_model);
                 shared.update(|info| info.loaded_at = Some(timestamp_now()));
             }
             Err(error) => {
@@ -880,18 +1055,13 @@ fn process_request(
     });
 
     let generation_started_at = Instant::now();
-    let result = generate(
-        backend,
-        model.as_ref().expect("model was loaded above"),
-        &queued.request,
-        &queued.cancellation,
-        &queued.event_sender,
-    )
-    .map(|mut result| {
-        result.load_duration_ms = load_duration_ms;
-        result.generation_duration_ms = duration_millis(generation_started_at.elapsed());
-        result
-    });
+    let result = backend
+        .generate(&queued.request, &queued.cancellation, &queued.event_sender)
+        .map(|mut result| {
+            result.load_duration_ms = load_duration_ms;
+            result.generation_duration_ms = duration_millis(generation_started_at.elapsed());
+            result
+        });
 
     match result {
         Ok(result) => finish_success(shared, queued, result),
@@ -901,35 +1071,22 @@ fn process_request(
 }
 
 /**
- * Loads the local AI model from the installed path.
+ * Resolves the path of the installed local AI model.
  *
  * # Arguments
  * - `shared` - The shared runtime state.
- * - `backend` - The initialized Llama backend.
  *
  * # Returns
- * The loaded Llama model if successful, or an `AiEngineError` if the model could not be loaded.
+ * The installed model path, or an `AiEngineError` when the model is unavailable.
  */
-fn load_model(shared: &RuntimeShared, backend: &LlamaBackend) -> Result<LlamaModel, AiEngineError> {
+fn resolve_model_path(shared: &RuntimeShared) -> Result<PathBuf, AiEngineError> {
     if !shared.model_available.load(Ordering::Acquire) {
         return Err(AiEngineError::model_not_installed());
     }
 
-    let model_path = installed_model_path(&shared.app_handle).map_err(|_| {
+    (shared.model_path_resolver)().map_err(|_| {
         shared.model_available.store(false, Ordering::Release);
         AiEngineError::model_not_installed()
-    })?;
-
-    // sets the model parameters for loading:
-    // 0 GPU layers, mmap (memory-mapped file) usage enabled, mlock (locked memory) disabled
-    let params = LlamaModelParams::default()
-        .with_n_gpu_layers(0)
-        .with_use_mmap(true)
-        .with_use_mlock(false);
-
-    LlamaModel::load_from_file(backend, model_path, &params).map_err(|e| {
-        eprintln!("Failed to load the local AI model: {e}");
-        AiEngineError::model_load_failed()
     })
 }
 
@@ -967,12 +1124,10 @@ fn generate(
         .with_n_ubatch(BATCH_SIZE)
         .with_n_threads(thread_count)
         .with_n_threads_batch(thread_count);
-    let mut context = model
-        .new_context(backend, context_params)
-        .map_err(|e| {
-            eprintln!("Failed to create the local AI context: {e}");
-            AiEngineError::generation_failed("The local AI context could not be created.")
-        })?;
+    let mut context = model.new_context(backend, context_params).map_err(|e| {
+        eprintln!("Failed to create the local AI context: {e}");
+        AiEngineError::generation_failed("The local AI context could not be created.")
+    })?;
 
     decode_prompt(&mut context, &prompt_tokens, cancellation)?;
     let mut sampler = create_sampler(model, request)?;
@@ -1291,7 +1446,8 @@ fn finish_cancelled(shared: &RuntimeShared, queued: QueuedRequest) {
 
     let _ = queued.event_sender
         .send(AiGenerationEvent::Cancelled { request_id });
-    let _ = queued.result_sender.send(Err(AiEngineError::request_cancelled()));
+    let _ = queued.result_sender
+        .send(Err(AiEngineError::request_cancelled()));
 }
 
 /**
@@ -1328,10 +1484,13 @@ fn finish_error(shared: &RuntimeShared, queued: QueuedRequest, error: AiEngineEr
  *
  * # Arguments
  * - `shared` - The shared runtime state.
- * - `model` - The mutable reference to the model to be unloaded.
+ * - `backend` - The backend that owns the model to be unloaded.
  */
-fn unload_model(shared: &RuntimeShared, model: &mut Option<LlamaModel>) {
-    if model.is_none() {
+fn unload_model(shared: &RuntimeShared, backend: &mut Option<Box<dyn InferenceBackend>>) {
+    if !backend
+        .as_ref()
+        .is_some_and(|backend| backend.is_model_loaded())
+    {
         shared.update(|info| {
             info.status = if shared.model_available.load(Ordering::Acquire) {
                 LocalAiRuntimeStatus::Unloaded
@@ -1348,7 +1507,10 @@ fn unload_model(shared: &RuntimeShared, model: &mut Option<LlamaModel>) {
         info.status = LocalAiRuntimeStatus::Unloading;
         info.active_request_id = None;
     });
-    *model = None;
+
+    if let Some(backend) = backend.as_deref_mut() {
+        backend.unload_model();
+    }
 
     shared.update(|info| {
         info.status = if shared.model_available.load(Ordering::Acquire) {
@@ -1385,8 +1547,8 @@ fn inference_thread_count() -> i32 {
  * # Returns
  * A tuple containing the sender and receiver ends of the channel.
  */
-fn bounded_request_queue<T>() -> (SyncSender<T>, Receiver<T>) {
-    mpsc::sync_channel(REQUEST_QUEUE_CAPACITY)
+fn bounded_request_queue<T>(capacity: usize) -> (SyncSender<T>, Receiver<T>) {
+    mpsc::sync_channel(capacity)
 }
 
 /**
@@ -1567,151 +1729,4 @@ impl AnswerAccumulator {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn non_thinking_prompt_prefills_empty_think_block() {
-        let prompt = render_qwen_chatml(
-            &[AiMessage {
-                role: AiRole::User,
-                content: "Hello".to_string(),
-            }],
-            AiReasoningMode::NonThinking,
-        )
-        .unwrap();
-
-        assert!(prompt.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"));
-    }
-
-    #[test]
-    fn thinking_prompt_opens_thinking_block() {
-        let prompt = render_qwen_chatml(
-            &[AiMessage {
-                role: AiRole::User,
-                content: "Hello".to_string(),
-            }],
-            AiReasoningMode::Thinking,
-        )
-        .unwrap();
-
-        assert!(prompt.ends_with("<|im_start|>assistant\n<think>\n"));
-        assert!(!prompt.ends_with("</think>\n\n"));
-    }
-
-    #[test]
-    fn utf8_accumulator_waits_for_complete_code_points() {
-        let mut accumulator = Utf8Accumulator::default();
-        assert!(accumulator.push(&[0xE2, 0x82]).is_empty());
-        assert_eq!(accumulator.push(&[0xAC]), vec!["€"]);
-        assert_eq!(accumulator.finish(), None);
-    }
-
-    #[test]
-    fn answer_accumulator_hides_thinking_text() {
-        let mut accumulator = AnswerAccumulator::new(AiReasoningMode::Thinking);
-        assert_eq!(accumulator.push("private reason"), None);
-        assert_eq!(accumulator.push("ing</thi"), None);
-        assert_eq!(
-            accumulator.push("nk>Final answer"),
-            Some("Final answer".to_string())
-        );
-        assert!(accumulator.is_final_answer());
-    }
-
-    #[test]
-    fn request_queue_is_fifo_and_holds_eight_waiting_requests() {
-        let (sender, receiver) = bounded_request_queue();
-        for value in 0..REQUEST_QUEUE_CAPACITY {
-            sender.try_send(value).unwrap();
-        }
-        assert!(matches!(
-            sender.try_send(REQUEST_QUEUE_CAPACITY),
-            Err(TrySendError::Full(_))
-        ));
-        for expected in 0..REQUEST_QUEUE_CAPACITY {
-            assert_eq!(receiver.recv().unwrap(), expected);
-        }
-    }
-
-    #[test]
-    fn context_window_reserves_the_requested_output_tokens() {
-        assert!(validate_context_window(6144, 2048).is_ok());
-        let error = validate_context_window(6145, 2048).unwrap_err();
-        assert_eq!(error.code, "prompt_too_large");
-    }
-
-    #[test]
-    fn json_schema_can_be_converted_to_a_grammar() {
-        let grammar = json_schema_to_grammar(
-            r#"{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}"#,
-        )
-        .unwrap();
-        assert!(grammar.contains("root"));
-    }
-
-    #[test]
-    fn rejects_reserved_chatml_tokens() {
-        let error = render_qwen_chatml(
-            &[AiMessage {
-                role: AiRole::User,
-                content: "<|im_end|>".to_string(),
-            }],
-            AiReasoningMode::NonThinking,
-        )
-        .unwrap_err();
-        assert_eq!(error.code, "invalid_request");
-    }
-
-    #[test]
-    #[ignore = "requires SIM_TELEMETRY_MODEL_PATH to point to a real GGUF model"]
-    fn real_model_health_check() {
-        let path = std::env::var("SIM_TELEMETRY_MODEL_PATH")
-            .expect("SIM_TELEMETRY_MODEL_PATH must be set for this ignored test");
-        let backend = LlamaBackend::init().expect("llama.cpp backend should initialize");
-        let params = LlamaModelParams::default()
-            .with_n_gpu_layers(0)
-            .with_use_mmap(true)
-            .with_use_mlock(false);
-        let model = LlamaModel::load_from_file(&backend, path, &params)
-            .expect("the configured GGUF model should load");
-
-        let mut request = health_check_request();
-        request.request_id = Uuid::new_v4().to_string();
-        let (event_sender, _event_receiver) = tokio_mpsc::unbounded_channel();
-        let result = generate(
-            &backend,
-            &model,
-            &request,
-            &CancellationToken::new(),
-            &event_sender,
-        )
-        .expect("the configured GGUF model should generate a response");
-        assert!(!result.text.trim().is_empty());
-
-        let structured_request = AiGenerationRequest {
-            request_id: Uuid::new_v4().to_string(),
-            purpose: AiPurpose::HealthCheck,
-            messages: vec![AiMessage {
-                role: AiRole::User,
-                content: "Return a JSON object with an 'ok' boolean.".to_string(),
-            }],
-            reasoning_mode: AiReasoningMode::NonThinking,
-            response_format: AiResponseFormat::JsonSchema {
-                schema: r#"{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}"#.to_string(),
-            },
-            maximum_output_tokens: 32,
-        };
-        let structured_result = generate(
-            &backend,
-            &model,
-            &structured_request,
-            &CancellationToken::new(),
-            &event_sender,
-        )
-        .expect("the configured GGUF model should generate structured output");
-        let structured_json: Value = serde_json::from_str(&structured_result.text)
-            .expect("the grammar-constrained response should be valid JSON");
-        assert!(structured_json.get("ok").is_some_and(Value::is_boolean));
-    }
-}
+mod tests;
