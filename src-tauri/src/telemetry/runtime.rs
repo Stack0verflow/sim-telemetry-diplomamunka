@@ -3,17 +3,19 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 use tokio::{sync::oneshot, time::MissedTickBehavior};
 
-#[cfg(windows)]
 use crate::{
     structs::Session,
-    telemetry::model::{WINDOWS_TIMER_RESOLUTION_MS, WindowsTimerResolution, ListenerTaskOutput, RunningListener, SOURCE_CONNECTION_TIMEOUT, SOURCE_RETRY_INTERVAL, SamplingRate, SessionRecorder, TelemetryRuntime, TelemetrySourceError, TelemetrySourceErrorKind}
-};
-
-use super::{
-    source::{
-        is_source_process_running, running_sources,
+    telemetry::model::{
+        ListenerTaskOutput, RunningListener, SamplingRate, SessionRecorder, TelemetryRuntime,
+        TelemetrySourceError, TelemetrySourceErrorKind, SOURCE_CONNECTION_TIMEOUT,
+        SOURCE_RETRY_INTERVAL,
     },
 };
+
+#[cfg(windows)]
+use crate::telemetry::model::{WindowsTimerResolution, WINDOWS_TIMER_RESOLUTION_MS};
+
+use super::source::{is_source_process_running, running_sources};
 
 /**
  * Extension methods for the `SamplingRate` enum.
