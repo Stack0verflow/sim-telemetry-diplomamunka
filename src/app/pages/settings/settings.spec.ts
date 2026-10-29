@@ -11,7 +11,11 @@ import { provideRouter, Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of, throwError } from 'rxjs';
 import { Game } from '../../shared/interfaces/Game';
-import { LocalModelInfo } from '../../shared/interfaces/LocalModel';
+import {
+    LocalAiHealthCheckResult,
+    LocalAiRuntimeInfo,
+    LocalModelInfo,
+} from '../../shared/interfaces/LocalModel';
 import {
     DEFAULT_USER_SETTINGS,
     User as UserModel,
@@ -34,6 +38,8 @@ describe('Settings', () => {
     let gameService: jasmine.SpyObj<GameService>;
     let localModelService: jasmine.SpyObj<LocalModelService>;
     let localModelState: WritableSignal<LocalModelInfo | null>;
+    let localAiRuntimeState: WritableSignal<LocalAiRuntimeInfo | null>;
+    let localAiTestInProgressState: WritableSignal<boolean>;
     let dialog: jasmine.SpyObj<MatDialog>;
     let dialogRef: jasmine.SpyObj<MatDialogRef<ConfirmDialog>>;
     let router: jasmine.SpyObj<Router>;
@@ -86,6 +92,23 @@ describe('Settings', () => {
         model_path: 'C:\\AppData\\Sim Telemetry\\ai\\models\\model.gguf',
         installed_at: null,
         status: 'not_installed',
+    };
+    const unloadedRuntime: LocalAiRuntimeInfo = {
+        status: 'unloaded',
+        modelId: notInstalledModel.model_id,
+        activeRequestId: null,
+        queuedRequestCount: 0,
+        loadedAt: null,
+        lastUsedAt: null,
+        error: null,
+    };
+    const successfulHealthCheck: LocalAiHealthCheckResult = {
+        runtimeInfo: { ...unloadedRuntime, status: 'ready' },
+        totalDurationMs: 1250,
+        loadDurationMs: 1000,
+        generationDurationMs: 250,
+        promptTokens: 12,
+        completionTokens: 1,
     };
 
     /**
@@ -191,17 +214,29 @@ describe('Settings', () => {
             'updateGameLocation',
         ]);
         localModelState = signal<LocalModelInfo | null>(notInstalledModel);
+        localAiRuntimeState = signal<LocalAiRuntimeInfo | null>({
+            ...unloadedRuntime,
+            status: 'unavailable',
+        });
+        localAiTestInProgressState = signal(false);
         localModelService = jasmine.createSpyObj<LocalModelService>(
             'LocalModel',
             [
                 'refreshModelInfo',
+                'refreshRuntimeInfo',
                 'install',
                 'cancelInstallation',
                 'uninstall',
+                'testRuntime',
+                'cancelAiRequest',
                 'showInFolder',
                 'openExternalUrl',
             ],
-            { modelInfo: localModelState.asReadonly() },
+            {
+                modelInfo: localModelState.asReadonly(),
+                runtimeInfo: localAiRuntimeState.asReadonly(),
+                runtimeTestInProgress: localAiTestInProgressState.asReadonly(),
+            },
         );
         dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
         dialogRef = jasmine.createSpyObj<MatDialogRef<ConfirmDialog>>(
@@ -244,6 +279,7 @@ describe('Settings', () => {
             }),
         );
         localModelService.refreshModelInfo.and.resolveTo(notInstalledModel);
+        localModelService.refreshRuntimeInfo.and.resolveTo(unloadedRuntime);
         localModelService.install.and.resolveTo({
             ...notInstalledModel,
             status: 'installed',
@@ -254,6 +290,8 @@ describe('Settings', () => {
             status: 'cancelling',
         });
         localModelService.uninstall.and.resolveTo(notInstalledModel);
+        localModelService.testRuntime.and.resolveTo(successfulHealthCheck);
+        localModelService.cancelAiRequest.and.resolveTo(unloadedRuntime);
         localModelService.showInFolder.and.resolveTo();
         localModelService.openExternalUrl.and.resolveTo();
         sessionSynchronization.synchronizeAll.and.resolveTo();
@@ -651,6 +689,7 @@ describe('Settings', () => {
 
         expect(component.games).toEqual([installedGame, manualGame]);
         expect(localModelService.refreshModelInfo).toHaveBeenCalled();
+        expect(localModelService.refreshRuntimeInfo).toHaveBeenCalled();
     });
 
     it('renders local model information and installation controls', async () => {
@@ -705,6 +744,27 @@ describe('Settings', () => {
         expect(element.textContent).toContain('Qwen3.5-4B');
         expect(element.textContent).not.toContain(
             'Local model information could not be loaded.',
+        );
+    });
+
+    it('keeps installation information visible when runtime status loading fails', async () => {
+        localModelService.refreshRuntimeInfo.and.rejectWith({
+            code: 'engine_unavailable',
+            message: 'Runtime status is unavailable',
+            retryable: true,
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.textContent).toContain('Qwen3.5-4B');
+        expect(element.textContent).toContain('Install model');
+        expect(element.textContent).not.toContain(
+            'Local model information could not be loaded.',
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Runtime status is unavailable',
+            'error',
         );
     });
 
@@ -779,6 +839,58 @@ describe('Settings', () => {
         expect(component.getLocalModelProgress()).toBe(50);
         expect(component.formatBytes(2_707_513_696)).toBe('2.71 GB');
         expect(component.formatBytes(null)).toBe('Unknown');
+    });
+
+    it('renders and runs the health check only for an installed model', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain('Runtime status');
+        expect(element.textContent).toContain('Test model');
+
+        await fixture.componentInstance.testLocalAiRuntime();
+        fixture.detectChanges();
+
+        expect(localModelService.testRuntime).toHaveBeenCalledOnceWith();
+        expect(element.textContent).toContain('Test passed in 1.25s');
+    });
+
+    it('shows runtime health-check failures and disables conflicting tests', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            status: 'generating',
+            activeRequestId: 'request-1',
+        });
+        const component = createComponent();
+
+        expect(component.isLocalAiTestDisabled()).toBeTrue();
+
+        localAiRuntimeState.set(unloadedRuntime);
+        localModelService.testRuntime.and.rejectWith({
+            code: 'health_check_timeout',
+            message: 'The local AI health check timed out.',
+            retryable: true,
+        });
+        await component.testLocalAiRuntime();
+
+        expect(component.localAiHealthCheckError()).toBe(
+            'The local AI health check timed out.',
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'The local AI health check timed out.',
+            'error',
+        );
     });
 
     it('separates installed and uninstalled games', () => {

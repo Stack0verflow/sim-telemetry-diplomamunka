@@ -349,6 +349,44 @@
         }
     }
 
+    .local-ai-runtime {
+        display: flex;
+        flex-direction: column;
+        gap: calc(style-definitions.$small-card-padding / 2);
+        padding: calc(style-definitions.$small-card-padding / 2);
+        background-color: style-definitions.$theme-level-3;
+        border: 1px solid style-definitions.$theme-level-6;
+        border-radius: style-definitions.$standard-border-radius;
+
+        .local-ai-runtime-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: style-definitions.$small-card-padding;
+
+            > div {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+        }
+
+        mat-progress-bar {
+            --mdc-linear-progress-active-indicator-color: #{style-definitions.$main-color};
+            --mdc-linear-progress-track-color: #{style-definitions.$theme-level-4};
+        }
+
+        .local-ai-test-result {
+            &.success {
+                color: style-definitions.$green;
+            }
+
+            &.error {
+                color: style-definitions.$red;
+            }
+        }
+    }
+
     .local-model-actions,
     .local-model-links {
         display: flex;

@@ -40,3 +40,37 @@ export interface ModelManagerError {
     code: string;
     message: string;
 }
+
+export type LocalAiRuntimeStatus =
+    | 'unavailable'
+    | 'unloaded'
+    | 'loading'
+    | 'ready'
+    | 'generating'
+    | 'unloading'
+    | 'error';
+
+export interface AiEngineError {
+    code: string;
+    message: string;
+    retryable: boolean;
+}
+
+export interface LocalAiRuntimeInfo {
+    status: LocalAiRuntimeStatus;
+    modelId: string;
+    activeRequestId: string | null;
+    queuedRequestCount: number;
+    loadedAt: string | null;
+    lastUsedAt: string | null;
+    error: AiEngineError | null;
+}
+
+export interface LocalAiHealthCheckResult {
+    runtimeInfo: LocalAiRuntimeInfo;
+    totalDurationMs: number;
+    loadDurationMs: number;
+    generationDurationMs: number;
+    promptTokens: number;
+    completionTokens: number;
+}

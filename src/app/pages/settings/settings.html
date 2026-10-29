@@ -462,6 +462,46 @@
                     </p>
                 }
 
+                @if (model.status === 'installed') {
+                    <div class="local-ai-runtime">
+                        <div class="local-ai-runtime-summary">
+                            <div>
+                                <span class="font-label text-secondary">Runtime status</span>
+                                <strong class="font-small">{{ getLocalAiRuntimeStatusText() }}</strong>
+                            </div>
+                            @if (localAiRuntimeInfo(); as runtime) {
+                                @if (runtime.queuedRequestCount > 0) {
+                                    <span class="font-label text-secondary">
+                                        {{ runtime.queuedRequestCount }} queued
+                                    </span>
+                                }
+                            }
+                        </div>
+
+                        @if (
+                            localAiRuntimeInfo()?.status === 'loading' ||
+                            localAiRuntimeInfo()?.status === 'generating' ||
+                            localAiRuntimeInfo()?.status === 'unloading'
+                        ) {
+                            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+                        }
+
+                        @if (localAiRuntimeInfo()?.error; as runtimeError) {
+                            <p class="local-ai-test-result error font-label margin-0">
+                                {{ runtimeError.message }}
+                            </p>
+                        } @else if (localAiHealthCheckError(); as testError) {
+                            <p class="local-ai-test-result error font-label margin-0">
+                                Test failed: {{ testError }}
+                            </p>
+                        } @else if (localAiHealthCheckResult(); as testResult) {
+                            <p class="local-ai-test-result success font-label margin-0">
+                                Test passed in {{ formatDuration(testResult.totalDurationMs) }}
+                            </p>
+                        }
+                    </div>
+                }
+
                 <div class="local-model-actions">
                     @if (model.status === 'not_installed') {
                         <button mat-flat-button type="button" (click)="installLocalModel()">
@@ -494,7 +534,21 @@
                             Cancel
                         </button>
                     } @else if (model.status === 'installed') {
-                        <button mat-button type="button" (click)="confirmLocalModelRemoval()">
+                        <button
+                            mat-flat-button
+                            type="button"
+                            [disabled]="isLocalAiTestDisabled()"
+                            (click)="testLocalAiRuntime()"
+                        >
+                            <mat-icon>play_arrow</mat-icon>
+                            {{ localAiTestInProgress() ? 'Testing model…' : 'Test model' }}
+                        </button>
+                        <button
+                            mat-button
+                            type="button"
+                            [disabled]="localAiTestInProgress() || localModelRemovalInProgress()"
+                            (click)="confirmLocalModelRemoval()"
+                        >
                             <mat-icon>delete</mat-icon>
                             Uninstall model
                         </button>
