@@ -51,6 +51,7 @@ native-check:linux-x64:
 
 native-check:windows-x64:
   extends: .native-check
+  timeout: 70 minutes
   tags:
     - saas-windows-medium-amd64
   before_script:
