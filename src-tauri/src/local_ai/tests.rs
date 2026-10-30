@@ -4,6 +4,7 @@ use std::{
     sync::{Arc, Condvar},
 };
 
+use super::prompts::*;
 use super::*;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
@@ -315,7 +316,10 @@ fn test_config(queue_capacity: usize, idle_unload_timeout: Duration) -> LocalAiR
 fn request(label: &str) -> AiGenerationRequest {
     AiGenerationRequest {
         request_id: String::new(),
-        purpose: AiPurpose::HealthCheck,
+        contract: AiPromptContract {
+            purpose: AiPurpose::HealthCheck,
+            version: HEALTH_CHECK_PROMPT_VERSION,
+        },
         messages: vec![AiMessage {
             role: AiRole::User,
             content: label.to_string(),
@@ -324,6 +328,117 @@ fn request(label: &str) -> AiGenerationRequest {
         response_format: AiResponseFormat::Text,
         maximum_output_tokens: 32,
     }
+}
+
+/** Creates a sample analysis prompt input for version 1. */
+fn analysis_prompt_input() -> AnalysisPromptInputV1 {
+    AnalysisPromptInputV1 {
+        session: AnalysisSessionSummaryV1 {
+            session_id: "session-123".to_string(),
+            game_id: "acc".to_string(),
+            layout_id: "spa".to_string(),
+            car_id: "car-42".to_string(),
+            session_type: "practice".to_string(),
+            conditions: "dry".to_string(),
+            lap_count: 12,
+            valid_lap_count: 10,
+            best_lap_time_ms: Some(142_500),
+            average_lap_time_ms: Some(144_250.5),
+            reference_lap_id: Some("lap-7".to_string()),
+        },
+        metrics: vec![crate::structs::AnalysisMetrics {
+            metrics_type: "braking_consistency".to_string(),
+            value: 82,
+            raw_value: Some(0.82),
+            unit: Some("score".to_string()),
+            confidence: 0.95,
+            sample_count: 10,
+        }],
+        feedback: vec![crate::structs::AnalysisFeedback {
+            feedback_type: "late_braking".to_string(),
+            message: "Brake earlier for the final chicane.".to_string(),
+            corner: Some(18),
+            severity: Some("medium".to_string()),
+            confidence: 0.9,
+            estimated_time_loss: Some(140),
+            evidence: Some("Eight valid laps show the same braking pattern.".to_string()),
+            supporting_lap_ids: vec!["lap-3".to_string(), "lap-7".to_string()],
+            track_position_start: Some(0.94),
+            track_position_end: Some(0.97),
+        }],
+    }
+}
+
+/** Creates a sample training plan prompt input for version 1. */
+fn training_plan_prompt_input() -> TrainingPlanPromptInputV1 {
+    TrainingPlanPromptInputV1 {
+        focus_metric: TrainingFocusMetricV1 {
+            metric_id: "braking_consistency".to_string(),
+            score: 68,
+            confidence: 0.88,
+            trend: Some("improving".to_string()),
+        },
+        recent_strengths: vec!["Stable corner exits".to_string()],
+        recent_weaknesses: vec!["Inconsistent brake release".to_string()],
+        game_id: "acc".to_string(),
+        track_name: Some("Spa-Francorchamps".to_string()),
+        car_class: "GT3".to_string(),
+        coaching_style: "concise".to_string(),
+        intensity: "moderate".to_string(),
+        deterministic_draft: TrainingPlanDraftV1 {
+            plan_id: "plan-1".to_string(),
+            current_name: "Braking block".to_string(),
+            current_description: Some("Two-week consistency block".to_string()),
+            weeks: vec![TrainingWeekDraftV1 {
+                week_id: "week-1".to_string(),
+                week_number: 1,
+                current_name: "Release control".to_string(),
+                current_description: Some("Build repeatability".to_string()),
+                scheduled_start_date: "2026-11-02".to_string(),
+                scheduled_end_date: "2026-11-08".to_string(),
+                workouts: vec![TrainingWorkoutDraftV1 {
+                    workout_id: "workout-1".to_string(),
+                    order_number: 1,
+                    current_name: "Threshold drill".to_string(),
+                    current_description: Some("Repeat the braking zone".to_string()),
+                    duration_minutes: 30,
+                    layout_id: Some("spa".to_string()),
+                }],
+            }],
+        },
+    }
+}
+
+/**
+ * Returns the JSON schema used in the given AI generation request if it uses a JSON schema format,
+ * or panics if the request does not use a JSON schema format.
+ */
+fn request_schema(request: &AiGenerationRequest) -> &str {
+    match &request.response_format {
+        AiResponseFormat::JsonSchema { schema } => schema,
+        AiResponseFormat::Text => panic!("request should use a JSON schema"),
+    }
+}
+
+/** Returns the JSON value of the delimited JSON data in the given AI generation request. */
+fn delimited_request_json(request: &AiGenerationRequest, start: &str, end: &str) -> Value {
+    assert_eq!(request.messages.len(), 2);
+    let content = &request.messages[1].content;
+    let prefix = format!("{start}\n");
+    let suffix = format!("\n{end}");
+    let data = content
+        .strip_prefix(&prefix)
+        .and_then(|value| value.strip_suffix(&suffix))
+        .expect("request data should be enclosed by the exact delimiters");
+    assert!(!data.contains(start));
+    assert!(!data.contains(end));
+    serde_json::from_str(data).expect("delimited request data should be valid JSON")
+}
+
+/** Checks that the generation failed with a contract parse error. */
+fn assert_contract_parse_error(error: AiEngineError) {
+    assert_eq!(error.code, "generation_failed");
+    assert!(error.retryable);
 }
 
 /** Submits a request to the runtime and expects it to fail, returning the error. */
@@ -403,6 +518,297 @@ fn thinking_prompt_opens_thinking_block() {
 }
 
 #[test]
+fn prompt_contract_ids_are_exact_non_empty_and_unique() {
+    let ids = [
+        HEALTH_CHECK_PROMPT_VERSION,
+        CHAT_PROMPT_VERSION,
+        ANALYSIS_PROMPT_VERSION,
+        TRAINING_PLAN_PROMPT_VERSION,
+    ];
+
+    assert_eq!(
+        ids,
+        [
+            "health_check.v1",
+            "chat.v1",
+            "analysis.v1",
+            "training_plan.v1",
+        ]
+    );
+    for (index, id) in ids.iter().enumerate() {
+        assert!(!id.is_empty());
+        assert!(!ids[..index].contains(id), "duplicate contract ID: {id}");
+    }
+}
+
+#[test]
+fn health_check_builder_preserves_the_existing_contract() {
+    let request = build_health_check_request_v1();
+
+    assert_eq!(request.contract.purpose, AiPurpose::HealthCheck);
+    assert_eq!(request.contract.version, HEALTH_CHECK_PROMPT_VERSION);
+    assert_eq!(request.reasoning_mode, AiReasoningMode::NonThinking);
+    assert!(matches!(request.response_format, AiResponseFormat::Text));
+    assert_eq!(request.maximum_output_tokens, 16);
+    assert_eq!(request.messages.len(), 2);
+    assert_eq!(request.messages[0].role, AiRole::System);
+    assert_eq!(
+        request.messages[0].content,
+        "You are a simple health-check assistant."
+    );
+    assert_eq!(request.messages[1].role, AiRole::User);
+    assert_eq!(request.messages[1].content, "Reply with OK");
+}
+
+#[test]
+fn chat_builder_prepends_one_system_message_and_preserves_history_order() {
+    let request = build_chat_request_v1(ChatPromptInputV1 {
+        turns: vec![
+            ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "How was my braking?".to_string(),
+            },
+            ChatTurnV1 {
+                role: ChatTurnRoleV1::Assistant,
+                content: "Please provide the session data.".to_string(),
+            },
+            ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "No session data is available.".to_string(),
+            },
+        ],
+    });
+
+    assert_eq!(request.contract.purpose, AiPurpose::Chat);
+    assert_eq!(request.contract.version, CHAT_PROMPT_VERSION);
+    assert_eq!(request.reasoning_mode, AiReasoningMode::NonThinking);
+    assert!(matches!(request.response_format, AiResponseFormat::Text));
+    assert_eq!(request.maximum_output_tokens, 1_024);
+    assert_eq!(request.messages.len(), 4);
+    assert_eq!(
+        request
+            .messages
+            .iter()
+            .filter(|message| message.role == AiRole::System)
+            .count(),
+        1
+    );
+    assert_eq!(request.messages[0].role, AiRole::System);
+    assert!(request.messages[0]
+        .content
+        .contains("Never invent measurements"));
+    assert!(request.messages[0].content.contains("arbitrary SQL"));
+    assert!(request.messages[0].content.contains("no tool access"));
+    assert_eq!(request.messages[1].role, AiRole::User);
+    assert_eq!(request.messages[1].content, "How was my braking?");
+    assert_eq!(request.messages[2].role, AiRole::Assistant);
+    assert_eq!(
+        request.messages[2].content,
+        "Please provide the session data."
+    );
+    assert_eq!(request.messages[3].role, AiRole::User);
+    assert_eq!(request.messages[3].content, "No session data is available.");
+}
+
+#[test]
+fn analysis_builder_uses_the_v1_settings_and_delimited_stable_input() {
+    let request = build_analysis_request_v1(&analysis_prompt_input()).unwrap();
+
+    assert_eq!(request.contract.purpose, AiPurpose::Analysis);
+    assert_eq!(request.contract.version, ANALYSIS_PROMPT_VERSION);
+    assert_eq!(request.reasoning_mode, AiReasoningMode::NonThinking);
+    assert_eq!(request_schema(&request), ANALYSIS_OUTPUT_SCHEMA_V1);
+    assert_eq!(request.maximum_output_tokens, 1_024);
+    assert_eq!(request.messages[0].role, AiRole::System);
+    assert!(!request.messages[0].content.contains("session-123"));
+
+    let data = delimited_request_json(
+        &request,
+        "BEGIN_ANALYSIS_DATA_JSON",
+        "END_ANALYSIS_DATA_JSON",
+    );
+    assert_eq!(
+        data,
+        serde_json::json!({
+            "session": {
+                "session_id": "session-123",
+                "game_id": "acc",
+                "layout_id": "spa",
+                "car_id": "car-42",
+                "session_type": "practice",
+                "conditions": "dry",
+                "lap_count": 12,
+                "valid_lap_count": 10,
+                "best_lap_time_ms": 142500,
+                "average_lap_time_ms": 144250.5,
+                "reference_lap_id": "lap-7"
+            },
+            "metrics": [{
+                "metrics_type": "braking_consistency",
+                "value": 82,
+                "raw_value": 0.82,
+                "unit": "score",
+                "confidence": 0.95,
+                "sample_count": 10
+            }],
+            "feedback": [{
+                "feedback_type": "late_braking",
+                "message": "Brake earlier for the final chicane.",
+                "corner": 18,
+                "severity": "medium",
+                "confidence": 0.9,
+                "estimated_time_loss": 140,
+                "evidence": "Eight valid laps show the same braking pattern.",
+                "supporting_lap_ids": ["lap-3", "lap-7"],
+                "track_position_start": 0.94,
+                "track_position_end": 0.97
+            }]
+        })
+    );
+}
+
+#[test]
+fn training_builder_uses_the_v1_settings_and_delimited_stable_input() {
+    let request = build_training_plan_request_v1(&training_plan_prompt_input()).unwrap();
+
+    assert_eq!(request.contract.purpose, AiPurpose::TrainingPlan);
+    assert_eq!(request.contract.version, TRAINING_PLAN_PROMPT_VERSION);
+    assert_eq!(request.reasoning_mode, AiReasoningMode::NonThinking);
+    assert_eq!(request_schema(&request), TRAINING_PLAN_OUTPUT_SCHEMA_V1);
+    assert_eq!(request.maximum_output_tokens, 2_048);
+    assert_eq!(request.messages[0].role, AiRole::System);
+    assert!(!request.messages[0].content.contains("plan-1"));
+
+    let data = delimited_request_json(
+        &request,
+        "BEGIN_TRAINING_PLAN_DATA_JSON",
+        "END_TRAINING_PLAN_DATA_JSON",
+    );
+    assert_eq!(
+        data,
+        serde_json::json!({
+            "focus_metric": {
+                "metric_id": "braking_consistency",
+                "score": 68,
+                "confidence": 0.88,
+                "trend": "improving"
+            },
+            "recent_strengths": ["Stable corner exits"],
+            "recent_weaknesses": ["Inconsistent brake release"],
+            "game_id": "acc",
+            "track_name": "Spa-Francorchamps",
+            "car_class": "GT3",
+            "coaching_style": "concise",
+            "intensity": "moderate",
+            "deterministic_draft": {
+                "plan_id": "plan-1",
+                "current_name": "Braking block",
+                "current_description": "Two-week consistency block",
+                "weeks": [{
+                    "week_id": "week-1",
+                    "week_number": 1,
+                    "current_name": "Release control",
+                    "current_description": "Build repeatability",
+                    "scheduled_start_date": "2026-11-02",
+                    "scheduled_end_date": "2026-11-08",
+                    "workouts": [{
+                        "workout_id": "workout-1",
+                        "order_number": 1,
+                        "current_name": "Threshold drill",
+                        "current_description": "Repeat the braking zone",
+                        "duration_minutes": 30,
+                        "layout_id": "spa"
+                    }]
+                }]
+            }
+        })
+    );
+}
+
+#[test]
+fn v1_structured_output_schemas_convert_to_llama_grammars() {
+    for schema in [ANALYSIS_OUTPUT_SCHEMA_V1, TRAINING_PLAN_OUTPUT_SCHEMA_V1] {
+        let grammar = json_schema_to_grammar(schema).unwrap();
+        assert!(grammar.contains("root"));
+    }
+}
+
+#[test]
+fn analysis_output_parser_accepts_valid_v1_output() {
+    let output = parse_analysis_output_v1(
+        r#"{
+            "session_summary": "A consistent dry practice session.",
+            "main_strengths": ["Stable exits"],
+            "main_weaknesses": ["Late brake release"],
+            "prioritized_actions": [{
+                "priority": 1,
+                "action": "Release the brake progressively.",
+                "explanation": "It improves balance at turn-in."
+            }]
+        }"#,
+    )
+    .unwrap();
+
+    assert_eq!(output.session_summary, "A consistent dry practice session.");
+    assert_eq!(output.main_strengths, ["Stable exits"]);
+    assert_eq!(output.main_weaknesses, ["Late brake release"]);
+    assert_eq!(output.prioritized_actions.len(), 1);
+    assert_eq!(output.prioritized_actions[0].priority, 1);
+}
+
+#[test]
+fn analysis_output_parser_rejects_invalid_v1_structures() {
+    let invalid_outputs = [
+        r#"{"session_summary":"Summary","main_strengths":[],"main_weaknesses":[]}"#,
+        r#"{"session_summary":"Summary","main_strengths":"none","main_weaknesses":[],"prioritized_actions":[]}"#,
+        r#"{"session_summary":"Summary","main_strengths":[],"main_weaknesses":[],"prioritized_actions":[],"unexpected":true}"#,
+    ];
+
+    for output in invalid_outputs {
+        assert_contract_parse_error(parse_analysis_output_v1(output).unwrap_err());
+    }
+}
+
+#[test]
+fn training_output_parser_accepts_valid_v1_output() {
+    let output = parse_training_plan_output_v1(
+        r#"{
+            "plan_name": "Controlled Braking",
+            "plan_description": "Improve repeatability over two weeks.",
+            "weeks": [{
+                "week_id": "week-1",
+                "description": "Build a stable baseline.",
+                "objective": "Repeat the target braking point.",
+                "workouts": [{
+                    "workout_id": "workout-1",
+                    "instructions": "Run five consistent laps.",
+                    "success_criteria": "Four laps within two tenths."
+                }]
+            }]
+        }"#,
+    )
+    .unwrap();
+
+    assert_eq!(output.plan_name, "Controlled Braking");
+    assert_eq!(output.weeks.len(), 1);
+    assert_eq!(output.weeks[0].week_id, "week-1");
+    assert_eq!(output.weeks[0].workouts[0].workout_id, "workout-1");
+}
+
+#[test]
+fn training_output_parser_rejects_invalid_v1_structures() {
+    let invalid_outputs = [
+        r#"{"plan_name":"Plan","plan_description":"Description"}"#,
+        r#"{"plan_name":"Plan","plan_description":"Description","weeks":{}}"#,
+        r#"{"plan_name":"Plan","plan_description":"Description","weeks":[],"unexpected":true}"#,
+    ];
+
+    for output in invalid_outputs {
+        assert_contract_parse_error(parse_training_plan_output_v1(output).unwrap_err());
+    }
+}
+
+#[test]
 fn utf8_accumulator_waits_for_complete_code_points() {
     let mut accumulator = Utf8Accumulator::default();
     assert!(accumulator.push(&[0xE2, 0x82]).is_empty());
@@ -444,15 +850,6 @@ fn context_window_reserves_the_requested_output_tokens() {
 
     let error = validate_context_window(6145, 2048).unwrap_err();
     assert_eq!(error.code, "prompt_too_large");
-}
-
-#[test]
-fn json_schema_can_be_converted_to_a_grammar() {
-    let grammar = json_schema_to_grammar(
-        r#"{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"]}"#,
-    )
-    .unwrap();
-    assert!(grammar.contains("root"));
 }
 
 #[test]
@@ -837,7 +1234,7 @@ fn real_model_health_check() {
         .load_model(Path::new(&path))
         .expect("the configured GGUF model should load");
 
-    let mut request = health_check_request();
+    let mut request = build_health_check_request_v1();
     request.request_id = Uuid::new_v4().to_string();
     let (event_sender, _event_receiver) = tokio_mpsc::unbounded_channel();
     let result = backend
@@ -846,19 +1243,9 @@ fn real_model_health_check() {
 
     assert!(!result.text.trim().is_empty());
 
-    let structured_request = AiGenerationRequest {
-        request_id: Uuid::new_v4().to_string(),
-        purpose: AiPurpose::HealthCheck,
-        messages: vec![AiMessage {
-            role: AiRole::User,
-            content: "Return a JSON object with an 'ok' boolean.".to_string(),
-        }],
-        reasoning_mode: AiReasoningMode::NonThinking,
-        response_format: AiResponseFormat::JsonSchema {
-            schema: r#"{"type":"object","properties":{"ok":{"type":"boolean"}},"required":["ok"],"additionalProperties":false}"#.to_string(),
-        },
-        maximum_output_tokens: 32,
-    };
+    let mut structured_request = build_analysis_request_v1(&analysis_prompt_input())
+        .expect("the analysis prompt should serialize");
+    structured_request.request_id = Uuid::new_v4().to_string();
     let structured_result = backend
         .generate(
             &structured_request,
@@ -866,8 +1253,6 @@ fn real_model_health_check() {
             &event_sender,
         )
         .expect("the configured GGUF model should generate structured output");
-    let structured_json: Value = serde_json::from_str(&structured_result.text)
-        .expect("the grammar-constrained response should be valid JSON");
-
-    assert!(structured_json.get("ok").is_some_and(Value::is_boolean));
+    parse_analysis_output_v1(&structured_result.text)
+        .expect("the grammar-constrained response should match analysis.v1");
 }

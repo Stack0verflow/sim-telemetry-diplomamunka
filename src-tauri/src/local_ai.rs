@@ -29,6 +29,11 @@ use uuid::Uuid;
 
 use crate::local_model::{installed_model_path, local_model_id};
 
+// these would produce dead code warnings before their feature workflows are connected
+#[allow(dead_code)]
+pub(crate) mod prompts;
+use prompts::build_health_check_request_v1;
+
 /**
  * How many requests are allowed to be queued for processing,
  * apart from the currently active request.
@@ -268,14 +273,28 @@ pub(crate) enum AiResponseFormat {
     JsonSchema { schema: String },
 }
 
+/**
+ * Represents a request for AI generation.
+ *
+ * The fields are intentionally private so feature modules use
+ * the versioned prompt builders instead of directly constructing requests.
+ */
 #[derive(Debug, Clone)]
 pub(crate) struct AiGenerationRequest {
-    pub request_id: String,
-    pub purpose: AiPurpose,
-    pub messages: Vec<AiMessage>,
-    pub reasoning_mode: AiReasoningMode,
-    pub response_format: AiResponseFormat,
-    pub maximum_output_tokens: u32,
+    request_id: String,
+    #[allow(dead_code)]
+    contract: AiPromptContract,
+    messages: Vec<AiMessage>,
+    reasoning_mode: AiReasoningMode,
+    response_format: AiResponseFormat,
+    maximum_output_tokens: u32,
+}
+
+/** Identifies the purpose and version of a prompt contract. */
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct AiPromptContract {
+    purpose: AiPurpose,
+    version: &'static str,
 }
 
 #[derive(Debug, Clone)]
@@ -833,7 +852,7 @@ pub async fn test_local_ai_runtime(
     state: State<'_, LocalAiState>,
 ) -> Result<LocalAiHealthCheckResult, AiEngineError> {
     let started_at = Instant::now();
-    let handle = state.submit(health_check_request())?;
+    let handle = state.submit(build_health_check_request_v1())?;
     let request_id = handle.request_id.clone();
 
     let result = match tokio::time::timeout(HEALTH_CHECK_TIMEOUT, handle.result()).await {
@@ -862,33 +881,6 @@ pub async fn test_local_ai_runtime(
         prompt_tokens: result.prompt_tokens,
         completion_tokens: result.completion_tokens,
     })
-}
-
-/**
- * Creates a health check AI generation request.
- *
- * This request is used to check if the local AI model is available and functioning correctly.
- * It has two messages: a system message defining the assistant's role (as a simple health-check assistant)
- * and a user message requesting an "OK" response.
- */
-fn health_check_request() -> AiGenerationRequest {
-    AiGenerationRequest {
-        request_id: String::new(),
-        purpose: AiPurpose::HealthCheck,
-        messages: vec![
-            AiMessage {
-                role: AiRole::System,
-                content: "You are a simple health-check assistant.".to_string(),
-            },
-            AiMessage {
-                role: AiRole::User,
-                content: "Reply with OK".to_string(),
-            },
-        ],
-        reasoning_mode: AiReasoningMode::NonThinking,
-        response_format: AiResponseFormat::Text,
-        maximum_output_tokens: HEALTH_CHECK_OUTPUT_TOKENS,
-    }
 }
 
 /**
@@ -1110,7 +1102,6 @@ fn generate(
     cancellation: &CancellationToken,
     event_sender: &tokio_mpsc::UnboundedSender<AiGenerationEvent>,
 ) -> Result<AiGenerationResult, AiEngineError> {
-    let _purpose = request.purpose;
     let prompt = render_qwen_chatml(&request.messages, request.reasoning_mode)?;
     let prompt_tokens = model.vocab().tokenize(prompt.as_bytes(), true, true);
     // validate that the prompt fits within the model's context window
