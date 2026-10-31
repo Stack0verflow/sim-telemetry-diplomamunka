@@ -453,3 +453,105 @@ pub struct PendingWorkout {
     pub car_class: String,
     pub focus_metric_id: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TrainingPlanAiStatus {
+    Pending,
+    Completed,
+    Failed,
+    NotAvailable,
+    Cancelled,
+}
+
+impl TrainingPlanAiStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::NotAvailable => "not_available",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
+impl TryFrom<&str> for TrainingPlanAiStatus {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "completed" => Ok(Self::Completed),
+            "failed" => Ok(Self::Failed),
+            "not_available" => Ok(Self::NotAvailable),
+            "cancelled" => Ok(Self::Cancelled),
+            _ => Err(format!("Unknown training plan AI status '{value}'")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiWorkoutEnhancement {
+    pub workout_id: String,
+    pub instructions: String,
+    pub success_criteria: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiWeekEnhancement {
+    pub week_id: String,
+    pub description: String,
+    pub objective: String,
+    pub workouts: Vec<TrainingPlanAiWorkoutEnhancement>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiOutput {
+    pub plan_name: String,
+    pub plan_description: String,
+    pub weeks: Vec<TrainingPlanAiWeekEnhancement>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AiErrorDetails {
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+}
+
+/** Represents how and when the AI enhancement was generated. */
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrainingPlanAiProvenance {
+    pub model_id: String,
+    pub model_revision: String,
+    pub prompt_version: String,
+    pub requested_at: String,
+    pub completed_at: Option<String>,
+    pub latency_ms: Option<u64>,
+    pub load_duration_ms: Option<u64>,
+    pub generation_duration_ms: Option<u64>,
+    pub prompt_tokens: Option<u32>,
+    pub completion_tokens: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrainingPlanAiEnhancement {
+    pub training_plan_id: String,
+    pub status: TrainingPlanAiStatus,
+    pub generation_id: String,
+    pub runtime_request_id: Option<String>,
+    pub output: Option<TrainingPlanAiOutput>,
+    pub error: Option<AiErrorDetails>,
+    pub provenance: TrainingPlanAiProvenance,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TrainingPlanAiStatusEvent {
+    pub training_plan_id: String,
+    pub status: TrainingPlanAiStatus,
+}

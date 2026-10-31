@@ -161,6 +161,29 @@ fn get_all_training_plans(state: tauri::State<'_, AppState>) -> Result<Vec<struc
     query::training::get_all_training_plans(state.inner())
 }
 
+/**
+ * Retrieves all training plan AI enhancements from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+#[tauri::command]
+fn get_all_training_plan_ai_enhancements(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<structs::TrainingPlanAiEnhancement>, String> {
+    query::training::get_all_training_plan_ai_enhancements(state.inner())
+}
+
+/**
+ * Retrieves the training plan AI enhancement by the specified training plan ID from the database.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+#[tauri::command]
+fn get_training_plan_ai_enhancement(
+    state: tauri::State<'_, AppState>,
+    training_plan_id: String,
+) -> Result<Option<structs::TrainingPlanAiEnhancement>, String> {
+    query::training::get_training_plan_ai_enhancement(state.inner(), training_plan_id)
+}
+
 #[tauri::command]
 /**
  * Retrieves all training weeks from the database.
@@ -215,12 +238,14 @@ fn get_training_plan_options(state: tauri::State<'_, AppState>, game_id: String,
     training::get_training_plan_options(state.inner(), game_id, car_class)
 }
 
-#[tauri::command]
 /**
- * Generates a training plan for the specified game, car class, focus metric, coaching style and training plan intensity.
+ * Generates a training plan for the specified game, car class, focus metric, coaching style and training plan intensity,
+ * then spawns an AI enhancement job for the training plan.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
+#[tauri::command]
 fn generate_training_plan(
+    app_handle: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     game_id: String,
     car_class: String,
@@ -228,23 +253,44 @@ fn generate_training_plan(
     coaching_style: structs::CoachingStyle,
     training_plan_intensity: structs::TrainingIntensity,
 ) -> Result<structs::GeneratedTrainingPlan, String> {
-    training::generate_training_plan(
+    let (generated, ai_job) = training::generate_training_plan_with_ai_job(
         state.inner(),
         game_id,
         car_class,
         focus_metric_id,
         coaching_style,
         training_plan_intensity,
-    )
+    )?;
+    training::spawn_training_plan_ai_enhancement(app_handle, ai_job);
+
+    Ok(generated)
 }
 
-#[tauri::command]
 /**
- * Cancels the specified training plan.
+ * Cancels the specified training plan and emits the AI enhancement status on success.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn cancel_training_plan(state: tauri::State<'_, AppState>,training_plan_id: String) -> Result<(), String> {
-    training::cancel_training_plan(state.inner(), training_plan_id)
+#[tauri::command]
+fn cancel_training_plan(
+    app_handle: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    ai_state: tauri::State<'_, LocalAiState>,
+    training_plan_id: String,
+) -> Result<(), String> {
+    let enhancement_cancelled = training::cancel_training_plan_with_ai(
+        state.inner(),
+        ai_state.inner(),
+        training_plan_id.clone(),
+    )?;
+    if enhancement_cancelled {
+        training::emit_training_plan_ai_status(
+            &app_handle,
+            &training_plan_id,
+            structs::TrainingPlanAiStatus::Cancelled,
+        );
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -312,6 +358,8 @@ pub fn run() {
             get_all_setups,
             update_setup_sync_metadata,
             get_all_training_plans,
+            get_all_training_plan_ai_enhancements,
+            get_training_plan_ai_enhancement,
             get_all_training_weeks,
             get_all_workouts,
             get_all_daily_challenges,

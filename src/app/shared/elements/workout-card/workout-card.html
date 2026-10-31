@@ -10,6 +10,9 @@
         <div class="workout-card-content">
             <h3 class="font-main text-normal">{{ workout.name }}</h3>
             <p class="font-small">{{ workout.description }}</p>
+            @if (workout.ai_success_criteria) {
+                <p class="font-label"><span class="text-bold">Target:</span> {{ workout.ai_success_criteria }}</p>
+            }
         </div>
 
         <div class="workout-card-footer">

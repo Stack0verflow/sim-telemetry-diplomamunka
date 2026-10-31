@@ -1,9 +1,10 @@
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
+    time::Instant,
 };
 use rusqlite::Connection;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter, Manager};
 use chrono::{DateTime, Duration, Local, Utc};
 use uuid::Uuid;
 
@@ -13,12 +14,17 @@ use query::{
     games::get_game_by_id,
     sessions::{get_layout_session_counts_by_game_and_car_class, is_session_analysis_completed},
     training::{
+        cancel_pending_training_plan_ai_enhancement,
+        complete_training_plan_ai_enhancement, fail_training_plan_ai_enhancement,
         complete_workout_and_update_progress, get_aggregated_metric_score,
-        get_next_pending_workout, get_training_plan_option_metrics, get_training_plan_status,
+        get_next_pending_workout, get_training_plan_ai_context,
+        get_training_plan_option_metrics, get_training_plan_status,
         get_unscored_finished_plan, is_active_plan_exists,
-        save_generated_training_plan, set_training_plan_cancelled,
+        save_generated_training_plan, save_pending_training_plan_ai_enhancement,
+        set_training_plan_ai_runtime_request, set_training_plan_cancelled,
         set_training_plan_result_seen,
         set_training_plan_final_score,
+        TrainingPlanAiCompletion,
     },
     track_layouts::get_track_layout_by_id,
     tracks::get_track_by_id
@@ -26,9 +32,18 @@ use query::{
 
 use crate::structs;
 use structs::{
-    AppState, CoachingStyle, GeneratedTrainingPlan, LayoutCategory, Session,
-    TrainingIntensity, TrainingPlan, TrainingPlanOption, TrainingWeek, Workout,
+    AiErrorDetails, AppState, CoachingStyle, GeneratedTrainingPlan, LayoutCategory, Session,
+    TrainingIntensity, TrainingPlan, TrainingPlanAiOutput, TrainingPlanAiStatus,
+    TrainingPlanAiStatusEvent, TrainingPlanOption, TrainingWeek, Workout,
 };
+
+use crate::local_ai::{AiEngineError, LocalAiState};
+use crate::local_ai::prompts::{
+    build_training_plan_request_v1, parse_training_plan_output_v1,
+    TrainingFocusMetricV1, TrainingPlanDraftV1, TrainingPlanPromptInputV1,
+    TrainingWeekDraftV1, TrainingWorkoutDraftV1, TRAINING_PLAN_PROMPT_VERSION,
+};
+use crate::local_model::{local_model_id, local_model_revision};
 
 use crate::telemetry;
 use telemetry::get_session_telemetry_time_range;
@@ -36,7 +51,251 @@ use telemetry::get_session_telemetry_time_range;
 type CarClasses = HashMap<String, Vec<String>>;
 type LayoutCategories = HashMap<String, Vec<LayoutCategory>>;
 
+/** Required number of laps for a training session. */
 const REQUIRED_LAP_COUNT: usize = 2;
+/** Event name for training plan AI status changes. */
+const TRAINING_PLAN_AI_STATUS_EVENT: &str = "training_plan_ai_status_changed";
+/** Threshold for considering an improvement in the trend of the focus metric. */
+const TREND_IMPROVEMENT_THRESHOLD: f64 = 3.0;
+
+#[derive(Debug)]
+pub(crate) struct TrainingPlanAiJob {
+    pub(crate) training_plan_id: String,
+    pub(crate) generation_id: String,
+    pub(crate) prompt_input: TrainingPlanPromptInputV1,
+}
+
+/** Spawns an asynchronous task to enhance a training plan using the local AI engine. */
+pub(crate) fn spawn_training_plan_ai_enhancement(
+    app_handle: AppHandle,
+    job: TrainingPlanAiJob,
+) {
+    emit_training_plan_ai_status(
+        &app_handle,
+        &job.training_plan_id,
+        TrainingPlanAiStatus::Pending,
+    );
+
+    let db_connection = app_handle.state::<AppState>().db_connection.clone();
+
+    tauri::async_runtime::spawn(async move {
+        let ai_state = app_handle.state::<LocalAiState>();
+        let notify = |training_plan_id: &str, status: TrainingPlanAiStatus| {
+            emit_training_plan_ai_status(&app_handle, training_plan_id, status);
+        };
+
+        if let Err(error) = run_training_plan_ai_enhancement_with_dependencies(
+            &db_connection,
+            ai_state.inner(),
+            job,
+            &notify,
+        )
+        .await
+        {
+            eprintln!("Training plan AI enhancement failed to update state: {error}");
+        }
+    });
+}
+
+/**
+ * Runs the training plan AI enhancement process with the provided dependencies.
+ *
+ * # Parameters
+ * - `db_connection`: A reference to the database connection.
+ * - `ai_state`: The local AI state used to submit and manage AI requests.
+ * - `job`: The training plan AI job containing the plan ID, generation ID and prompt input.
+ * - `notify`: A callback function to notify about AI status changes.
+ *
+ * # Returns
+ * `Ok(())` if the process completed successfully, or an error if it fails.
+ */
+pub(crate) async fn run_training_plan_ai_enhancement_with_dependencies<F>(
+    db_connection: &Arc<Mutex<Connection>>,
+    ai_state: &LocalAiState,
+    job: TrainingPlanAiJob,
+    notify: &F,
+) -> Result<(), String>
+where
+    F: Fn(&str, TrainingPlanAiStatus),
+{
+    let request = match build_training_plan_request_v1(&job.prompt_input) {
+        Ok(request) => request,
+        Err(error) => {
+            persist_training_plan_ai_failure(
+                db_connection,
+                &job,
+                ai_error_details(&error),
+                TrainingPlanAiStatus::Failed,
+                None,
+                notify,
+            )?;
+            return Ok(());
+        }
+    };
+
+    let started = Instant::now();
+    let request_handle = ai_state.submit(request);
+    let request_handle = match request_handle {
+        Ok(handle) => handle,
+        Err(error) => {
+            let status = if error.code == "model_not_installed" {
+                TrainingPlanAiStatus::NotAvailable
+            } else {
+                TrainingPlanAiStatus::Failed
+            };
+            persist_training_plan_ai_failure(
+                db_connection,
+                &job,
+                ai_error_details(&error),
+                status,
+                Some(elapsed_millis(started)),
+                notify,
+            )?;
+            return Ok(());
+        }
+    };
+
+    let runtime_request_id = request_handle.request_id.clone();
+    let request_is_current = {
+        let conn = db_connection.lock()
+            .map_err(|_| "Database lock was poisoned".to_string())?;
+        set_training_plan_ai_runtime_request(
+            &conn,
+            &job.training_plan_id,
+            &job.generation_id,
+            &runtime_request_id,
+        )?
+    };
+
+    // if the request is no longer the current one, cancel it
+    if !request_is_current {
+        let _ = ai_state.cancel_request(&runtime_request_id);
+        return Ok(());
+    }
+
+    // no database lock is held while the runtime loads or generates
+    let generation_result = match request_handle.result().await {
+        Ok(result) => result,
+        Err(error) => {
+            persist_training_plan_ai_failure(
+                db_connection,
+                &job,
+                ai_error_details(&error),
+                TrainingPlanAiStatus::Failed,
+                Some(elapsed_millis(started)),
+                notify,
+            )?;
+            return Ok(());
+        }
+    };
+
+    let output = match parse_training_plan_output_v1(&generation_result.text)
+        .map_err(|e| ai_error_details(&e))
+        .and_then(|output| validate_training_plan_ai_output(output, &job.prompt_input.deterministic_draft))
+    {
+        Ok(output) => output,
+        Err(error) => {
+            persist_training_plan_ai_failure(
+                db_connection,
+                &job,
+                error,
+                TrainingPlanAiStatus::Failed,
+                Some(elapsed_millis(started)),
+                notify,
+            )?;
+            return Ok(());
+        }
+    };
+
+    let completed_at = Utc::now().to_rfc3339();
+    let completed = {
+        let conn = db_connection.lock()
+            .map_err(|_| "Database lock was poisoned".to_string())?;
+        complete_training_plan_ai_enhancement(
+            &conn,
+            &job.training_plan_id,
+            &job.generation_id,
+            TrainingPlanAiCompletion {
+                output: &output,
+                completed_at: &completed_at,
+                latency_ms: elapsed_millis(started),
+                load_duration_ms: generation_result.load_duration_ms,
+                generation_duration_ms: generation_result.generation_duration_ms,
+                prompt_tokens: generation_result.prompt_tokens,
+                completion_tokens: generation_result.completion_tokens,
+            },
+        )?
+    };
+
+    if completed {
+        notify(&job.training_plan_id, TrainingPlanAiStatus::Completed);
+    }
+
+    Ok(())
+}
+
+/** Persists a training plan AI failure in the database and notifies the frontend. */
+fn persist_training_plan_ai_failure<F>(
+    db_connection: &Arc<Mutex<Connection>>,
+    job: &TrainingPlanAiJob,
+    error: AiErrorDetails,
+    status: TrainingPlanAiStatus,
+    latency_ms: Option<u64>,
+    notify: &F,
+) -> Result<(), String>
+where
+    F: Fn(&str, TrainingPlanAiStatus),
+{
+    let completed_at = Utc::now().to_rfc3339();
+    let updated = {
+        let conn = db_connection.lock()
+            .map_err(|_| "Database lock was poisoned".to_string())?;
+        fail_training_plan_ai_enhancement(
+            &conn,
+            &job.training_plan_id,
+            &job.generation_id,
+            status.clone(),
+            &error,
+            &completed_at,
+            latency_ms,
+        )?
+    };
+
+    if updated {
+        notify(&job.training_plan_id, status);
+    }
+
+    Ok(())
+}
+
+/** Emits a training plan AI status event to the frontend. */
+pub(crate) fn emit_training_plan_ai_status(
+    app_handle: &AppHandle,
+    training_plan_id: &str,
+    status: TrainingPlanAiStatus,
+) {
+    let _ = app_handle.emit(
+        TRAINING_PLAN_AI_STATUS_EVENT,
+        TrainingPlanAiStatusEvent {
+            training_plan_id: training_plan_id.to_string(),
+            status,
+        },
+    );
+}
+
+/** Returns the elapsed time in milliseconds since the given `Instant`. */
+fn elapsed_millis(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/** Converts an `AiEngineError` into `AiErrorDetails`. */
+fn ai_error_details(error: &AiEngineError) -> AiErrorDetails {
+    AiErrorDetails {
+        code: error.code.clone(),
+        message: error.message.clone(),
+        retryable: error.retryable,
+    }
+}
 
 // spawns an asynchronous task to check the progress of a workout
 pub(crate) fn spawn_workout_progress_check(app_handle: AppHandle, db_connection: Arc<Mutex<Connection>>, session: Session) {
@@ -271,6 +530,8 @@ pub fn get_training_plan_options(state: &AppState, game_id: String, car_class: S
         .collect())
 }
 
+// allow dead code for normal builds, because this function is only used for testing
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn generate_training_plan(
     state: &AppState,
     game_id: String,
@@ -279,6 +540,26 @@ pub fn generate_training_plan(
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
 ) -> Result<GeneratedTrainingPlan, String> {
+    generate_training_plan_with_ai_job(
+        state,
+        game_id,
+        car_class,
+        focus_metric_id,
+        coaching_style,
+        training_plan_intensity,
+    )
+    .map(|(generated, _)| generated)
+}
+
+/** Creates a training plan along with its associated AI job. */
+pub(crate) fn generate_training_plan_with_ai_job(
+    state: &AppState,
+    game_id: String,
+    car_class: String,
+    focus_metric_id: String,
+    coaching_style: CoachingStyle,
+    training_plan_intensity: TrainingIntensity,
+) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     if training_plan_intensity == TrainingIntensity::Dev && !cfg!(debug_assertions) {
         return Err("The dev training intensity is only available in debug builds".to_string());
     }
@@ -296,7 +577,40 @@ pub fn generate_training_plan(
     )
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn cancel_training_plan(state: &AppState, training_plan_id: String) -> Result<(), String> {
+    cancel_training_plan_internal(state, &training_plan_id).map(|_| ())
+}
+
+/** Cancels a training plan and its associated AI enhancement if present. */
+pub(crate) fn cancel_training_plan_with_ai(
+    state: &AppState,
+    ai_state: &LocalAiState,
+    training_plan_id: String,
+) -> Result<bool, String> {
+    let (runtime_request_id, enhancement_cancelled) =
+        cancel_training_plan_internal(state, &training_plan_id)?;
+
+    if let Some(request_id) = runtime_request_id {
+        // a request may have completed between the database update and this call,
+        // the generation/status guard still prevents its result from being saved
+        let _ = ai_state.cancel_request(&request_id);
+    }
+
+    Ok(enhancement_cancelled)
+}
+
+/**
+ * Cancels a training plan by the given training plan ID.
+ *
+ * # Returns
+ * A tuple containing the runtime request ID (if any) and a boolean indicating whether the
+ * associated AI enhancement was cancelled or not, or an error if the cancellation failed.
+*/
+fn cancel_training_plan_internal(
+    state: &AppState,
+    training_plan_id: &str,
+) -> Result<(Option<String>, bool), String> {
     let mut conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
@@ -305,7 +619,7 @@ pub fn cancel_training_plan(state: &AppState, training_plan_id: String) -> Resul
 
     // check the current status of the training plan to ensure it can be cancelled
     // if the status is "cancelled" or "finished", return an error indicating that the plan cannot be cancelled
-    let status = get_training_plan_status(&transaction, &training_plan_id)?;
+    let status = get_training_plan_status(&transaction, training_plan_id)?;
     match status.as_str() {
         "not started" | "in progress" => {}
         "cancelled" => {
@@ -328,13 +642,28 @@ pub fn cancel_training_plan(state: &AppState, training_plan_id: String) -> Resul
     // update the training plan status to "cancelled" and set the last updated timestamp to the current time
     // inside the transaction
     let current_time = Utc::now().to_rfc3339();
-    set_training_plan_cancelled(&transaction, &training_plan_id, &current_time)?;
+    set_training_plan_cancelled(&transaction, training_plan_id, &current_time)?;
+    let enhancement_was_pending = transaction
+        .query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM training_plan_ai_enhancements
+                WHERE training_plan_id = ?1 AND status = 'pending'
+             )",
+            [training_plan_id],
+            |row| row.get::<_, bool>(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let runtime_request_id = cancel_pending_training_plan_ai_enhancement(
+        &transaction,
+        training_plan_id,
+        &current_time,
+    )?;
 
     // commit the transaction on success to persist the changes to the database
     transaction.commit()
-        .map_err(|error| error.to_string())?;
+        .map_err(|e| e.to_string())?;
 
-    Ok(())
+    Ok((runtime_request_id, enhancement_was_pending))
 }
 
 pub fn mark_training_plan_result_seen(state: &AppState, training_plan_id: String) -> Result<(), String> {
@@ -357,8 +686,12 @@ pub fn mark_training_plan_result_seen(state: &AppState, training_plan_id: String
     )
 }
 
-// generates a new training plan and saves it to the database
-// this method also returns the generated training plan, weeks and workouts for immediate use in the frontend
+/**
+ * Generates a new training plan and saves it to the database.
+ *
+ * # Returns
+ * A tuple containing the generated training plan, weeks and workouts and the associated AI job.
+*/
 fn generate_and_save_training_plan(
     conn: &mut Connection,
     game_id: &String,
@@ -366,7 +699,7 @@ fn generate_and_save_training_plan(
     focus_metric_id: &str,
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
-) -> Result<GeneratedTrainingPlan, String> {
+) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     // start a database transaction to ensure that all inserts are atomic and can be rolled back in case of an error
     let transaction = conn.transaction()
         .map_err(|error| error.to_string())?;
@@ -445,19 +778,301 @@ fn generate_and_save_training_plan(
         coaching_style,
     );
 
+    let ai_context = get_training_plan_ai_context(
+        &transaction,
+        game_id,
+        car_class,
+        focus_metric_id,
+    )?;
+    let generation_id = Uuid::new_v4().to_string();
+    let prompt_input = build_training_plan_prompt_input(
+        &training_plan,
+        &weeks,
+        &workouts,
+        focus_metric.score,
+        focus_metric.confidence,
+        calculate_focus_metric_trend(&ai_context.focus_metric_samples),
+        ai_context.strengths,
+        ai_context.weaknesses,
+        layout_name,
+        coaching_style,
+        training_plan_intensity,
+    );
+
     // save the generated training plan, weeks and workouts to the database inside the transaction
     save_generated_training_plan(&transaction, &training_plan, &weeks, &workouts)?;
+
+    // save the AI enhancement metadata for the training plan
+    save_pending_training_plan_ai_enhancement(
+        &transaction,
+        &plan_id,
+        &generation_id,
+        local_model_id(),
+        local_model_revision(),
+        TRAINING_PLAN_PROMPT_VERSION,
+        &current_time,
+    )?;
 
     // commit the transaction on success to persist the changes to the database
     transaction.commit()
         .map_err(|error| error.to_string())?;
 
     // return the generated training plan, weeks and workouts for immediate use in the frontend
-    Ok(GeneratedTrainingPlan {
+    let generated_plan = GeneratedTrainingPlan {
         training_plan,
         weeks,
         workouts,
-    })
+    };
+    Ok((
+        generated_plan,
+        TrainingPlanAiJob {
+            training_plan_id: plan_id,
+            generation_id,
+            prompt_input,
+        },
+    ))
+}
+
+/**
+ * Constructs the prompt input required for generating a training plan based on the provided parameters.
+ */
+#[allow(clippy::too_many_arguments)]
+fn build_training_plan_prompt_input(
+    training_plan: &TrainingPlan,
+    weeks: &[TrainingWeek],
+    workouts: &[Workout],
+    focus_metric_score: i32,
+    focus_metric_confidence: f32,
+    trend: Option<String>,
+    recent_strengths: Vec<String>,
+    recent_weaknesses: Vec<String>,
+    track_name: Option<String>,
+    coaching_style: CoachingStyle,
+    intensity: TrainingIntensity,
+) -> TrainingPlanPromptInputV1 {
+    let draft_weeks = weeks
+        .iter()
+        .map(|week| TrainingWeekDraftV1 {
+            week_id: week.id.clone(),
+            week_number: week.week_number,
+            current_name: week.name.clone(),
+            current_description: week.description.clone(),
+            scheduled_start_date: week.scheduled_start_date.clone(),
+            scheduled_end_date: week.scheduled_end_date.clone(),
+            workouts: workouts
+                .iter()
+                .filter(|workout| workout.training_week_id == week.id)
+                .map(|workout| TrainingWorkoutDraftV1 {
+                    workout_id: workout.id.clone(),
+                    order_number: workout.order_number,
+                    current_name: workout.name.clone(),
+                    current_description: workout.description.clone(),
+                    duration_minutes: workout.duration,
+                    layout_id: workout.layout_id.clone(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    TrainingPlanPromptInputV1 {
+        focus_metric: TrainingFocusMetricV1 {
+            metric_id: training_plan.focus_metric_id.clone(),
+            score: focus_metric_score,
+            confidence: focus_metric_confidence,
+            trend,
+        },
+        recent_strengths,
+        recent_weaknesses,
+        game_id: training_plan.game_id.clone(),
+        track_name,
+        car_class: training_plan.car_class.clone(),
+        coaching_style: coaching_style_name(coaching_style).to_string(),
+        intensity: training_intensity_name(intensity).to_string(),
+        deterministic_draft: TrainingPlanDraftV1 {
+            plan_id: training_plan.id.clone(),
+            current_name: training_plan.name.clone(),
+            current_description: training_plan.description.clone(),
+            weeks: draft_weeks,
+        },
+    }
+}
+
+/** Returns the name of the coaching style as a static string. */
+fn coaching_style_name(style: CoachingStyle) -> &'static str {
+    match style {
+        CoachingStyle::Motivational => "motivational",
+        CoachingStyle::Balanced => "balanced",
+        CoachingStyle::Analytical => "analytical",
+    }
+}
+
+/** Returns the name of the training intensity as a static string. */
+fn training_intensity_name(intensity: TrainingIntensity) -> &'static str {
+    match intensity {
+        TrainingIntensity::Light => "light",
+        TrainingIntensity::Medium => "medium",
+        TrainingIntensity::Intense => "intense",
+        TrainingIntensity::Dev => "dev",
+    }
+}
+
+/** Calculates the current trend of the focus metric based on recent samples.
+ *
+ * # Returns
+ * A string representing the trend: `improving`, `declining`, or `stable`, or
+ * `None` if there are not enough samples to calculate a meaningful trend.
+ */
+fn calculate_focus_metric_trend(samples: &[structs::AnalysisMetrics]) -> Option<String> {
+    // at least 4 samples are required to calculate a meaningful trend
+    if samples.len() < 4 {
+        return None;
+    }
+
+    let midpoint = samples.len().div_ceil(2);
+    let newer = confidence_weighted_metric_average(&samples[..midpoint])?;
+    let older = confidence_weighted_metric_average(&samples[midpoint..])?;
+    let difference = newer - older;
+
+    Some(if difference >= TREND_IMPROVEMENT_THRESHOLD {
+        "improving"
+    } else if difference <= -TREND_IMPROVEMENT_THRESHOLD {
+        "declining"
+    } else {
+        "stable"
+    }
+    .to_string())
+}
+
+/**
+ * Calculates the confidence-weighted average of the focus metric from the given samples.
+ *
+ * # Returns
+ * The weighted average (weighted sum divided by confidence sum), or `None` if there are no valid samples.
+ */
+fn confidence_weighted_metric_average(samples: &[structs::AnalysisMetrics]) -> Option<f64> {
+    let (weighted_sum, confidence_sum) = samples
+        .iter()
+        .filter(|metric| metric.confidence.is_finite())
+        .fold((0.0, 0.0), |(weighted_sum, confidence_sum), metric| {
+            let confidence = f64::from(metric.confidence.clamp(0.0, 1.0));
+            (
+                weighted_sum + f64::from(metric.value) * confidence,
+                confidence_sum + confidence,
+            )
+        });
+
+    (confidence_sum > 0.0).then_some(weighted_sum / confidence_sum)
+}
+
+/**
+ * Validates the AI-generated training plan output against the draft.
+ *
+ * # Returns
+ * The provided `output` parameter if it passes all checks, or an `AiErrorDetails` if validation fails.
+ */
+fn validate_training_plan_ai_output(
+    mut output: TrainingPlanAiOutput,
+    draft: &TrainingPlanDraftV1,
+) -> Result<TrainingPlanAiOutput, AiErrorDetails> {
+    trim_and_validate_text(
+        &mut output.plan_name,
+        1,
+        120,
+        "plan name"
+    )?;
+    trim_and_validate_text(
+        &mut output.plan_description,
+        1,
+        2000,
+        "plan description",
+    )?;
+
+    if output.weeks.len() != draft.weeks.len() {
+        return Err(training_plan_validation_error(
+            "The AI response changed the number of training weeks.",
+        ));
+    }
+
+    let mut week_ids = HashSet::new();
+    let mut workout_ids = HashSet::new();
+    for (week, draft_week) in output.weeks.iter_mut().zip(&draft.weeks) {
+        if week.week_id != draft_week.week_id || !week_ids.insert(week.week_id.clone()) {
+            return Err(training_plan_validation_error(
+                "The AI response changed, reordered, or duplicated a training week ID.",
+            ));
+        }
+
+        trim_and_validate_text(
+            &mut week.description,
+            1,
+            1000,
+            "week description"
+        )?;
+        trim_and_validate_text(
+            &mut week.objective,
+            1,
+            1000,
+            "week objective"
+        )?;
+
+        if week.workouts.len() != draft_week.workouts.len() {
+            return Err(training_plan_validation_error(
+                "The AI response changed the number of workouts in a training week.",
+            ));
+        }
+
+        for (workout, draft_workout) in week.workouts.iter_mut().zip(&draft_week.workouts) {
+            if workout.workout_id != draft_workout.workout_id
+                || !workout_ids.insert(workout.workout_id.clone())
+            {
+                return Err(training_plan_validation_error(
+                    "The AI response changed, reordered, duplicated, or moved a workout ID.",
+                ));
+            }
+
+            trim_and_validate_text(
+                &mut workout.instructions,
+                1,
+                2000,
+                "workout instructions",
+            )?;
+            trim_and_validate_text(
+                &mut workout.success_criteria,
+                1,
+                500,
+                "workout success criteria",
+            )?;
+        }
+    }
+
+    Ok(output)
+}
+
+/** Trims the given text value and validates its length to be within the specified range. */
+fn trim_and_validate_text(
+    value: &mut String,
+    minimum: usize,
+    maximum: usize,
+    field_name: &str,
+) -> Result<(), AiErrorDetails> {
+    *value = value.trim().to_string();
+    let length = value.chars().count();
+    if length < minimum || length > maximum {
+        return Err(training_plan_validation_error(&format!(
+            "The AI {field_name} must be between {minimum} and {maximum} characters long."
+        )));
+    }
+
+    Ok(())
+}
+
+/** Creates an `AiErrorDetails` instance representing a training plan validation error with the given message. */
+fn training_plan_validation_error(message: &str) -> AiErrorDetails {
+    AiErrorDetails {
+        code: "validation_failed".to_string(),
+        message: message.to_string(),
+        retryable: true,
+    }
 }
 
 // generates the training weeks and workouts for the given training plan
@@ -1047,6 +1662,111 @@ mod tests {
     }
 
     #[test]
+    fn focus_metric_trend_uses_confidence_weighted_recent_halves() {
+        let samples = |values: &[(i32, f32)]| {
+            values
+                .iter()
+                .map(|(value, confidence)| AnalysisMetrics {
+                    metrics_type: "pace consistency".into(),
+                    value: *value,
+                    raw_value: None,
+                    unit: None,
+                    confidence: *confidence,
+                    sample_count: 1,
+                })
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(calculate_focus_metric_trend(&samples(&[(80, 1.0); 3])), None);
+        assert_eq!(
+            calculate_focus_metric_trend(&samples(&[
+                (70, 1.0),
+                (70, 1.0),
+                (60, 1.0),
+                (60, 1.0),
+            ]))
+            .as_deref(),
+            Some("improving")
+        );
+        assert_eq!(
+            calculate_focus_metric_trend(&samples(&[
+                (50, 1.0),
+                (50, 1.0),
+                (60, 1.0),
+                (60, 1.0),
+            ]))
+            .as_deref(),
+            Some("declining")
+        );
+        assert_eq!(
+            calculate_focus_metric_trend(&samples(&[
+                (62, 1.0),
+                (60, 0.5),
+                (60, 1.0),
+                (60, 0.5),
+            ]))
+            .as_deref(),
+            Some("stable")
+        );
+    }
+
+    #[test]
+    fn training_plan_ai_output_is_trimmed_and_requires_the_exact_draft_hierarchy() {
+        let draft = TrainingPlanDraftV1 {
+            plan_id: "plan-1".into(),
+            current_name: "Plan".into(),
+            current_description: None,
+            weeks: vec![TrainingWeekDraftV1 {
+                week_id: "week-1".into(),
+                week_number: 1,
+                current_name: "Week".into(),
+                current_description: None,
+                scheduled_start_date: "2026-01-01".into(),
+                scheduled_end_date: "2026-01-07".into(),
+                workouts: vec![TrainingWorkoutDraftV1 {
+                    workout_id: "workout-1".into(),
+                    order_number: 1,
+                    current_name: "Workout".into(),
+                    current_description: None,
+                    duration_minutes: 20,
+                    layout_id: None,
+                }],
+            }],
+        };
+        let output = TrainingPlanAiOutput {
+            plan_name: "  Personal plan  ".into(),
+            plan_description: "  Description  ".into(),
+            weeks: vec![crate::structs::TrainingPlanAiWeekEnhancement {
+                week_id: "week-1".into(),
+                description: "  Week description  ".into(),
+                objective: "  Objective  ".into(),
+                workouts: vec![crate::structs::TrainingPlanAiWorkoutEnhancement {
+                    workout_id: "workout-1".into(),
+                    instructions: "  Instructions  ".into(),
+                    success_criteria: "  Complete five clean laps  ".into(),
+                }],
+            }],
+        };
+
+        let validated = validate_training_plan_ai_output(output.clone(), &draft).unwrap();
+        assert_eq!(validated.plan_name, "Personal plan");
+        assert_eq!(validated.weeks[0].workouts[0].instructions, "Instructions");
+
+        let mut wrong_id = output.clone();
+        wrong_id.weeks[0].workouts[0].workout_id = "other".into();
+        assert_eq!(
+            validate_training_plan_ai_output(wrong_id, &draft)
+                .unwrap_err()
+                .code,
+            "validation_failed"
+        );
+
+        let mut empty_text = output;
+        empty_text.weeks[0].objective = "   ".into();
+        assert!(validate_training_plan_ai_output(empty_text, &draft).is_err());
+    }
+
+    #[test]
     fn metric_display_and_training_options_cover_known_and_fallback_names() {
         assert_eq!(get_metric_id("pace consistency"), "pace_consistency");
         assert_eq!(display_metric_name("pace consistency"), "Pace consistency");
@@ -1133,6 +1853,13 @@ mod tests {
         assert!(generated.workouts.iter().all(|workout| workout.duration == 5));
         assert_eq!(generated.workouts[0].layout_id.as_deref(), Some(TEST_LAYOUT_ID));
         assert_eq!(generated.training_plan.focus_metric_baseline_score, Some(35));
+        let enhancement = query::training::get_training_plan_ai_enhancement(
+            &state,
+            generated.training_plan.id.clone(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(enhancement.status, TrainingPlanAiStatus::Pending);
 
         let error = generate_training_plan(
             &state,

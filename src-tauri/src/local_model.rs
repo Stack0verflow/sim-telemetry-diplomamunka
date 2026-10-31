@@ -388,6 +388,11 @@ pub(crate) fn local_model_id() -> &'static str {
     MODEL_ID
 }
 
+/** Returns the source revision of the local AI model. */
+pub(crate) fn local_model_revision() -> &'static str {
+    MODEL_REVISION
+}
+
 /** Returns the path to the installed local AI model. */
 pub(crate) fn installed_model_path(
     app_handle: &AppHandle,

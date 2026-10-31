@@ -1,10 +1,20 @@
 <div class="training-card">
-    @if (!trainingProgress.training_plan || !trainingProgress.training_week) {
+    @if (!trainingProgress || !trainingProgress.training_plan || !trainingProgress.training_week) {
         @if (finishedPlanReview) {
             <section class="training-plan-review">
                 <div class="training-card-title">
                     <mat-icon fontSet="material-icons-outlined">emoji_events</mat-icon>
                     <h3 class="font-main text-no-margin text-normal">{{ finishedPlanReview.plan.name }}</h3>
+                    @if (showAiEnhancementStatus) {
+                        <span
+                            class="ai-status font-label"
+                            [class.ai-enhanced]="aiEnhancementStatus === 'completed'"
+                            [class.personalizing]="aiEnhancementStatus === 'pending'"
+                            [title]="getAiEnhancementTitleText()"
+                        >
+                            {{ getAiEnhancementLabel() }}
+                        </span>
+                    }
                 </div>
 
                 <p class="font-small text-secondary">{{ finishedPlanReview.summary }}</p>
@@ -51,6 +61,13 @@
                                 <span class="font-small text-secondary">{{ week.scheduled_start_date }} - {{ week.scheduled_end_date }}</span>
                             </div>
 
+                            @if (week.description) {
+                                <p class="font-label text-secondary">{{ week.description }}</p>
+                            }
+                            @if (week.ai_objective) {
+                                <p class="font-label"><span class="text-bold">Suggested focus:</span> {{ week.ai_objective }}</p>
+                            }
+
                             <div class="review-workouts">
                                 @for (workout of getReviewWorkoutsForWeek(week.id); track workout.id) {
                                     <div class="review-workout">
@@ -59,7 +76,15 @@
                                         } @else {
                                             <mat-icon fontSet="material-icons-outlined" class="skipped">cancel</mat-icon>
                                         }
-                                        <span class="font-small" [class.text-secondary]="workout.status !== 'finished'">{{ workout.name }}</span>
+                                        <div>
+                                            <span class="font-small" [class.text-secondary]="workout.status !== 'finished'">{{ workout.name }}</span>
+                                            @if (workout.description) {
+                                                <p class="font-label text-secondary text-no-margin">{{ workout.description }}</p>
+                                            }
+                                            @if (workout.ai_success_criteria) {
+                                                <p class="font-label text-no-margin"><span class="text-bold">Target:</span> {{ workout.ai_success_criteria }}</p>
+                                            }
+                                        </div>
                                     </div>
                                 }
                             </div>
@@ -112,7 +137,7 @@
                 (click)="confirmTrainingPlan()"
             >Generate plan</button>
         }
-    } @else {
+    } @else if (trainingProgress; as currentTrainingProgress) {
         @if (showCancelButton) {
             <button
                 id="cancel-plan-button"
@@ -124,28 +149,41 @@
 
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <h3 class="font-main text-no-margin text-normal">{{ trainingProgress.training_plan.name }}</h3>
+            <h3 class="font-main text-no-margin text-normal">{{ currentTrainingProgress.training_plan.name }}</h3>
+            @if (showAiEnhancementStatus) {
+                <span
+                    class="ai-status font-label"
+                    [class.ai-enhanced]="aiEnhancementStatus === 'completed'"
+                    [class.personalizing]="aiEnhancementStatus === 'pending'"
+                    [title]="getAiEnhancementTitleText()"
+                >
+                    {{ getAiEnhancementLabel() }}
+                </span>
+            }
         </div>
 
-        @if (trainingProgress.training_plan.description) {
-            <p class="font-small text-secondary">{{ trainingProgress.training_plan.description }}</p>
+        @if (currentTrainingProgress.training_plan.description) {
+            <p class="font-small text-secondary">{{ currentTrainingProgress.training_plan.description }}</p>
         }
 
         <hr/>
 
         <div class="training-card-title">
             <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>
-            <h3 class="font-small text-no-margin text-normal">{{ trainingProgress.training_week.name }}</h3>
+            <h3 class="font-small text-no-margin text-normal">{{ currentTrainingProgress.training_week.name }}</h3>
         </div>
 
-        @if (trainingProgress.training_week.description) {
-            <p class="font-label text-secondary">{{ trainingProgress.training_week.description }}</p>
+        @if (currentTrainingProgress.training_week.description) {
+            <p class="font-label text-secondary">{{ currentTrainingProgress.training_week.description }}</p>
+        }
+        @if (currentTrainingProgress.training_week.ai_objective) {
+            <p class="font-label"><span class="text-bold">Suggested focus:</span> {{ currentTrainingProgress.training_week.ai_objective }}</p>
         }
 
         <div class="training-progress">
             <div>
                 <p class="font-label">Workout Progress</p>
-                <p class="font-label">{{ getCompletedWorkoutsCount() }} of {{ trainingProgress.workouts.length }} completed</p>
+                <p class="font-label">{{ getCompletedWorkoutsCount() }} of {{ currentTrainingProgress.workouts.length }} completed</p>
             </div>
             <mat-progress-bar mode="determinate" [value]="getProgressBarValue()"></mat-progress-bar>
         </div>
@@ -158,17 +196,24 @@
         ></app-workout-card>
 
         @if (showAllWorkouts) {
-            <h4 class="font-small text-normal">Workouts this week:</h4>
+            <h4 class="font-small text-secondary text-normal">Workouts this week:</h4>
             <div class="workout-list">
-                @for (workout of trainingProgress.workouts; track $index) {
+                @for (workout of currentTrainingProgress.workouts; track $index) {
                     <div class="workout">
                         @if (workout.status === 'finished') {
-                            <mat-icon fontSet="material-icons-outlined" class="finished">check_circle</mat-icon>
-                            <p class="font-small text-secondary">{{ workout.name }}</p>
+                            <mat-icon fontSet="material-icons-outlined" class="workout-icon finished">check_circle</mat-icon>
                         } @else {
-                            <mat-icon fontSet="material-icons-outlined" class="not-started">schedule</mat-icon>
-                            <p class="font-small">{{ workout.name }}</p>
+                            <mat-icon fontSet="material-icons-outlined" class="workout-icon not-started">schedule</mat-icon>
                         }
+                        <div>
+                            <p class="font-small text-no-margin" [class.text-secondary]="workout.status === 'finished'">{{ workout.name }}</p>
+                            @if (workout.description) {
+                                <p class="font-label text-secondary text-no-margin">{{ workout.description }}</p>
+                            }
+                            @if (workout.ai_success_criteria) {
+                                <p class="font-label text-no-margin"><span class="text-bold">Target:</span> {{ workout.ai_success_criteria }}</p>
+                            }
+                        </div>
                     </div>
                 }
             </div>

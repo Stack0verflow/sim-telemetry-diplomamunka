@@ -1,6 +1,9 @@
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::structs::{AnalysisFeedback, AnalysisMetrics};
+use crate::structs::{
+    AnalysisFeedback, AnalysisMetrics, TrainingPlanAiOutput,
+    TrainingPlanAiWeekEnhancement, TrainingPlanAiWorkoutEnhancement,
+};
 
 use super::{
     AiEngineError, AiGenerationRequest, AiMessage, AiPromptContract, AiPurpose, AiReasoningMode,
@@ -189,7 +192,7 @@ pub(crate) struct AnalysisPromptOutputV1 {
     pub prioritized_actions: Vec<AnalysisCoachingActionV1>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TrainingFocusMetricV1 {
     pub metric_id: String,
     pub score: i32,
@@ -197,7 +200,7 @@ pub(crate) struct TrainingFocusMetricV1 {
     pub trend: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TrainingWorkoutDraftV1 {
     pub workout_id: String,
     pub order_number: i32,
@@ -207,7 +210,7 @@ pub(crate) struct TrainingWorkoutDraftV1 {
     pub layout_id: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TrainingWeekDraftV1 {
     pub week_id: String,
     pub week_number: i32,
@@ -218,7 +221,7 @@ pub(crate) struct TrainingWeekDraftV1 {
     pub workouts: Vec<TrainingWorkoutDraftV1>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TrainingPlanDraftV1 {
     pub plan_id: String,
     pub current_name: String,
@@ -226,7 +229,7 @@ pub(crate) struct TrainingPlanDraftV1 {
     pub weeks: Vec<TrainingWeekDraftV1>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub(crate) struct TrainingPlanPromptInputV1 {
     pub focus_metric: TrainingFocusMetricV1,
     pub recent_strengths: Vec<String>,
@@ -239,31 +242,10 @@ pub(crate) struct TrainingPlanPromptInputV1 {
     pub deterministic_draft: TrainingPlanDraftV1,
 }
 
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TrainingWorkoutPersonalizationV1 {
-    pub workout_id: String,
-    pub instructions: String,
-    pub success_criteria: String,
-}
-
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TrainingWeekPersonalizationV1 {
-    pub week_id: String,
-    pub description: String,
-    pub objective: String,
-    pub workouts: Vec<TrainingWorkoutPersonalizationV1>,
-}
-
-/** The customized training plan output for version 1. */
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct TrainingPlanPromptOutputV1 {
-    pub plan_name: String,
-    pub plan_description: String,
-    pub weeks: Vec<TrainingWeekPersonalizationV1>,
-}
+// type aliases for training plan enhancements
+pub(crate) type TrainingWorkoutPersonalizationV1 = TrainingPlanAiWorkoutEnhancement;
+pub(crate) type TrainingWeekPersonalizationV1 = TrainingPlanAiWeekEnhancement;
+pub(crate) type TrainingPlanPromptOutputV1 = TrainingPlanAiOutput;
 
 /**
  * Builds a health check request for version 1.

@@ -1,12 +1,14 @@
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, types::Type, Connection, OptionalExtension, Row};
 use std::collections::{HashMap, HashSet};
 use chrono::{Duration, Utc};
 
 use crate::structs;
 use structs::{
-    AnalysisFeedback, AnalysisFeedbackGroup, AppState,
+    AiErrorDetails, AnalysisFeedback, AnalysisFeedbackGroup, AnalysisMetrics, AppState,
     RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
-    DailyChallenge, TrainingPlan, TrainingWeek, Workout, PendingWorkout
+    DailyChallenge, PendingWorkout, TrainingPlan, TrainingPlanAiEnhancement,
+    TrainingPlanAiOutput, TrainingPlanAiProvenance, TrainingPlanAiStatus,
+    TrainingWeek, Workout,
 };
 
 use crate::training;
@@ -24,6 +26,9 @@ const CONSISTENCY_METRICS: [&str; 3] = [
     "braking consistency",
     "racing line consistency",
 ];
+
+/** Columns for the training plan AI enhancements table */
+const TRAINING_PLAN_AI_COLUMNS: &str = "training_plan_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, prompt_version, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -154,6 +159,296 @@ pub fn get_all_daily_challenges(state: &AppState) -> Result<Vec<DailyChallenge>,
     Ok(daily_challenges)
 }
 
+pub fn get_all_training_plan_ai_enhancements(
+    state: &AppState,
+) -> Result<Vec<TrainingPlanAiEnhancement>, String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    let mut statement = conn
+        .prepare(&format!(
+            "SELECT {TRAINING_PLAN_AI_COLUMNS} FROM training_plan_ai_enhancements ORDER BY requested_at"
+        ))
+        .map_err(|e| e.to_string())?;
+
+    let enhancements = statement
+        .query_map([], training_plan_ai_enhancement_from_row)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(enhancements)
+}
+
+/** Retrieves a specific training plan AI enhancement by its training plan ID. */
+pub fn get_training_plan_ai_enhancement(
+    state: &AppState,
+    training_plan_id: String,
+) -> Result<Option<TrainingPlanAiEnhancement>, String> {
+    let conn = state.db_connection.lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    get_training_plan_ai_enhancement_by_id(&conn, &training_plan_id)
+}
+
+pub(crate) fn get_training_plan_ai_enhancement_by_id(
+    conn: &Connection,
+    training_plan_id: &str,
+) -> Result<Option<TrainingPlanAiEnhancement>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {TRAINING_PLAN_AI_COLUMNS} FROM training_plan_ai_enhancements WHERE training_plan_id = ?1"
+        ),
+        [training_plan_id],
+        training_plan_ai_enhancement_from_row,
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+/** Converts a database row into a `TrainingPlanAiEnhancement` instance. */
+fn training_plan_ai_enhancement_from_row(
+    row: &Row<'_>,
+) -> rusqlite::Result<TrainingPlanAiEnhancement> {
+    let status_text = row.get::<_, String>(1)?;
+    let status = TrainingPlanAiStatus::try_from(status_text.as_str())
+        .map_err(|e| invalid_stored_ai_value(1, e))?;
+
+    let output_json = row.get::<_, Option<String>>(4)?;
+    let output = output_json
+        .as_deref()
+        .map(|json| {
+            serde_json::from_str::<TrainingPlanAiOutput>(json)
+                .map_err(|e| invalid_stored_ai_value(4, e.to_string()))
+        })
+        .transpose()?;
+
+    let error_json = row.get::<_, Option<String>>(5)?;
+    let error = error_json
+        .as_deref()
+        .map(|json| {
+            serde_json::from_str::<AiErrorDetails>(json)
+                .map_err(|e| invalid_stored_ai_value(5, e.to_string()))
+        })
+        .transpose()?;
+
+    Ok(TrainingPlanAiEnhancement {
+        training_plan_id: row.get(0)?,
+        status,
+        generation_id: row.get(2)?,
+        runtime_request_id: row.get(3)?,
+        output,
+        error,
+        provenance: TrainingPlanAiProvenance {
+            model_id: row.get(6)?,
+            model_revision: row.get(7)?,
+            prompt_version: row.get(8)?,
+            requested_at: row.get(9)?,
+            completed_at: row.get(10)?,
+            latency_ms: optional_u64(row, 11)?,
+            load_duration_ms: optional_u64(row, 12)?,
+            generation_duration_ms: optional_u64(row, 13)?,
+            prompt_tokens: optional_u32(row, 14)?,
+            completion_tokens: optional_u32(row, 15)?,
+        },
+    })
+}
+
+/** Returns a `rusqlite::Error` indicating an invalid stored AI value at the given column index. */
+fn invalid_stored_ai_value(index: usize, message: String) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        index,
+        Type::Text,
+        Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, message)),
+    )
+}
+
+/** Returns an `Option<u64>` from the given row and column index, handling conversion from `i64`. */
+fn optional_u64(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u64>> {
+    row.get::<_, Option<i64>>(index)?
+        .map(|value| {
+            u64::try_from(value)
+                .map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+        })
+        .transpose()
+}
+
+/** Returns an `Option<u32>` from the given row and column index, handling conversion from `i64`. */
+fn optional_u32(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u32>> {
+    row.get::<_, Option<i64>>(index)?
+        .map(|value| {
+            u32::try_from(value)
+                .map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+        })
+        .transpose()
+}
+
+pub(crate) fn save_pending_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    model_id: &str,
+    model_revision: &str,
+    prompt_version: &str,
+    requested_at: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO training_plan_ai_enhancements (
+            training_plan_id, status, generation_id, model_id, model_revision,
+            prompt_version, requested_at
+         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6)",
+        params![
+            training_plan_id,
+            generation_id,
+            model_id,
+            model_revision,
+            prompt_version,
+            requested_at,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/**
+ * Sets the runtime request ID for a pending training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn set_training_plan_ai_runtime_request(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    runtime_request_id: &str,
+) -> Result<bool, String> {
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET runtime_request_id = ?3
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![training_plan_id, generation_id, runtime_request_id],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/** Represents the completion details of a training plan AI enhancement. */
+pub(crate) struct TrainingPlanAiCompletion<'a> {
+    pub output: &'a TrainingPlanAiOutput,
+    pub completed_at: &'a str,
+    pub latency_ms: u64,
+    pub load_duration_ms: u64,
+    pub generation_duration_ms: u64,
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+}
+
+/**
+ * Saves the output and completion details of a training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn complete_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    completion: TrainingPlanAiCompletion<'_>,
+) -> Result<bool, String> {
+    let output_json = serde_json::to_string(completion.output)
+        .map_err(|e| e.to_string())?;
+    let latency_ms = sql_i64(completion.latency_ms);
+    let load_duration_ms = sql_i64(completion.load_duration_ms);
+    let generation_duration_ms = sql_i64(completion.generation_duration_ms);
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'completed', output_json = ?3, error_json = NULL,
+             completed_at = ?4, latency_ms = ?5, load_duration_ms = ?6,
+             generation_duration_ms = ?7, prompt_tokens = ?8, completion_tokens = ?9
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![
+            training_plan_id,
+            generation_id,
+            output_json,
+            completion.completed_at,
+            latency_ms,
+            load_duration_ms,
+            generation_duration_ms,
+            completion.prompt_tokens,
+            completion.completion_tokens,
+        ],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/**
+ * Saves the error details of a failed training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn fail_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    status: TrainingPlanAiStatus,
+    error: &AiErrorDetails,
+    completed_at: &str,
+    latency_ms: Option<u64>,
+) -> Result<bool, String> {
+    if !matches!(status, TrainingPlanAiStatus::Failed | TrainingPlanAiStatus::NotAvailable) {
+        return Err("AI enhancement failures must use a failure status".to_string());
+    }
+
+    let error_json = serde_json::to_string(error).map_err(|e| e.to_string())?;
+    let latency_ms = latency_ms.map(sql_i64);
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = ?3, error_json = ?4, completed_at = ?5, latency_ms = ?6
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![
+            training_plan_id,
+            generation_id,
+            status.as_str(),
+            error_json,
+            completed_at,
+            latency_ms,
+        ],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/** Converts a `u64` value to `i64`, clamping to `i64::MAX` if necessary. */
+fn sql_i64(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/**
+ * Cancels a pending training plan AI enhancement.
+ * Returns the runtime request ID if it exists, or `None` otherwise.
+*/
+pub(crate) fn cancel_pending_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    completed_at: &str,
+) -> Result<Option<String>, String> {
+    let runtime_request_id = conn
+        .query_row(
+            "SELECT runtime_request_id FROM training_plan_ai_enhancements
+             WHERE training_plan_id = ?1 AND status = 'pending'",
+            [training_plan_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .flatten();
+
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'cancelled', completed_at = ?2
+         WHERE training_plan_id = ?1 AND status = 'pending'",
+        params![training_plan_id, completed_at],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(runtime_request_id)
+}
+
 pub fn get_overall_feedbacks(state: &AppState, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
     let conn = state.db_connection.lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
@@ -222,6 +517,49 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Optio
             Ok(RecentSessionMetrics { metrics })
         })
         .collect()
+}
+
+/** Represents the context required for generating a training plan using AI. */
+pub(crate) struct TrainingPlanAiContext {
+    pub focus_metric_samples: Vec<AnalysisMetrics>,
+    pub strengths: Vec<String>,
+    pub weaknesses: Vec<String>,
+}
+
+/** Generates the AI context required for creating a training plan based on recent session metrics. */
+pub(crate) fn get_training_plan_ai_context(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+    focus_metric_id: &str,
+) -> Result<TrainingPlanAiContext, String> {
+    let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
+    let metric_name = focus_metric_id.replace('_', " ");
+    let focus_metric_samples = sessions
+        .iter()
+        .filter_map(|session| {
+            session.metrics
+                .iter()
+                .find(|metric| metric.metrics_type == metric_name)
+                .cloned()
+        })
+        .take(6)
+        .collect();
+    let feedback = aggregate_overall_feedback(&sessions, FeedbackDetailLevel::Balanced);
+
+    Ok(TrainingPlanAiContext {
+        focus_metric_samples,
+        strengths: feedback.strengths
+            .into_iter()
+            .take(3)
+            .map(|item| item.message)
+            .collect(),
+        weaknesses: feedback.weaknesses
+            .into_iter()
+            .take(3)
+            .map(|item| item.message)
+            .collect(),
+    })
 }
 
 // returns the metrics that can be used as training plan options for the given game and car class
@@ -1015,6 +1353,75 @@ mod tests {
         assert!(get_all_training_weeks(&missing).is_err());
         assert!(get_all_workouts(&missing).is_err());
         assert!(get_all_daily_challenges(&missing).is_err());
+    }
+
+    #[test]
+    fn training_plan_ai_records_round_trip_and_reject_malformed_json() {
+        let connection = database_with_connection();
+        let plan = make_training_plan("plan-ai");
+
+        save_generated_training_plan(&connection, &plan, &[], &[]).unwrap();
+        save_pending_training_plan_ai_enhancement(
+            &connection,
+            "plan-ai",
+            "generation-1",
+            "model-1",
+            "revision-1",
+            "training_plan.v1",
+            "2026-01-01T00:00:00Z",
+        )
+        .unwrap();
+
+        let state = state_with_connection(connection);
+        let pending = get_training_plan_ai_enhancement(&state, "plan-ai".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(pending.status, TrainingPlanAiStatus::Pending);
+        assert_eq!(get_all_training_plan_ai_enhancements(&state).unwrap().len(), 1);
+        assert!(get_training_plan_ai_enhancement(&state, "missing".into())
+            .unwrap()
+            .is_none());
+
+        let stale_output = TrainingPlanAiOutput {
+            plan_name: "Stale".into(),
+            plan_description: "Must not be stored".into(),
+            weeks: vec![],
+        };
+        assert!(!complete_training_plan_ai_enhancement(
+            &state.db_connection.lock().unwrap(),
+            "plan-ai",
+            "stale-generation",
+            TrainingPlanAiCompletion {
+                output: &stale_output,
+                completed_at: "2026-01-01T00:00:01Z",
+                latency_ms: 1,
+                load_duration_ms: 0,
+                generation_duration_ms: 1,
+                prompt_tokens: 1,
+                completion_tokens: 1,
+            },
+        )
+        .unwrap());
+        assert_eq!(
+            get_training_plan_ai_enhancement(&state, "plan-ai".into())
+                .unwrap()
+                .unwrap()
+                .status,
+            TrainingPlanAiStatus::Pending
+        );
+
+        state.db_connection.lock()
+            .unwrap()
+            .execute(
+                "UPDATE training_plan_ai_enhancements
+                 SET status = 'completed', output_json = 'not-json'
+                 WHERE training_plan_id = 'plan-ai'",
+                [],
+            )
+            .unwrap();
+        assert!(get_training_plan_ai_enhancement(&state, "plan-ai".into())
+            .unwrap_err()
+            .contains("column 2"));
     }
 
     #[test]

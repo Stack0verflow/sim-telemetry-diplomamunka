@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Selector } from '../../shared/elements/selector/selector';
 import { Game } from '../../shared/interfaces/Game';
 import { Game as GameService } from '../../shared/services/game';
@@ -30,6 +30,13 @@ import {
 import { Car } from '../../shared/interfaces/Car';
 import { Car as CarService } from '../../shared/services/car';
 import { environment } from '../../../environments/environment';
+import { UnlistenFn } from '@tauri-apps/api/event';
+import {
+    TrainingPlanAiEnhancement,
+    TrainingPlanAiStatus,
+    TrainingPlanAiWeekEnhancement,
+    TrainingPlanAiWorkoutEnhancement,
+} from '../../shared/interfaces/TrainingPlanAiEnhancement';
 
 @Component({
     selector: 'app-training',
@@ -45,13 +52,14 @@ import { environment } from '../../../environments/environment';
     templateUrl: './training.html',
     styleUrl: './training.scss',
 })
-export class Training implements OnInit {
+export class Training implements OnInit, OnDestroy {
     games: Game[] = [];
     cars: Car[] = [];
     sessions: Session[] = [];
     trainingPlans: TrainingPlan[] = [];
     trainingWeeks: TrainingWeek[] = [];
     workouts: Workout[] = [];
+    trainingPlanAiEnhancements: TrainingPlanAiEnhancement[] = [];
 
     strengthFeedbacks: AnalysisFeedback[] = [];
     weaknessFeedbacks: AnalysisFeedback[] = [];
@@ -62,6 +70,8 @@ export class Training implements OnInit {
     selectedCarClass: string = '';
     feedbackRequestId: number = 0;
     feedbackDetailLevel: FeedbackDetail;
+    private aiStatusUnlisten: UnlistenFn | null = null;
+    private destroyed = false;
 
     constructor(
         private gameService: GameService,
@@ -75,10 +85,31 @@ export class Training implements OnInit {
     }
 
     async ngOnInit(): Promise<void> {
+        try {
+            this.aiStatusUnlisten =
+                await this.trainingService.listenToTrainingPlanAiStatusChanges(
+                    (event) => {
+                        void this.refreshTrainingPlanAiEnhancement(
+                            event.training_plan_id,
+                        );
+                    },
+                );
+        } catch (error) {
+            console.error(
+                'Failed to listen for training plan AI status changes:',
+                error,
+            );
+        }
         await this.loadInitialData();
         this.selectedGame = this.getFavoriteGame();
         this.selectedCarClass = this.getPreferredCarClass();
         await this.updateFeedbacks();
+    }
+
+    ngOnDestroy(): void {
+        this.destroyed = true;
+        this.aiStatusUnlisten?.();
+        this.aiStatusUnlisten = null;
     }
 
     async loadInitialData(): Promise<void> {
@@ -87,6 +118,7 @@ export class Training implements OnInit {
             this.cars,
             this.sessions,
             this.trainingPlans,
+            this.trainingPlanAiEnhancements,
             this.trainingWeeks,
             this.workouts,
             this.dailyChallenges,
@@ -95,6 +127,7 @@ export class Training implements OnInit {
             this.carService.getAllCars(),
             this.sessionService.getAllSessions(),
             this.trainingService.getAllTrainingPlans(),
+            this.trainingService.getAllTrainingPlanAiEnhancements(),
             this.trainingService.getAllTrainingWeeks(),
             this.trainingService.getAllWorkouts(),
             this.trainingService.getAllDailyChallenges(),
@@ -228,15 +261,19 @@ export class Training implements OnInit {
         this.tipsFeedbacks = [];
     }
 
-    getCurrentTrainingProgress(): TrainingProgress {
+    getCurrentTrainingProgress(): TrainingProgress | null {
         const selectedGameId = this.getSelectedGameId();
 
-        const trainingPlan: TrainingPlan = this.trainingPlans.find(
+        const trainingPlan = this.trainingPlans.find(
             (p) =>
                 p.game_id === selectedGameId &&
                 p.car_class === this.selectedCarClass &&
                 (p.status === 'not started' || p.status === 'in progress'),
-        )!;
+        );
+
+        if (!trainingPlan) {
+            return null;
+        }
 
         const planWeeks = this.trainingWeeks
             .filter((w) => w.training_id === trainingPlan?.id)
@@ -250,11 +287,11 @@ export class Training implements OnInit {
             .filter((w) => w.training_week_id === currentWeek?.id)
             .sort((left, right) => left.order_number - right.order_number);
 
-        return {
-            training_plan: trainingPlan,
-            training_week: currentWeek,
-            workouts: workouts,
-        };
+        return this.overlayTrainingPlanAiEnhancement(
+            trainingPlan,
+            currentWeek,
+            workouts,
+        );
     }
 
     // returns the latest finished training plan review that has not been marked as seen
@@ -322,10 +359,16 @@ export class Training implements OnInit {
                 ? null
                 : finalScore - baselineScore;
 
-        return {
-            plan: latestFinishedPlan,
-            weeks,
+        const enhanced = this.overlayTrainingPlanAiEnhancement(
+            latestFinishedPlan,
+            weeks[0],
             workouts,
+        );
+
+        return {
+            plan: enhanced.training_plan,
+            weeks: this.overlayTrainingWeeks(latestFinishedPlan.id, weeks),
+            workouts: enhanced.workouts,
             score_difference: scoreDifference,
             summary: this.getTrainingPlanReviewSummary(
                 latestFinishedPlan.focus_metric_id,
@@ -493,6 +536,9 @@ export class Training implements OnInit {
                 ),
                 ...generatedPlan.workouts,
             ];
+            void this.refreshTrainingPlanAiEnhancement(
+                generatedPlan.training_plan.id,
+            );
         } catch (error) {
             console.error('Failed to generate training plan:', error);
         }
@@ -510,5 +556,171 @@ export class Training implements OnInit {
         } catch (error) {
             console.error('Failed to cancel training plan:', error);
         }
+    }
+
+    getTrainingPlanAiStatus(
+        trainingPlanId: string | undefined,
+    ): TrainingPlanAiStatus | null {
+        if (!trainingPlanId) {
+            return null;
+        }
+
+        return (
+            this.trainingPlanAiEnhancements.find(
+                (enhancement) =>
+                    enhancement.training_plan_id === trainingPlanId,
+            )?.status ?? null
+        );
+    }
+
+    /**
+     * Returns the AI enhancement status for the currently displayed training plan.
+     */
+    getDisplayedTrainingPlanAiStatus(): TrainingPlanAiStatus | null {
+        const selectedGameId = this.getSelectedGameId();
+        const displayedPlan = this.trainingPlans
+            .filter(
+                (plan) =>
+                    plan.game_id === selectedGameId &&
+                    plan.car_class === this.selectedCarClass &&
+                    (plan.status === 'not started' ||
+                        plan.status === 'in progress' ||
+                        (plan.status === 'finished' && !plan.is_result_seen)),
+            )
+            .sort(
+                (left, right) =>
+                    this.getTrainingPlanEndTime(right) -
+                    this.getTrainingPlanEndTime(left),
+            )[0];
+
+        return this.getTrainingPlanAiStatus(displayedPlan?.id);
+    }
+
+    private async refreshTrainingPlanAiEnhancement(
+        trainingPlanId: string,
+    ): Promise<void> {
+        try {
+            const enhancement =
+                await this.trainingService.getTrainingPlanAiEnhancement(
+                    trainingPlanId,
+                );
+
+            if (this.destroyed) {
+                return;
+            }
+
+            // replace only the enhancement for the specified training plan
+            this.trainingPlanAiEnhancements = [
+                ...this.trainingPlanAiEnhancements.filter(
+                    (item) => item.training_plan_id !== trainingPlanId,
+                ),
+                ...(enhancement ? [enhancement] : []),
+            ];
+        } catch (error) {
+            console.error(
+                `Failed to refresh AI enhancement for training plan '${trainingPlanId}':`,
+                error,
+            );
+        }
+    }
+
+    /** Overlays the AI enhancement data on top of the original training plan data if available. */
+    private overlayTrainingPlanAiEnhancement(
+        trainingPlan: TrainingPlan,
+        currentWeek: TrainingWeek,
+        workouts: Workout[],
+    ): TrainingProgress {
+        const output = this.trainingPlanAiEnhancements.find(
+            (item) =>
+                item.training_plan_id === trainingPlan.id &&
+                item.status === 'completed' &&
+                item.output,
+        )?.output;
+
+        // if there is no AI enhancement output or no training plan,
+        // return the original data
+        if (!output || !trainingPlan) {
+            return {
+                training_plan: trainingPlan,
+                training_week: currentWeek,
+                workouts,
+            };
+        }
+
+        const weekEnhancements = new Map(
+            output.weeks.map((week) => [week.week_id, week]),
+        );
+        const workoutEnhancements = new Map(
+            output.weeks.flatMap((week) =>
+                week.workouts.map(
+                    (workout) => [workout.workout_id, workout] as const,
+                ),
+            ),
+        );
+
+        return {
+            training_plan: {
+                ...trainingPlan,
+                name: output.plan_name,
+                description: output.plan_description,
+            },
+            training_week: currentWeek
+                ? this.overlayWeek(currentWeek, weekEnhancements)
+                : currentWeek,
+            workouts: workouts.map((workout) =>
+                this.overlayWorkout(workout, workoutEnhancements),
+            ),
+        };
+    }
+
+    private overlayTrainingWeeks(
+        trainingPlanId: string,
+        weeks: TrainingWeek[],
+    ): TrainingWeek[] {
+        const output = this.trainingPlanAiEnhancements.find(
+            (item) =>
+                item.training_plan_id === trainingPlanId &&
+                item.status === 'completed' &&
+                item.output,
+        )?.output;
+
+        if (!output) {
+            return weeks;
+        }
+
+        const enhancements = new Map(
+            output.weeks.map((week) => [week.week_id, week]),
+        );
+        return weeks.map((week) => this.overlayWeek(week, enhancements));
+    }
+
+    /** If there's an enhancement for the week, overlays its data on top of the original week */
+    private overlayWeek(
+        week: TrainingWeek,
+        weekEnhancements: Map<string, TrainingPlanAiWeekEnhancement>,
+    ): TrainingWeek {
+        const aiWeek = weekEnhancements.get(week.id);
+        return aiWeek
+            ? {
+                  ...week,
+                  description: aiWeek.description,
+                  ai_objective: aiWeek.objective,
+              }
+            : week;
+    }
+
+    /** If there's an enhancement for the workout, overlays its data on top of the original workout */
+    private overlayWorkout(
+        workout: Workout,
+        workoutEnhancements: Map<string, TrainingPlanAiWorkoutEnhancement>,
+    ): Workout {
+        const aiWorkout = workoutEnhancements.get(workout.id);
+        return aiWorkout
+            ? {
+                  ...workout,
+                  description: aiWorkout.instructions,
+                  ai_success_criteria: aiWorkout.success_criteria,
+              }
+            : workout;
     }
 }

@@ -3,9 +3,23 @@ use std::{
     path::Path,
     sync::{Arc, Condvar},
 };
+use rusqlite::Connection;
 
 use super::prompts::*;
 use super::*;
+use crate::query::test_support::{database_with_connection, make_training_plan};
+use crate::query::training::{
+    get_training_plan_ai_enhancement_by_id, save_generated_training_plan,
+    save_pending_training_plan_ai_enhancement,
+};
+use crate::structs::{
+    AppState, TrainingPlanAiOutput, TrainingPlanAiStatus, TrainingPlanAiWeekEnhancement,
+    TrainingPlanAiWorkoutEnhancement,
+};
+use crate::training::{
+    cancel_training_plan_with_ai, run_training_plan_ai_enhancement_with_dependencies,
+    TrainingPlanAiJob,
+};
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -407,6 +421,54 @@ fn training_plan_prompt_input() -> TrainingPlanPromptInputV1 {
             }],
         },
     }
+}
+
+/**
+ * Creates a sample training plan AI job.
+ * Returns a tuple containing a database connection and the created `TrainingPlanAiJob`.
+*/
+fn training_plan_ai_job() -> (Arc<Mutex<Connection>>, TrainingPlanAiJob) {
+    let connection = database_with_connection();
+    let plan = make_training_plan("plan-1");
+    save_generated_training_plan(&connection, &plan, &[], &[]).unwrap();
+    save_pending_training_plan_ai_enhancement(
+        &connection,
+        "plan-1",
+        "generation-1",
+        "model-1",
+        "revision-1",
+        TRAINING_PLAN_PROMPT_VERSION,
+        "2026-10-30T12:00:00Z",
+    )
+    .unwrap();
+
+    (
+        Arc::new(Mutex::new(connection)),
+        TrainingPlanAiJob {
+            training_plan_id: "plan-1".to_string(),
+            generation_id: "generation-1".to_string(),
+            prompt_input: training_plan_prompt_input(),
+        },
+    )
+}
+
+/** Returns a valid training plan AI output as a JSON string. */
+fn valid_training_plan_ai_output() -> String {
+    serde_json::to_string(&TrainingPlanAiOutput {
+        plan_name: "Personalized braking plan".to_string(),
+        plan_description: "A plan based on recent braking consistency.".to_string(),
+        weeks: vec![TrainingPlanAiWeekEnhancement {
+            week_id: "week-1".to_string(),
+            description: "Build repeatable brake release control.".to_string(),
+            objective: "Complete repeatable braking phases.".to_string(),
+            workouts: vec![TrainingPlanAiWorkoutEnhancement {
+                workout_id: "workout-1".to_string(),
+                instructions: "Repeat the same threshold braking reference.".to_string(),
+                success_criteria: "Complete five clean repetitions.".to_string(),
+            }],
+        }],
+    })
+    .unwrap()
 }
 
 /**
@@ -880,6 +942,169 @@ fn unavailable_model_rejects_requests_without_using_the_backend() {
     let snapshot = control.snapshot();
     assert_eq!(snapshot.load_calls, 0);
     assert!(snapshot.generation_order.is_empty());
+}
+
+// two threads are needed for concurrent database checks
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn training_personalization_completes_without_holding_the_database_mutex() {
+    let control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Block(vec![valid_training_plan_ai_output()])],
+    );
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    let (db_connection, job) = training_plan_ai_job();
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    let emitted_statuses = Arc::clone(&statuses);
+    let notify = move |_: &str, status: TrainingPlanAiStatus| {
+        lock_unpoisoned(&emitted_statuses).push(status);
+    };
+
+    let runner = run_training_plan_ai_enhancement_with_dependencies(
+        &db_connection,
+        &test.runtime,
+        job,
+        &notify,
+    );
+    let observer = async {
+        control.wait_for_generation_count(1);
+        let guard = db_connection
+            .try_lock()
+            .expect("database mutex should be available during inference");
+        drop(guard);
+        control.release_one();
+    };
+    let (result, ()) = tokio::join!(runner, observer);
+    result.unwrap();
+
+    let conn = lock_unpoisoned(&db_connection);
+    let enhancement = get_training_plan_ai_enhancement_by_id(&conn, "plan-1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(enhancement.status, TrainingPlanAiStatus::Completed);
+    assert_eq!(enhancement.output.unwrap().plan_name, "Personalized braking plan");
+
+    let deterministic_name: String = conn
+        .query_row(
+            "SELECT name FROM training_plans WHERE id = 'plan-1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(deterministic_name, "Practice pace");
+    assert_eq!(
+        lock_unpoisoned(&statuses).as_slice(),
+        &[TrainingPlanAiStatus::Completed]
+    );
+}
+
+// two threads are needed for concurrent database checks
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn training_personalization_preserves_fallback_for_failure_unavailable_and_cancellation() {
+    let failure_control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Fail(AiEngineError::generation_failed("mock failure"))],
+    );
+    let failure_runtime = test_runtime(
+        failure_control,
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (failure_db, failure_job) = training_plan_ai_job();
+    run_training_plan_ai_enhancement_with_dependencies(
+        &failure_db,
+        &failure_runtime.runtime,
+        failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        get_training_plan_ai_enhancement_by_id(&lock_unpoisoned(&failure_db), "plan-1")
+            .unwrap()
+            .unwrap()
+            .status,
+        TrainingPlanAiStatus::Failed
+    );
+
+    let unavailable_runtime = test_runtime(
+        MockBackendControl::scripted([], []),
+        false,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (unavailable_db, unavailable_job) = training_plan_ai_job();
+    run_training_plan_ai_enhancement_with_dependencies(
+        &unavailable_db,
+        &unavailable_runtime.runtime,
+        unavailable_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        get_training_plan_ai_enhancement_by_id(
+            &lock_unpoisoned(&unavailable_db),
+            "plan-1",
+        )
+        .unwrap()
+        .unwrap()
+        .status,
+        TrainingPlanAiStatus::NotAvailable
+    );
+
+    let cancellation_control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::WaitForCancellation],
+    );
+    let cancellation_runtime = test_runtime(
+        Arc::clone(&cancellation_control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (cancellation_db, cancellation_job) = training_plan_ai_job();
+    let cancellation_state = AppState {
+        db_connection: Arc::clone(&cancellation_db),
+        telemetry: Default::default(),
+    };
+    let runner = run_training_plan_ai_enhancement_with_dependencies(
+        &cancellation_db,
+        &cancellation_runtime.runtime,
+        cancellation_job,
+        &|_, _| {},
+    );
+    let cancel = async {
+        cancellation_control.wait_for_generation_count(1);
+        assert!(cancel_training_plan_with_ai(
+            &cancellation_state,
+            &cancellation_runtime.runtime,
+            "plan-1".to_string(),
+        )
+        .unwrap());
+        cancellation_control.wake();
+    };
+    let (result, ()) = tokio::join!(runner, cancel);
+    result.unwrap();
+
+    let conn = lock_unpoisoned(&cancellation_db);
+    let cancelled = get_training_plan_ai_enhancement_by_id(&conn, "plan-1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(cancelled.status, TrainingPlanAiStatus::Cancelled);
+    assert!(cancelled.output.is_none());
+    let plan_status: String = conn
+        .query_row(
+            "SELECT status FROM training_plans WHERE id = 'plan-1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(plan_status, "cancelled");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

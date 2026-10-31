@@ -132,7 +132,7 @@
     #cancel-plan-button {
         position: absolute;
         right: 0;
-        top: -10%;
+        top: -55px;
     }
 
     .training-card-title {
@@ -142,6 +142,23 @@
 
         mat-icon {
             color: style-definitions.$main-color;
+        }
+
+        .ai-status {
+            margin-left: auto;
+            padding: 4px 8px;
+            border: 1px solid style-definitions.$theme-level-6;
+            border-radius: style-definitions.$standard-border-radius;
+            color: style-definitions.$text-secondary-color;
+            user-select: none;
+
+            &.ai-enhanced {
+                color: style-definitions.$green;
+            }
+
+            &.personalizing {
+                color: style-definitions.$main-color;
+            }
         }
     }
 
@@ -167,15 +184,26 @@
 
         .workout {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             column-gap: 10px;
 
-            mat-icon.finished {
-                color: style-definitions.$green;
+            > div {
+                flex: 1;
+                min-width: 0;
             }
 
-            mat-icon.not-started {
-                color: style-definitions.$text-secondary-color;
+            .workout-icon {
+                flex: 0 0 24px;
+                width: 24px;
+                height: 24px;
+
+                &.finished {
+                    color: style-definitions.$green;
+                }
+
+                &.not-started {
+                    color: style-definitions.$text-secondary-color;
+                }
             }
         }
     }

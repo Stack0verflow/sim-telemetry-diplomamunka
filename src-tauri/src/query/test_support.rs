@@ -72,6 +72,15 @@ pub(crate) fn database_with_connection() -> Connection {
              is_result_seen INTEGER, name TEXT, description TEXT, status TEXT, created_at TEXT,
              last_updated_at TEXT, started_at TEXT, ended_at TEXT
          );
+         CREATE TABLE training_plan_ai_enhancements (
+             training_plan_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
+             runtime_request_id TEXT, output_json TEXT, error_json TEXT,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, prompt_version TEXT NOT NULL,
+             requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
+             load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
+             completion_tokens INTEGER,
+             FOREIGN KEY(training_plan_id) REFERENCES training_plans(id) ON DELETE CASCADE
+         );
          CREATE TABLE training_weeks (
              id TEXT PRIMARY KEY, training_id TEXT, week_number INTEGER, name TEXT, description TEXT,
              status TEXT, scheduled_start_date TEXT, scheduled_end_date TEXT, last_updated_at TEXT,

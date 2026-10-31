@@ -1,7 +1,9 @@
+use chrono::Utc;
 use tauri::{AppHandle, Manager};
 use rusqlite::Connection;
 
 use crate::seed::{cars::CARS, games::GAMES, track_layouts::TRACK_LAYOUTS, tracks::TRACKS};
+use crate::structs::AiErrorDetails;
 
 pub fn init_database(app_handle: &AppHandle) -> Result<Connection, String> {
     let dir = app_handle
@@ -27,6 +29,10 @@ pub fn init_database(app_handle: &AppHandle) -> Result<Connection, String> {
 
     // run migrations to create tables and set up the database schema
     run_migrations(&conn)?;
+
+    // a pending request cannot survive an application restart, so preserve the
+    // deterministic plan and expose a typed failure instead of leaving the UI stuck
+    recover_orphaned_training_plan_ai_enhancements(&conn)?;
 
     // run seeding to populate the database with initial data
     run_seeding(&conn)?;
@@ -193,6 +199,25 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,
             FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS training_plan_ai_enhancements (
+            training_plan_id BLOB PRIMARY KEY,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'completed', 'failed', 'not_available', 'cancelled')),
+            generation_id TEXT NOT NULL,
+            runtime_request_id TEXT,
+            output_json TEXT,
+            error_json TEXT,
+            model_id TEXT NOT NULL,
+            model_revision TEXT NOT NULL,
+            prompt_version TEXT NOT NULL,
+            requested_at TEXT NOT NULL,
+            completed_at TEXT,
+            latency_ms INTEGER,
+            load_duration_ms INTEGER,
+            generation_duration_ms INTEGER,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            FOREIGN KEY(training_plan_id) REFERENCES training_plans(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS training_weeks (
             id BLOB PRIMARY KEY,
             training_id BLOB NOT NULL,
@@ -246,6 +271,35 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+/**
+ * Recovers orphaned training plan AI enhancements by marking them as failed.
+ *
+ * Updates all training plan AI enhancements with a status of `pending` by setting them
+ * to `failed` and records an error message indicating that the AI personalization was
+ * interrupted before it could complete.
+ *
+ * # Returns
+ * The number of rows affected, or an error if the operation fails.
+ */
+pub(crate) fn recover_orphaned_training_plan_ai_enhancements(
+    conn: &Connection,
+) -> Result<usize, String> {
+    let error_json = serde_json::to_string(&AiErrorDetails {
+        code: "interrupted".to_string(),
+        message: "AI personalization was interrupted before it completed.".to_string(),
+        retryable: true,
+    })
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'failed', error_json = ?1, completed_at = ?2
+         WHERE status = 'pending'",
+        rusqlite::params![error_json, Utc::now().to_rfc3339()],
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn run_seeding(conn: &Connection) -> Result<(), String> {
@@ -348,6 +402,7 @@ mod tests {
             "sessions",
             "laps",
             "training_plans",
+            "training_plan_ai_enhancements",
             "training_weeks",
             "workouts",
             "daily_challenges",
@@ -427,6 +482,60 @@ mod tests {
 
             assert_eq!(actual_default, expected_default);
         }
+    }
+
+    #[test]
+    fn training_plan_ai_migration_supports_old_databases_cascade_and_recovery() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE training_plans (
+                id BLOB PRIMARY KEY, user_id BLOB, game_id BLOB NOT NULL,
+                car_class TEXT NOT NULL, focus_metric_id TEXT NOT NULL,
+                focus_metric_baseline_score INTEGER, focus_metric_final_score INTEGER,
+                is_result_seen INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL,
+                description TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                last_updated_at TEXT NOT NULL, started_at TEXT, ended_at TEXT
+             );",
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO training_plans (
+                id, game_id, car_class, focus_metric_id, name, status,
+                created_at, last_updated_at
+             ) VALUES ('plan-1', 'game-1', 'GT3', 'pace_consistency', 'Plan',
+                       'not started', '2026-01-01', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO training_plan_ai_enhancements (
+                training_plan_id, status, generation_id, model_id, model_revision,
+                prompt_version, requested_at
+             ) VALUES ('plan-1', 'pending', 'generation-1', 'model-1', 'revision-1',
+                       'training_plan.v1', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(recover_orphaned_training_plan_ai_enhancements(&conn).unwrap(), 1);
+        let (status, error_json): (String, String) = conn
+            .query_row(
+                "SELECT status, error_json FROM training_plan_ai_enhancements WHERE training_plan_id = 'plan-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "failed");
+        let error: AiErrorDetails = serde_json::from_str(&error_json).unwrap();
+        assert_eq!(error.code, "interrupted");
+
+        conn.execute("DELETE FROM training_plans WHERE id = 'plan-1'", [])
+            .unwrap();
+        assert_eq!(row_count(&conn, "training_plan_ai_enhancements"), 0);
     }
 
     #[test]
