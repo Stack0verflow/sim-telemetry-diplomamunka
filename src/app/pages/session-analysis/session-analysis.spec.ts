@@ -1,5 +1,11 @@
 import { ElementRef } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import {
+    ActivatedRoute,
+    convertToParamMap,
+    provideRouter,
+    Router,
+} from '@angular/router';
+import { TestBed } from '@angular/core/testing';
 import { MatSort } from '@angular/material/sort';
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
@@ -23,6 +29,10 @@ import { Session as SessionService } from '../../shared/services/session';
 import { Track as TrackService } from '../../shared/services/track';
 import { TrackLayout as TrackLayoutService } from '../../shared/services/track-layout';
 import { User as UserService } from '../../shared/services/user';
+import {
+    SessionAiAnalysis as SessionAiAnalysisResult,
+    SessionAiAnalysisStatusEvent,
+} from '../../shared/interfaces/SessionAiAnalysis';
 
 describe('SessionAnalysis', () => {
     let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -36,6 +46,9 @@ describe('SessionAnalysis', () => {
     let sessionService: jasmine.SpyObj<SessionService>;
     let userService: jasmine.SpyObj<UserService>;
     let settings: UserSettings;
+    let aiStatusHandler:
+        | ((event: SessionAiAnalysisStatusEvent) => void)
+        | undefined;
 
     const game: Game = {
         id: 'game-a',
@@ -162,6 +175,58 @@ describe('SessionAnalysis', () => {
     }
 
     /**
+     * Creates a mock session AI analysis with the specified status.
+     * @param status The status of the AI analysis.
+     * @returns A `SessionAiAnalysisResult` object representing the mock AI analysis.
+     */
+    function makeAiAnalysis(
+        status: SessionAiAnalysisResult['status'] = 'completed',
+    ): SessionAiAnalysisResult {
+        return {
+            session_id: 'session-a',
+            status,
+            generation_id: 'generation-a',
+            runtime_request_id: status === 'pending' ? 'request-a' : null,
+            output:
+                status === 'completed'
+                    ? {
+                          session_summary: 'A consistent session.',
+                          main_strengths: ['Stable exits'],
+                          main_weaknesses: ['Late brake release'],
+                          prioritized_actions: [
+                              {
+                                  priority: 1,
+                                  action: 'Release progressively.',
+                                  explanation: 'This improves balance.',
+                              },
+                          ],
+                      }
+                    : null,
+            error:
+                status === 'failed'
+                    ? {
+                          code: 'generation_failed',
+                          message: 'Generation failed.',
+                          retryable: true,
+                      }
+                    : null,
+            provenance: {
+                model_id: 'model-a',
+                model_revision: 'revision-a',
+                prompt_version: 'analysis.v1',
+                requested_at: '2026-09-12T12:00:00Z',
+                completed_at:
+                    status === 'pending' ? null : '2026-09-12T12:01:00Z',
+                latency_ms: null,
+                load_duration_ms: null,
+                generation_duration_ms: null,
+                prompt_tokens: null,
+                completion_tokens: null,
+            },
+        };
+    }
+
+    /**
      * Creates a `SessionAnalysis` component instance with the specified confidence display setting.
      * @param showConfidence Whether to show confidence in the analysis cards (defaults to false).
      * @returns A `SessionAnalysis` component instance.
@@ -193,6 +258,7 @@ describe('SessionAnalysis', () => {
         router = jasmine.createSpyObj<Router>('Router', ['navigate']);
         commonService = jasmine.createSpyObj<Common>('Common', [
             'formatMillisecondsToLapTime',
+            'formatMsToHoursMinutesAndSeconds',
         ]);
         gameService = jasmine.createSpyObj<GameService>('Game', [
             'getAllGames',
@@ -208,14 +274,21 @@ describe('SessionAnalysis', () => {
         sessionService = jasmine.createSpyObj<SessionService>('Session', [
             'getAllSessions',
             'reanalyzeSession',
+            'getSessionAiAnalysis',
+            'retrySessionAiAnalysis',
+            'listenToSessionAiAnalysisStatusChanges',
         ]);
         userService = jasmine.createSpyObj<UserService>('User', [
             'getSettings',
+            'getUnitPreference',
         ]);
         settings = { ...DEFAULT_USER_SETTINGS };
 
         commonService.formatMillisecondsToLapTime.and.callFake(
             (value, detailed) => `${value}${detailed ? ' detailed' : ''}`,
+        );
+        commonService.formatMsToHoursMinutesAndSeconds.and.returnValue(
+            '00:00:01',
         );
         gameService.getAllGames.and.resolveTo([game]);
         carService.getAllCars.and.resolveTo([car]);
@@ -223,7 +296,17 @@ describe('SessionAnalysis', () => {
         trackLayoutService.getAllTrackLayouts.and.resolveTo([layout]);
         sessionService.getAllSessions.and.resolveTo([makeAnalyzedSession()]);
         sessionService.reanalyzeSession.and.resolveTo();
+        sessionService.getSessionAiAnalysis.and.resolveTo(null);
+        sessionService.retrySessionAiAnalysis.and.resolveTo();
+        aiStatusHandler = undefined;
+        sessionService.listenToSessionAiAnalysisStatusChanges.and.callFake(
+            async (handler) => {
+                aiStatusHandler = handler;
+                return () => undefined;
+            },
+        );
         userService.getSettings.and.callFake(() => settings);
+        userService.getUnitPreference.and.returnValue('metric');
     });
 
     afterEach(() => {
@@ -247,8 +330,7 @@ describe('SessionAnalysis', () => {
         const component = createComponent();
 
         await component.ngOnInit();
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
 
         expect(component.session?.id).toBe('session-a');
         expect(component.chartOptions.series[0].data).toEqual([90000, 92000]);
@@ -281,15 +363,106 @@ describe('SessionAnalysis', () => {
     it('removes the analysis listener on destruction', () => {
         const component = createComponent();
         const unlisten = jasmine.createSpy('unlisten');
+        const aiUnlisten = jasmine.createSpy('aiUnlisten');
         component.analysisUnlisten = unlisten;
+        component.aiAnalysisUnlisten = aiUnlisten;
 
         component.ngOnDestroy();
         expect(unlisten).toHaveBeenCalled();
+        expect(aiUnlisten).toHaveBeenCalled();
 
         component.analysisUnlisten = null;
+        component.aiAnalysisUnlisten = null;
         component.ngOnDestroy();
 
         expect(unlisten).toHaveBeenCalledTimes(1);
+        expect(aiUnlisten).toHaveBeenCalledTimes(1);
+    });
+
+    it('removes an AI listener that finishes registering after destruction', async () => {
+        let resolveRegistration!: (unlisten: () => void) => void;
+        const registration = new Promise<() => void>((resolve) => {
+            resolveRegistration = resolve;
+        });
+        sessionService.listenToSessionAiAnalysisStatusChanges.and.returnValue(
+            registration,
+        );
+        const component = createComponent();
+        const initialization = component.ngOnInit();
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(
+            sessionService.listenToSessionAiAnalysisStatusChanges,
+        ).toHaveBeenCalled();
+
+        component.ngOnDestroy();
+        const lateUnlisten = jasmine.createSpy('lateUnlisten');
+        resolveRegistration(lateUnlisten);
+        await initialization;
+
+        expect(lateUnlisten).toHaveBeenCalledOnceWith();
+        expect(component.aiAnalysisUnlisten).toBeNull();
+        expect(sessionService.getAllSessions).not.toHaveBeenCalled();
+    });
+
+    it('loads and refreshes only the selected session AI analysis', async () => {
+        const completed = makeAiAnalysis();
+        sessionService.getSessionAiAnalysis.and.resolveTo(completed);
+        const component = createComponent();
+
+        await component.ngOnInit();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(sessionService.getSessionAiAnalysis).toHaveBeenCalledWith(
+            'session-a',
+        );
+        expect(component.sessionAiAnalysis).toEqual(completed);
+
+        sessionService.getSessionAiAnalysis.calls.reset();
+        const failed = makeAiAnalysis('failed');
+        sessionService.getSessionAiAnalysis.and.resolveTo(failed);
+        aiStatusHandler?.({ session_id: 'other', status: 'completed' });
+        aiStatusHandler?.({ session_id: 'session-a', status: 'failed' });
+
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(sessionService.getSessionAiAnalysis).toHaveBeenCalledOnceWith(
+            'session-a',
+        );
+        expect(component.sessionAiAnalysis).toEqual(failed);
+
+        component.session = makeAnalyzedSession('other');
+        sessionService.getSessionAiAnalysis.and.resolveTo(completed);
+        await component.refreshSessionAiAnalysis('session-a');
+
+        expect(component.sessionAiAnalysis).toEqual(failed);
+    });
+
+    it('retries a failed AI analysis once and refreshes its pending state', async () => {
+        const component = createComponent();
+        component.session = makeAnalyzedSession();
+        component.sessionAiAnalysis = makeAiAnalysis('failed');
+        sessionService.getSessionAiAnalysis.and.resolveTo(
+            makeAiAnalysis('pending'),
+        );
+
+        await component.retrySessionAiAnalysis();
+
+        expect(sessionService.retrySessionAiAnalysis).toHaveBeenCalledOnceWith(
+            'session-a',
+        );
+        expect(component.sessionAiAnalysis?.status).toBe('pending');
+        expect(component.isRetryingAiAnalysis).toBeFalse();
+
+        component.isRetryingAiAnalysis = true;
+        await component.retrySessionAiAnalysis();
+        expect(sessionService.retrySessionAiAnalysis).toHaveBeenCalledTimes(1);
+
+        component.isRetryingAiAnalysis = false;
+        component.session = null;
+        await component.retrySessionAiAnalysis();
+        expect(sessionService.retrySessionAiAnalysis).toHaveBeenCalledTimes(1);
     });
 
     it('loads reference data and sorts sessions newest first', async () => {
@@ -405,12 +578,14 @@ describe('SessionAnalysis', () => {
         expect(component.setChartOptions).toHaveBeenCalled();
 
         const reload = spyOn(component, 'reloadSession').and.resolveTo();
+        component.sessionAiAnalysis = makeAiAnalysis();
         await component.reanalyze();
 
         expect(sessionService.reanalyzeSession).toHaveBeenCalledWith(
             session.id,
         );
         expect(reload).toHaveBeenCalledWith(session.id);
+        expect(component.sessionAiAnalysis).toBeNull();
 
         component.session = null;
         await component.reanalyze();
@@ -521,5 +696,69 @@ describe('SessionAnalysis', () => {
 
         component.session = null;
         expect(component.isFastestSector(1, 30000)).toBeFalse();
+    });
+
+    it('renders every AI analysis state separately from telemetry insights', () => {
+        TestBed.configureTestingModule({
+            imports: [SessionAnalysis],
+            providers: [
+                provideRouter([]),
+                { provide: Common, useValue: commonService },
+                { provide: GameService, useValue: gameService },
+                { provide: CarService, useValue: carService },
+                { provide: TrackService, useValue: trackService },
+                {
+                    provide: TrackLayoutService,
+                    useValue: trackLayoutService,
+                },
+                { provide: SessionService, useValue: sessionService },
+                { provide: UserService, useValue: userService },
+            ],
+        });
+        const fixture = TestBed.createComponent(SessionAnalysis);
+        const component = fixture.componentInstance;
+        spyOn(component, 'ngOnInit').and.resolveTo();
+
+        component.session = makeAnalyzedSession();
+        component.games = [game];
+        component.cars = [car];
+        component.tracks = [track];
+        component.trackLayouts = [layout];
+        component.setChartOptions();
+
+        component.sessionAiAnalysis = makeAiAnalysis('completed');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Telemetry Insights',
+        );
+        expect(fixture.nativeElement.textContent).toContain('AI Analysis');
+        expect(fixture.nativeElement.textContent).toContain(
+            'A consistent session.',
+        );
+        expect(fixture.nativeElement.textContent).toContain(
+            'Release progressively.',
+        );
+
+        component.sessionAiAnalysis = makeAiAnalysis('pending');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'analyzing your telemetry insights',
+        );
+
+        component.sessionAiAnalysis = makeAiAnalysis('failed');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(
+            'Generation failed.',
+        );
+        expect(
+            fixture.nativeElement.querySelector('#retry-ai-analysis-button'),
+        ).not.toBeNull();
+
+        component.sessionAiAnalysis = makeAiAnalysis('not_available');
+        fixture.detectChanges();
+        const settingsLink = fixture.nativeElement.querySelector(
+            'a[href="/settings#local-llm-model"]',
+        );
+        expect(settingsLink).not.toBeNull();
     });
 });

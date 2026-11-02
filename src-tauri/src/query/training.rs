@@ -4,11 +4,10 @@ use chrono::{Duration, Utc};
 
 use crate::structs;
 use structs::{
-    AiErrorDetails, AnalysisFeedback, AnalysisFeedbackGroup, AnalysisMetrics, AppState,
-    RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
+    AiErrorDetails, AiProvenance, AnalysisFeedback, AnalysisFeedbackGroup, AnalysisMetrics,
+    AppState, RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
     DailyChallenge, PendingWorkout, TrainingPlan, TrainingPlanAiEnhancement,
-    TrainingPlanAiOutput, TrainingPlanAiProvenance, TrainingPlanAiStatus,
-    TrainingWeek, Workout,
+    TrainingPlanAiOutput, TrainingPlanAiStatus, TrainingWeek, Workout,
 };
 
 use crate::training;
@@ -237,7 +236,7 @@ fn training_plan_ai_enhancement_from_row(
         runtime_request_id: row.get(3)?,
         output,
         error,
-        provenance: TrainingPlanAiProvenance {
+        provenance: AiProvenance {
             model_id: row.get(6)?,
             model_revision: row.get(7)?,
             prompt_version: row.get(8)?,

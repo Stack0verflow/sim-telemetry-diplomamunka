@@ -47,6 +47,15 @@ pub(crate) fn database_with_connection() -> Connection {
              is_synced INTEGER, sync_excluded INTEGER, sync_owner_id TEXT, server_is_public INTEGER,
              last_synced_metadata_hash TEXT, needs_setup_link_refresh INTEGER
          );
+         CREATE TABLE session_ai_analyses (
+             session_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
+             runtime_request_id TEXT, output_json TEXT, error_json TEXT,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, prompt_version TEXT NOT NULL,
+             requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
+             load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
+             completion_tokens INTEGER,
+             FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+         );
          CREATE TABLE laps (
              id TEXT PRIMARY KEY, session_id TEXT, lap_number INTEGER, lap_time INTEGER,
              sector1_time INTEGER, sector2_time INTEGER, sector3_time INTEGER, is_valid INTEGER,

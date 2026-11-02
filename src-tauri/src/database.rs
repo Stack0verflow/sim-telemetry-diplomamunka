@@ -30,9 +30,10 @@ pub fn init_database(app_handle: &AppHandle) -> Result<Connection, String> {
     // run migrations to create tables and set up the database schema
     run_migrations(&conn)?;
 
-    // a pending request cannot survive an application restart, so preserve the
-    // deterministic plan and expose a typed failure instead of leaving the UI stuck
+    // pending requests cannot survive an application restart, so preserve the
+    // deterministic data and expose typed failures instead of leaving the UI stuck
     recover_orphaned_training_plan_ai_enhancements(&conn)?;
+    recover_orphaned_session_ai_analyses(&conn)?;
 
     // run seeding to populate the database with initial data
     run_seeding(&conn)?;
@@ -158,6 +159,25 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE,
             FOREIGN KEY(layout_id) REFERENCES track_layouts(id) ON DELETE CASCADE,
             FOREIGN KEY(car_id) REFERENCES cars(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS session_ai_analyses (
+            session_id BLOB PRIMARY KEY,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'completed', 'failed', 'not_available')),
+            generation_id TEXT NOT NULL,
+            runtime_request_id TEXT,
+            output_json TEXT,
+            error_json TEXT,
+            model_id TEXT NOT NULL,
+            model_revision TEXT NOT NULL,
+            prompt_version TEXT NOT NULL,
+            requested_at TEXT NOT NULL,
+            completed_at TEXT,
+            latency_ms INTEGER,
+            load_duration_ms INTEGER,
+            generation_duration_ms INTEGER,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS laps (
             id BLOB PRIMARY KEY,
@@ -302,6 +322,35 @@ pub(crate) fn recover_orphaned_training_plan_ai_enhancements(
     .map_err(|e| e.to_string())
 }
 
+/**
+ * Recovers orphaned session analysis AI enhancements by marking them as failed.
+ *
+ * Updates all session AI analyses with a status of `pending` by setting them to
+ * `failed` and records an error message indicating that the AI interpretation was
+ * interrupted before it could complete.
+ *
+ * # Returns
+ * The number of rows affected, or an error if the operation fails.
+ */
+pub(crate) fn recover_orphaned_session_ai_analyses(
+    conn: &Connection,
+) -> Result<usize, String> {
+    let error_json = serde_json::to_string(&AiErrorDetails {
+        code: "interrupted".to_string(),
+        message: "AI interpretation was interrupted before it completed.".to_string(),
+        retryable: true,
+    })
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(
+        "UPDATE session_ai_analyses
+         SET status = 'failed', error_json = ?1, completed_at = ?2
+         WHERE status = 'pending'",
+        rusqlite::params![error_json, Utc::now().to_rfc3339()],
+    )
+    .map_err(|e| e.to_string())
+}
+
 fn run_seeding(conn: &Connection) -> Result<(), String> {
     // insert seed games into the database if they don't already exist
     for game in GAMES {
@@ -400,6 +449,7 @@ mod tests {
             "setups",
             "setup_values",
             "sessions",
+            "session_ai_analyses",
             "laps",
             "training_plans",
             "training_plan_ai_enhancements",
@@ -536,6 +586,47 @@ mod tests {
         conn.execute("DELETE FROM training_plans WHERE id = 'plan-1'", [])
             .unwrap();
         assert_eq!(row_count(&conn, "training_plan_ai_enhancements"), 0);
+    }
+
+    #[test]
+    fn session_ai_migration_supports_old_databases_cascade_and_recovery() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE sessions (id BLOB PRIMARY KEY);",
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute("INSERT INTO sessions (id) VALUES ('session-1')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO session_ai_analyses (
+                session_id, status, generation_id, model_id, model_revision,
+                prompt_version, requested_at
+             ) VALUES ('session-1', 'pending', 'generation-1', 'model-1',
+                       'revision-1', 'analysis.v1', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(recover_orphaned_session_ai_analyses(&conn).unwrap(), 1);
+        let (status, error_json): (String, String) = conn
+            .query_row(
+                "SELECT status, error_json FROM session_ai_analyses WHERE session_id = 'session-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "failed");
+        let error: AiErrorDetails = serde_json::from_str(&error_json).unwrap();
+        assert_eq!(error.code, "interrupted");
+        assert!(error.retryable);
+
+        conn.execute("DELETE FROM sessions WHERE id = 'session-1'", [])
+            .unwrap();
+        assert_eq!(row_count(&conn, "session_ai_analyses"), 0);
     }
 
     #[test]

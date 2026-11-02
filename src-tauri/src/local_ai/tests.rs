@@ -7,14 +7,23 @@ use rusqlite::Connection;
 
 use super::prompts::*;
 use super::*;
-use crate::query::test_support::{database_with_connection, make_training_plan};
+use crate::query::session_ai::{
+    get_session_ai_analysis_by_id, save_pending_session_ai_analysis,
+};
+use crate::query::sessions::{get_session_by_id, save_session};
+use crate::query::test_support::{
+    database_with_connection, make_session, make_training_plan,
+};
 use crate::query::training::{
     get_training_plan_ai_enhancement_by_id, save_generated_training_plan,
     save_pending_training_plan_ai_enhancement,
 };
 use crate::structs::{
-    AppState, TrainingPlanAiOutput, TrainingPlanAiStatus, TrainingPlanAiWeekEnhancement,
-    TrainingPlanAiWorkoutEnhancement,
+    AppState, SessionAiAnalysisStatus, TrainingPlanAiOutput, TrainingPlanAiStatus,
+    TrainingPlanAiWeekEnhancement, TrainingPlanAiWorkoutEnhancement,
+};
+use crate::analysis::{
+    run_session_ai_analysis_with_dependencies, SessionAiAnalysisJob,
 };
 use crate::training::{
     cancel_training_plan_with_ai, run_training_plan_ai_enhancement_with_dependencies,
@@ -469,6 +478,71 @@ fn valid_training_plan_ai_output() -> String {
         }],
     })
     .unwrap()
+}
+
+/**
+ * Creates a sample session AI analysis job.
+ * Returns a tuple containing a database connection and the created `SessionAiAnalysisJob`.
+ */
+fn session_ai_job() -> (Arc<Mutex<Connection>>, SessionAiAnalysisJob) {
+    let mut connection = database_with_connection();
+    save_session(
+        &mut connection,
+        make_session("session-1", "2026-10-30T12:00:00Z"),
+    )
+    .unwrap();
+    save_pending_session_ai_analysis(
+        &connection,
+        "session-1",
+        "generation-1",
+        "model-1",
+        "revision-1",
+        ANALYSIS_PROMPT_VERSION,
+        "2026-10-30T12:00:00Z",
+    )
+    .unwrap();
+
+    (
+        Arc::new(Mutex::new(connection)),
+        SessionAiAnalysisJob {
+            session_id: "session-1".into(),
+            generation_id: "generation-1".into(),
+            prompt_input: analysis_prompt_input(),
+        },
+    )
+}
+
+/** Asserts that a session AI job failed without changing deterministic analysis state. */
+fn assert_session_ai_failure(
+    db_connection: &Arc<Mutex<Connection>>,
+    expected_error_code: &str,
+) {
+    let conn = lock_unpoisoned(db_connection);
+    let analysis = get_session_ai_analysis_by_id(&conn, "session-1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(analysis.status, SessionAiAnalysisStatus::Failed);
+    assert_eq!(analysis.error.unwrap().code, expected_error_code);
+    assert_eq!(
+        get_session_by_id(&conn, "session-1")
+            .unwrap()
+            .analysis_status,
+        "completed"
+    );
+}
+
+/** Returns a valid session AI output as a JSON string. */
+fn valid_session_ai_output() -> String {
+    r#"{
+        "session_summary":"A consistent dry practice session.",
+        "main_strengths":[" Stable exits "],
+        "main_weaknesses":["Late brake release"],
+        "prioritized_actions":[
+            {"priority":2,"action":"Review turn-in.","explanation":"It supports rotation."},
+            {"priority":1,"action":"Release progressively.","explanation":"It improves balance."}
+        ]
+    }"#
+    .to_string()
 }
 
 /**
@@ -1105,6 +1179,351 @@ async fn training_personalization_preserves_fallback_for_failure_unavailable_and
         )
         .unwrap();
     assert_eq!(plan_status, "cancelled");
+}
+
+// two threads are needed for concurrent database checks
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_interpretation_completes_without_holding_the_database_mutex() {
+    let control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Block(vec![valid_session_ai_output()])],
+    );
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    let (db_connection, job) = session_ai_job();
+    let statuses = Arc::new(Mutex::new(Vec::new()));
+    let emitted_statuses = Arc::clone(&statuses);
+    let notify = move |_: &str, status: SessionAiAnalysisStatus| {
+        lock_unpoisoned(&emitted_statuses).push(status);
+    };
+
+    let runner = run_session_ai_analysis_with_dependencies(
+        &db_connection,
+        &test.runtime,
+        job,
+        &notify,
+    );
+    let observer = async {
+        control.wait_for_generation_count(1);
+        let guard = db_connection
+            .try_lock()
+            .expect("database mutex should be available during inference");
+        drop(guard);
+        control.release_one();
+    };
+    let (result, ()) = tokio::join!(runner, observer);
+    result.unwrap();
+
+    let conn = lock_unpoisoned(&db_connection);
+    let analysis = get_session_ai_analysis_by_id(&conn, "session-1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(analysis.status, SessionAiAnalysisStatus::Completed);
+
+    let output = analysis.output.unwrap();
+    assert_eq!(output.main_strengths, ["Stable exits"]);
+    assert_eq!(output.prioritized_actions[0].priority, 1);
+    assert_eq!(
+        lock_unpoisoned(&statuses).as_slice(),
+        &[SessionAiAnalysisStatus::Completed]
+    );
+    assert_eq!(
+        get_session_by_id(&conn, "session-1").unwrap().analysis_status,
+        "completed"
+    );
+}
+
+// two threads are needed for concurrent database checks
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_interpretation_failure_unavailable_and_stale_results_preserve_baseline() {
+    let failure_runtime = test_runtime(
+        MockBackendControl::scripted(
+            [Ok(())],
+            [MockAction::Fail(AiEngineError::generation_failed("mock failure"))],
+        ),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (failure_db, failure_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &failure_db,
+        &failure_runtime.runtime,
+        failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    let failure_conn = lock_unpoisoned(&failure_db);
+    assert_eq!(
+        get_session_ai_analysis_by_id(&failure_conn, "session-1")
+            .unwrap()
+            .unwrap()
+            .status,
+        SessionAiAnalysisStatus::Failed
+    );
+    assert_eq!(
+        get_session_by_id(&failure_conn, "session-1")
+            .unwrap()
+            .analysis_status,
+        "completed"
+    );
+    drop(failure_conn);
+
+    let late_unavailable_runtime = test_runtime(
+        MockBackendControl::scripted(
+            [Ok(())],
+            [MockAction::Fail(AiEngineError::model_not_installed())],
+        ),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (late_unavailable_db, late_unavailable_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &late_unavailable_db,
+        &late_unavailable_runtime.runtime,
+        late_unavailable_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_eq!(
+        get_session_ai_analysis_by_id(
+            &lock_unpoisoned(&late_unavailable_db),
+            "session-1",
+        )
+            .unwrap()
+            .unwrap()
+            .status,
+        SessionAiAnalysisStatus::NotAvailable
+    );
+
+    let unavailable_runtime = test_runtime(
+        MockBackendControl::scripted([], []),
+        false,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (unavailable_db, unavailable_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &unavailable_db,
+        &unavailable_runtime.runtime,
+        unavailable_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_eq!(
+        get_session_ai_analysis_by_id(&lock_unpoisoned(&unavailable_db), "session-1")
+            .unwrap()
+            .unwrap()
+            .status,
+        SessionAiAnalysisStatus::NotAvailable
+    );
+
+    let stale_control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Block(vec![valid_session_ai_output()])],
+    );
+    let stale_runtime = test_runtime(
+        Arc::clone(&stale_control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (stale_db, stale_job) = session_ai_job();
+    let emitted = Arc::new(Mutex::new(Vec::new()));
+    let emitted_clone = Arc::clone(&emitted);
+    let notify = move |_: &str, status: SessionAiAnalysisStatus| {
+        lock_unpoisoned(&emitted_clone).push(status)
+    };
+
+    let runner = run_session_ai_analysis_with_dependencies(
+        &stale_db,
+        &stale_runtime.runtime,
+        stale_job,
+        &notify,
+    );
+    let replace = async {
+        stale_control.wait_for_generation_count(1);
+        save_pending_session_ai_analysis(
+            &lock_unpoisoned(&stale_db),
+            "session-1",
+            "generation-2",
+            "model-1",
+            "revision-1",
+            ANALYSIS_PROMPT_VERSION,
+            "2026-10-31T12:00:00Z",
+        )
+        .unwrap();
+        stale_control.release_one();
+    };
+    let (result, ()) = tokio::join!(runner, replace);
+    result.unwrap();
+
+    let current = get_session_ai_analysis_by_id(&lock_unpoisoned(&stale_db), "session-1")
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.generation_id, "generation-2");
+    assert_eq!(current.status, SessionAiAnalysisStatus::Pending);
+    assert!(lock_unpoisoned(&emitted).is_empty());
+}
+
+// two threads are needed for concurrent database checks
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
+    let load_failure_runtime = test_runtime(
+        MockBackendControl::scripted([Err(AiEngineError::model_load_failed())], []),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (load_failure_db, load_failure_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &load_failure_db,
+        &load_failure_runtime.runtime,
+        load_failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_session_ai_failure(&load_failure_db, "model_load_failed");
+
+    let parse_failure_runtime = test_runtime(
+        MockBackendControl::scripted(
+            [Ok(())],
+            [MockAction::Succeed(vec!["not-json".into()])],
+        ),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (parse_failure_db, parse_failure_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &parse_failure_db,
+        &parse_failure_runtime.runtime,
+        parse_failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_session_ai_failure(&parse_failure_db, "generation_failed");
+
+    let validation_failure_runtime = test_runtime(
+        MockBackendControl::scripted(
+            [Ok(())],
+            [MockAction::Succeed(vec![
+                r#"{
+                    "session_summary":" ",
+                    "main_strengths":[],
+                    "main_weaknesses":[],
+                    "prioritized_actions":[{
+                        "priority":1,
+                        "action":"Action",
+                        "explanation":"Explanation"
+                    }]
+                }"#
+                    .into(),
+            ])],
+        ),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (validation_failure_db, validation_failure_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &validation_failure_db,
+        &validation_failure_runtime.runtime,
+        validation_failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_session_ai_failure(&validation_failure_db, "validation_failed");
+
+    let cancellation_control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::WaitForCancellation],
+    );
+    let cancellation_runtime = test_runtime(
+        Arc::clone(&cancellation_control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let (cancellation_db, cancellation_job) = session_ai_job();
+    let cancellation_runner = run_session_ai_analysis_with_dependencies(
+        &cancellation_db,
+        &cancellation_runtime.runtime,
+        cancellation_job,
+        &|_, _| {},
+    );
+    let cancel_current_request = async {
+        cancellation_control.wait_for_generation_count(1);
+        let request_id = {
+            let conn = lock_unpoisoned(&cancellation_db);
+            get_session_ai_analysis_by_id(&conn, "session-1")
+                .unwrap()
+                .unwrap()
+                .runtime_request_id
+                .unwrap()
+        };
+        cancellation_runtime
+            .runtime
+            .cancel_request(&request_id)
+            .unwrap();
+    };
+    let (cancellation_result, ()) =
+        tokio::join!(cancellation_runner, cancel_current_request);
+    cancellation_result.unwrap();
+    assert_session_ai_failure(&cancellation_db, "cancelled");
+
+    let queue_control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::WaitForCancellation, MockAction::Succeed(vec!["queued".into()])],
+    );
+    let queue_runtime = test_runtime(
+        Arc::clone(&queue_control),
+        true,
+        test_config(1, IDLE_UNLOAD_TIMEOUT),
+    );
+    let active = queue_runtime.runtime.submit(request("active")).unwrap();
+    queue_control.wait_for_generation_count(1);
+    let queued = queue_runtime.runtime.submit(request("queued")).unwrap();
+    let (queue_failure_db, queue_failure_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &queue_failure_db,
+        &queue_runtime.runtime,
+        queue_failure_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_session_ai_failure(&queue_failure_db, "queue_full");
+    queue_runtime
+        .runtime
+        .cancel_request(&active.request_id)
+        .unwrap();
+    queue_runtime
+        .runtime
+        .cancel_request(&queued.request_id)
+        .unwrap();
+    assert_eq!(result(active).await.unwrap_err().code, "cancelled");
+    assert_eq!(result(queued).await.unwrap_err().code, "cancelled");
+
+    let shutdown_runtime = test_runtime(
+        MockBackendControl::scripted([], []),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    shutdown_runtime.runtime.shutdown();
+    let (shutdown_db, shutdown_job) = session_ai_job();
+    run_session_ai_analysis_with_dependencies(
+        &shutdown_db,
+        &shutdown_runtime.runtime,
+        shutdown_job,
+        &|_, _| {},
+    )
+        .await
+        .unwrap();
+    assert_session_ai_failure(&shutdown_db, "runtime_busy");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

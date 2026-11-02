@@ -6,7 +6,7 @@ import {
     ViewChild,
 } from '@angular/core';
 import { SessionCard } from '../../shared/elements/session-card/session-card';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
     AnalysisStatusChangedEvent,
     Session,
@@ -36,6 +36,8 @@ import { Lap } from '../../shared/interfaces/Lap';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatButtonModule } from '@angular/material/button';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { SessionAiAnalysis as SessionAiAnalysisResult } from '../../shared/interfaces/SessionAiAnalysis';
 
 @Component({
     selector: 'app-session-analysis',
@@ -51,7 +53,9 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
         MatTableModule,
         MatSortModule,
         MatButtonModule,
+        MatProgressSpinnerModule,
         NgTemplateOutlet,
+        RouterLink,
     ],
     templateUrl: './session-analysis.html',
     styleUrl: './session-analysis.scss',
@@ -70,10 +74,14 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
     weaknessFeedbacks: AnalysisFeedback[] = [];
     timeLossFeedbacks: AnalysisFeedback[] = [];
     tipFeedbacks: AnalysisFeedback[] = [];
+    sessionAiAnalysis: SessionAiAnalysisResult | null = null;
+    isRetryingAiAnalysis = false;
+    private isDestroyed = false;
 
     overallSkillScore: number = 0;
     overallConsistencyScore: number = 0;
     analysisUnlisten: UnlistenFn | null = null;
+    aiAnalysisUnlisten: UnlistenFn | null = null;
 
     showConfidenceByDefault: boolean;
     hoveredConfidenceKeys = new Set<string>();
@@ -107,14 +115,45 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
 
     async ngOnInit(): Promise<void> {
         // listen for analysis status changes and reload the session if the status changes
-        this.analysisUnlisten = await listen<AnalysisStatusChangedEvent>(
+        const analysisUnlisten = await listen<AnalysisStatusChangedEvent>(
             'analysis_status_changed',
             async (event) => {
-                if (event.payload.session_id === this.session?.id) {
+                if (
+                    !this.isDestroyed &&
+                    event.payload.session_id === this.session?.id
+                ) {
                     await this.reloadSession(event.payload.session_id);
                 }
             },
         );
+
+        if (this.isDestroyed) {
+            analysisUnlisten();
+            return;
+        }
+
+        this.analysisUnlisten = analysisUnlisten;
+
+        // listen to AI analysis status changes and refresh the AI analysis if the status changes
+        const aiAnalysisUnlisten =
+            await this.sessionService.listenToSessionAiAnalysisStatusChanges(
+                async (event) => {
+                    if (
+                        !this.isDestroyed &&
+                        event.session_id === this.session?.id
+                    ) {
+                        await this.refreshSessionAiAnalysis(event.session_id);
+                    }
+                },
+            );
+
+        if (this.isDestroyed) {
+            aiAnalysisUnlisten();
+            return;
+        }
+
+        this.aiAnalysisUnlisten = aiAnalysisUnlisten;
+
         this.route.queryParamMap.subscribe(async (params) => {
             const id = params.get('id');
 
@@ -122,14 +161,26 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
                 this.router.navigate(['/sessions']);
             } else {
                 await this.loadInitialData();
+                this.sessionAiAnalysis = null;
                 this.getSessionById(id);
                 this.setChartOptions();
+                try {
+                    await this.refreshSessionAiAnalysis(id);
+                } catch (error) {
+                    this.commonService.openSnackBar(
+                        'Failed to refresh session AI analysis',
+                    );
+                }
             }
         });
     }
 
     ngOnDestroy(): void {
+        this.isDestroyed = true;
         this.analysisUnlisten?.();
+        this.aiAnalysisUnlisten?.();
+        this.analysisUnlisten = null;
+        this.aiAnalysisUnlisten = null;
     }
 
     async loadInitialData(): Promise<void> {
@@ -285,7 +336,30 @@ export class SessionAnalysis implements OnInit, AfterViewInit, OnDestroy {
         }
 
         await this.sessionService.reanalyzeSession(this.session.id);
+        this.sessionAiAnalysis = null;
         await this.reloadSession(this.session.id);
+    }
+
+    async refreshSessionAiAnalysis(sessionId: string): Promise<void> {
+        const analysis =
+            await this.sessionService.getSessionAiAnalysis(sessionId);
+        if (this.session?.id === sessionId) {
+            this.sessionAiAnalysis = analysis;
+        }
+    }
+
+    async retrySessionAiAnalysis(): Promise<void> {
+        if (!this.session || this.isRetryingAiAnalysis) {
+            return;
+        }
+
+        this.isRetryingAiAnalysis = true;
+        try {
+            await this.sessionService.retrySessionAiAnalysis(this.session.id);
+            await this.refreshSessionAiAnalysis(this.session.id);
+        } finally {
+            this.isRetryingAiAnalysis = false;
+        }
     }
 
     getReferenceLapNumber(): number | null {

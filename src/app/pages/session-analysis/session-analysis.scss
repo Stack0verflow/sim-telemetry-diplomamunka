@@ -19,6 +19,13 @@
     border-radius: style-definitions.$standard-border-radius;
 }
 
+#retry-ai-analysis-button,
+.ai-analysis-state a {
+    background-color: style-definitions.$main-color;
+    color: style-definitions.$text-on-accent-color;
+    border-radius: style-definitions.$standard-border-radius;
+}
+
 .confidence-reveal {
     padding: 0;
     border: 0;
@@ -101,6 +108,53 @@ mat-list-item {
     [matListItemLine] {
         color: style-definitions.$secondary-color;
         margin-top: calc(style-definitions.$small-card-padding / 4);
+    }
+}
+
+.ai-analysis-state {
+    display: flex;
+    gap: style-definitions.$small-card-padding;
+    align-items: center;
+    margin-top: style-definitions.$small-card-padding;
+}
+
+.ai-analysis-lists {
+    margin-top: style-definitions.$small-card-padding;
+
+    ul {
+        padding-left: 24px;
+
+        li {
+            margin-top: 20px;
+        }
+    }
+
+    .ai-strengths-list li::marker,
+    .ai-weaknesses-list li::marker {
+        font-size: 1.6em;
+    }
+
+    .ai-strengths-list li::marker {
+        color: style-definitions.$green;
+    }
+
+    .ai-weaknesses-list li::marker {
+        color: style-definitions.$red;
+    }
+}
+
+.ai-prioritized-actions {
+    margin-top: style-definitions.$small-card-padding;
+
+    ol {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-left: 28px;
+    }
+
+    p {
+        margin: 4px 0 0;
     }
 }
 

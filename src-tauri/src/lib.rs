@@ -23,7 +23,7 @@ use tauri::Manager;
 use telemetry::{load_lap_telemetry, start_session, stop_session, model::TelemetryRuntime};
 use tracking::initialize_game_tracking;
 use startup::{initialize_startup_window, set_launch_on_system_startup};
-use analysis::reanalyze_session;
+use analysis::{reanalyze_session, retry_session_ai_analysis};
 use corner_maps::{
     export_corner_map_record, import_corner_map_record, load_corner_map_record,
 };
@@ -182,6 +182,18 @@ fn get_training_plan_ai_enhancement(
     training_plan_id: String,
 ) -> Result<Option<structs::TrainingPlanAiEnhancement>, String> {
     query::training::get_training_plan_ai_enhancement(state.inner(), training_plan_id)
+}
+
+/**
+ * Retrieves the local AI interpretation for the given analyzed session.
+ * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
+ */
+#[tauri::command]
+fn get_session_ai_analysis(
+    state: tauri::State<'_, AppState>,
+    session_id: String,
+) -> Result<Option<structs::SessionAiAnalysis>, String> {
+    query::session_ai::get_session_ai_analysis(state.inner(), session_id)
 }
 
 #[tauri::command]
@@ -360,6 +372,7 @@ pub fn run() {
             get_all_training_plans,
             get_all_training_plan_ai_enhancements,
             get_training_plan_ai_enhancement,
+            get_session_ai_analysis,
             get_all_training_weeks,
             get_all_workouts,
             get_all_daily_challenges,
@@ -370,6 +383,7 @@ pub fn run() {
             cancel_training_plan,
             mark_training_plan_result_seen,
             reanalyze_session,
+            retry_session_ai_analysis,
             load_corner_map_record,
             import_corner_map_record,
             export_corner_map_record,
