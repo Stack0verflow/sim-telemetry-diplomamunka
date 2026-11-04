@@ -18,6 +18,17 @@
         <a routerLink="setups" routerLinkActive="selected"><mat-icon>build</mat-icon><span>Setup Manager</span></a>
         <a routerLink="settings" routerLinkActive="selected"><mat-icon>settings</mat-icon><span>Settings</span></a>
     </nav>
+    <button
+            class="ai-chat-button"
+            type="button"
+            [class.selected]="aiChat.panelOpen()"
+            [attr.aria-expanded]="aiChat.panelOpen()"
+            aria-controls="ai-chat-panel"
+            (click)="aiChat.togglePanel()"
+        >
+            <mat-icon>forum</mat-icon>
+            <span>AI Chat</span>
+        </button>
     <a
         id="user"
         class="bg-2"

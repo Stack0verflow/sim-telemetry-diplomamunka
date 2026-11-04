@@ -3,6 +3,10 @@
     <router-outlet />
 </main>
 
+@if (aiChat.panelOpen()) {
+    <app-ai-chat-panel />
+}
+
 @if (appInitialization.isLoading()) {
     <div
         id="startup-loading"

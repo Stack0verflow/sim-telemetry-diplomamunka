@@ -1,3 +1,4 @@
+mod ai_chat;
 mod database;
 mod query;
 mod seed;
@@ -15,6 +16,7 @@ mod local_ai;
 #[cfg(desktop)]
 mod system_tray;
 
+use ai_chat::{cancel_ai_chat_generation, send_ai_chat_message, AiChatState};
 use database::init_database;
 use query::games::select_game_folder;
 use std::sync::{Arc, Mutex};
@@ -348,6 +350,9 @@ pub fn run() {
                 .map_err(std::io::Error::other)?;
             app.manage(local_ai_state);
 
+            // set the AI chat state
+            app.manage(AiChatState::default());
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -393,7 +398,9 @@ pub fn run() {
             uninstall_local_model,
             get_local_ai_runtime_info,
             test_local_ai_runtime,
-            cancel_local_ai_request
+            cancel_local_ai_request,
+            send_ai_chat_message,
+            cancel_ai_chat_generation
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application");

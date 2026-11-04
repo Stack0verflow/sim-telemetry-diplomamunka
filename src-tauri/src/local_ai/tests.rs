@@ -33,7 +33,7 @@ use crate::training::{
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
-enum MockAction {
+pub(crate) enum MockAction {
     Succeed(Vec<String>),
     Fail(AiEngineError),
     Block(Vec<String>),
@@ -51,6 +51,16 @@ struct MockBackendState {
     maximum_active_generations: usize,
     release_permits: usize,
     unloaded_while_generating: bool,
+    requests: Vec<MockRequestSnapshot>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct MockRequestSnapshot {
+    pub contract_version: &'static str,
+    pub thinking: bool,
+    pub structured: bool,
+    pub maximum_output_tokens: u32,
+    pub messages: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -63,14 +73,14 @@ struct MockBackendSnapshot {
 }
 
 #[derive(Default)]
-struct MockBackendControl {
+pub(crate) struct MockBackendControl {
     state: Mutex<MockBackendState>,
     changed: Condvar,
 }
 
 impl MockBackendControl {
     /** Creates a new `MockBackendControl` with the specified scripted load results and actions. */
-    fn scripted(
+    pub(crate) fn scripted(
         load_results: impl IntoIterator<Item = Result<(), AiEngineError>>,
         actions: impl IntoIterator<Item = MockAction>,
     ) -> Arc<Self> {
@@ -104,13 +114,18 @@ impl MockBackendControl {
     }
 
     /** Wakes all threads waiting on the condition variable. */
-    fn wake(&self) {
+    pub(crate) fn wake(&self) {
         self.changed.notify_all();
     }
 
     /** Waits until the number of generations reaches the expected count. */
-    fn wait_for_generation_count(&self, expected: usize) {
+    pub(crate) fn wait_for_generation_count(&self, expected: usize) {
         self.wait_until(|state| state.generation_order.len() >= expected);
+    }
+
+    /** Returns a snapshot of the current mock backend requests. */
+    pub(crate) fn requests(&self) -> Vec<MockRequestSnapshot> {
+        lock_unpoisoned(&self.state).requests.clone()
     }
 
     /** Waits until the number of unload calls reaches the expected count. */
@@ -216,6 +231,20 @@ impl InferenceBackend for MockInferenceBackend {
         let action = {
             let mut state = lock_unpoisoned(&self.control.state);
             state.generation_order.push(label.clone());
+            state.requests.push(MockRequestSnapshot {
+                contract_version: request.contract.version,
+                thinking: request.reasoning_mode == AiReasoningMode::Thinking,
+                structured: matches!(
+                    &request.response_format,
+                    AiResponseFormat::JsonSchema { .. }
+                ),
+                maximum_output_tokens: request.maximum_output_tokens,
+                messages: request
+                    .messages
+                    .iter()
+                    .map(|message| message.content.clone())
+                    .collect(),
+            });
             state.active_generations += 1;
             state.maximum_active_generations = state
                 .maximum_active_generations
@@ -333,6 +362,23 @@ fn test_config(queue_capacity: usize, idle_unload_timeout: Duration) -> LocalAiR
         request_queue_capacity: queue_capacity,
         idle_unload_timeout,
     }
+}
+
+/**
+ * Creates a test runtime for chat workflows with the specified mock actions.
+ * Returns a tuple containing the local AI state and the mock backend control.
+ */
+pub(crate) fn chat_test_runtime(
+    actions: impl IntoIterator<Item = MockAction>,
+) -> (LocalAiState, Arc<MockBackendControl>) {
+    let control = MockBackendControl::scripted([Ok(())], actions);
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, Duration::from_secs(60)),
+    );
+
+    (test.runtime, control)
 }
 
 /** Creates a new AI generation request with the specified label. */
@@ -658,6 +704,10 @@ fn prompt_contract_ids_are_exact_non_empty_and_unique() {
     let ids = [
         HEALTH_CHECK_PROMPT_VERSION,
         CHAT_PROMPT_VERSION,
+        CHAT_TOOL_SELECTION_PROMPT_VERSION,
+        CHAT_GROUNDED_PROMPT_VERSION,
+        CHAT_THINKING_PROMPT_VERSION,
+        CHAT_GROUNDED_THINKING_PROMPT_VERSION,
         ANALYSIS_PROMPT_VERSION,
         TRAINING_PLAN_PROMPT_VERSION,
     ];
@@ -667,6 +717,10 @@ fn prompt_contract_ids_are_exact_non_empty_and_unique() {
         [
             "health_check.v1",
             "chat.v1",
+            "chat_tool_selection.v1",
+            "chat_grounded.v1",
+            "chat_thinking.v1",
+            "chat_grounded_thinking.v1",
             "analysis.v1",
             "training_plan.v1",
         ]
@@ -735,6 +789,11 @@ fn chat_builder_prepends_one_system_message_and_preserves_history_order() {
         .contains("Never invent measurements"));
     assert!(request.messages[0].content.contains("arbitrary SQL"));
     assert!(request.messages[0].content.contains("no tool access"));
+    assert!(request.messages[0].content.contains("Return plain text only"));
+    assert!(request.messages[0]
+        .content
+        .contains("Do not use Markdown formatting"));
+    assert!(request.messages[0].content.contains("tool logs"));
     assert_eq!(request.messages[1].role, AiRole::User);
     assert_eq!(request.messages[1].content, "How was my braking?");
     assert_eq!(request.messages[2].role, AiRole::Assistant);
@@ -744,6 +803,132 @@ fn chat_builder_prepends_one_system_message_and_preserves_history_order() {
     );
     assert_eq!(request.messages[3].role, AiRole::User);
     assert_eq!(request.messages[3].content, "No session data is available.");
+}
+
+#[test]
+fn thinking_and_grounded_chat_builders_use_the_expected_reasoning_modes() {
+    let turns = vec![ChatTurnV1 {
+        role: ChatTurnRoleV1::User,
+        content: "Compare my recent pace.".into(),
+    }];
+    let thinking = build_chat_thinking_request_v1(ChatPromptInputV1 {
+        turns: turns.clone(),
+    });
+    assert_eq!(thinking.contract.version, CHAT_THINKING_PROMPT_VERSION);
+    assert_eq!(thinking.reasoning_mode, AiReasoningMode::Thinking);
+    assert_eq!(thinking.maximum_output_tokens, MAX_OUTPUT_TOKENS);
+    assert!(matches!(thinking.response_format, AiResponseFormat::Text));
+
+    let grounded_input = ChatGroundedPromptInputV1 {
+        current_time_utc: "2026-11-02T12:00:00Z".into(),
+        turns,
+        tool_results: vec![ChatToolResultV1 {
+            tool_name: "calculate_session_lap_stats".into(),
+            arguments: serde_json::json!({ "session_id": "session-1" }),
+            result: serde_json::json!({ "ok": true, "data": { "best": 90_000 } }),
+        }],
+    };
+    let standard = build_chat_grounded_request_v1(&grounded_input, false).unwrap();
+    assert_eq!(standard.contract.version, CHAT_GROUNDED_PROMPT_VERSION);
+    assert_eq!(standard.reasoning_mode, AiReasoningMode::NonThinking);
+    assert_eq!(standard.maximum_output_tokens, 1_024);
+    assert!(standard.messages[1]
+        .content
+        .contains("BEGIN_CHAT_GROUNDED_DATA_JSON"));
+    assert!(standard.messages[1]
+        .content
+        .contains("2026-11-02T12:00:00Z"));
+    assert!(standard.messages[0].content.contains("Return plain text only"));
+    assert!(standard.messages[0]
+        .content
+        .contains("When a tool retry succeeds"));
+    assert!(standard.messages[0]
+        .content
+        .contains("internal error codes or logs"));
+    assert!(standard.messages[0]
+        .content
+        .contains("session rows are only a newest-first sample"));
+    assert!(standard.messages[0]
+        .content
+        .contains("Never blame the user for model-generated retrieval parameters"));
+
+    let thinking_grounded = build_chat_grounded_request_v1(&grounded_input, true).unwrap();
+    assert_eq!(
+        thinking_grounded.contract.version,
+        CHAT_GROUNDED_THINKING_PROMPT_VERSION
+    );
+    assert_eq!(thinking_grounded.reasoning_mode, AiReasoningMode::Thinking);
+    assert_eq!(thinking_grounded.maximum_output_tokens, MAX_OUTPUT_TOKENS);
+}
+
+#[test]
+fn tool_selection_contract_is_closed_structured_and_non_thinking() {
+    let request = build_chat_tool_selection_request_v1(&ChatToolSelectionPromptInputV1 {
+        current_time_utc: "2026-11-02T12:00:00Z".into(),
+        turns: vec![ChatTurnV1 {
+            role: ChatTurnRoleV1::User,
+            content: "Show my latest sessions".into(),
+        }],
+        tool_results: vec![],
+    })
+    .unwrap();
+
+    assert_eq!(request.contract.version, CHAT_TOOL_SELECTION_PROMPT_VERSION);
+    assert_eq!(request.reasoning_mode, AiReasoningMode::NonThinking);
+    assert!(request.messages[0]
+        .content
+        .contains("exact total_matching_sessions count"));
+    assert!(request.messages[0]
+        .content
+        .contains("current UTC calendar date minus N calendar months"));
+    assert!(request.messages[0]
+        .content
+        .contains("select respond for standalone small talk"));
+    assert!(request.messages[0]
+        .content
+        .contains("regardless of the language used"));
+    assert!(request.messages[0]
+        .content
+        .contains("Questions about the user's sessions, laps, performance, analyses, or training plans require"));
+    assert!(request.messages[0]
+        .content
+        .contains("Do not select respond merely because a session or lap ID is absent"));
+    assert!(request.messages[0]
+        .content
+        .contains("For a contextual reference such as 'that session'"));
+    assert!(request.messages[0]
+        .content
+        .contains("Use calculate_session_lap_stats for questions about a session's fastest"));
+    assert!(request.messages[0]
+        .content
+        .contains("Monday of the current UTC calendar week"));
+    assert!(request.messages[0]
+        .content
+        .contains("YYYY-MM-DD format, never timestamps"));
+    assert_eq!(
+        request_schema(&request),
+        CHAT_TOOL_SELECTION_OUTPUT_SCHEMA_V1
+    );
+    assert_eq!(
+        parse_chat_tool_selection_output_v1(
+            r#"{"action":"compare_sessions","session_ids":["a","b"]}"#
+        )
+        .unwrap(),
+        ChatToolSelectionV1::CompareSessions {
+            session_ids: vec!["a".into(), "b".into()]
+        }
+    );
+    assert!(
+        parse_chat_tool_selection_output_v1(r#"{"action":"respond","unsupported":"sql"}"#).is_err()
+    );
+    assert!(parse_chat_tool_selection_output_v1(
+        r#"{"action":"list_sessions","start_date":"2026-01-01","end_date":"2026-01-02","limit":2,"sql":"SELECT *"}"#
+    )
+    .is_err());
+    assert!(parse_chat_tool_selection_output_v1(
+        r#"{"action":"compare_laps","lap_ids":["a","b"],"write":true}"#
+    )
+    .is_err());
 }
 
 #[test]
@@ -863,7 +1048,11 @@ fn training_builder_uses_the_v1_settings_and_delimited_stable_input() {
 
 #[test]
 fn v1_structured_output_schemas_convert_to_llama_grammars() {
-    for schema in [ANALYSIS_OUTPUT_SCHEMA_V1, TRAINING_PLAN_OUTPUT_SCHEMA_V1] {
+    for schema in [
+        ANALYSIS_OUTPUT_SCHEMA_V1,
+        TRAINING_PLAN_OUTPUT_SCHEMA_V1,
+        CHAT_TOOL_SELECTION_OUTPUT_SCHEMA_V1,
+    ] {
         let grammar = json_schema_to_grammar(schema).unwrap();
         assert!(grammar.contains("root"));
     }
@@ -962,6 +1151,28 @@ fn answer_accumulator_hides_thinking_text() {
         Some("Final answer".to_string())
     );
     assert!(accumulator.is_final_answer());
+    assert_eq!(
+        accumulator.push(" continued"),
+        Some(" continued".to_string())
+    );
+}
+
+#[test]
+fn thinking_generation_requires_a_closing_marker_and_final_answer() {
+    let mut incomplete = AnswerAccumulator::new(AiReasoningMode::Thinking);
+    assert_eq!(incomplete.push("private reasoning only"), None);
+
+    let error = validate_final_answer(AiReasoningMode::Thinking, &incomplete).unwrap_err();
+    assert_eq!(error.code, "generation_failed");
+
+    let mut complete = AnswerAccumulator::new(AiReasoningMode::Thinking);
+    assert_eq!(complete.push("reasoning</think>answer"), Some("answer".into()));
+    assert!(validate_final_answer(AiReasoningMode::Thinking, &complete).is_ok());
+    assert!(validate_final_answer(
+        AiReasoningMode::NonThinking,
+        &AnswerAccumulator::new(AiReasoningMode::NonThinking),
+    )
+    .is_ok());
 }
 
 #[test]

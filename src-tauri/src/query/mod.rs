@@ -1,3 +1,4 @@
+pub mod ai_chat;
 pub mod cars;
 pub mod games;
 pub mod laps;

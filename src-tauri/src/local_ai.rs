@@ -109,7 +109,7 @@ impl AiEngineError {
     /**
      * Creates a new `AiEngineError` instance with the specified code, message and retryable flag.
      */
-    fn new(code: &str, message: &str, retryable: bool) -> Self {
+    pub(crate) fn new(code: &str, message: &str, retryable: bool) -> Self {
         Self {
             code: code.to_string(),
             message: message.to_string(),
@@ -1182,11 +1182,7 @@ fn generate(
         );
     }
 
-    if request.reasoning_mode == AiReasoningMode::Thinking && !answer.is_final_answer() {
-        return Err(AiEngineError::generation_failed(
-            "The local AI model did not produce a final answer.",
-        ));
-    }
+    validate_final_answer(request.reasoning_mode, &answer)?;
 
     let final_text = final_text.trim().to_string();
     if matches!(request.response_format, AiResponseFormat::JsonSchema { .. })
@@ -1719,5 +1715,19 @@ impl AnswerAccumulator {
     }
 }
 
+/** Validates that thinking generation reached a visible final-answer block. */
+fn validate_final_answer(
+    reasoning_mode: AiReasoningMode,
+    answer: &AnswerAccumulator,
+) -> Result<(), AiEngineError> {
+    if reasoning_mode == AiReasoningMode::Thinking && !answer.is_final_answer() {
+        Err(AiEngineError::generation_failed(
+            "The local AI model did not produce a final answer.",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

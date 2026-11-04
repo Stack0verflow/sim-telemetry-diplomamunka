@@ -3,6 +3,8 @@
 #menu {
     width: style-definitions.$menu-width;
     height: 100%;
+    display: flex;
+    flex-direction: column;
     position: relative;
     transition: all 0.3s ease-in-out;
 
@@ -29,7 +31,7 @@
             display: block !important;
         }
 
-        nav a {
+        nav :is(a, button) {
             justify-content: center;
             padding: 10px;
         }
@@ -42,6 +44,7 @@
         justify-content: space-around;
         align-items: center;
         border-bottom: 1px style-definitions.$medium-gray solid;
+        flex: 0 0 style-definitions.$menu-section-height;
 
         #icon-right {
             display: none;
@@ -53,35 +56,61 @@
         flex-direction: column;
         row-gap: 10px;
         padding: 20px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+        box-sizing: border-box;
+    }
 
-        a {
-            text-decoration: none;
-            display: flex;
-            position: relative;
-            column-gap: 20px;
-            padding: 20px;
-            justify-content: flex-start;
-            align-items: center;
-            font-size: large;
-            color: style-definitions.$text-main-color;
-            border-radius: style-definitions.$standard-border-radius;
+    nav a, .ai-chat-button {
+        text-decoration: none;
+        display: flex;
+        position: relative;
+        column-gap: 20px;
+        padding: 20px;
+        justify-content: flex-start;
+        align-items: center;
+        font-size: large;
+        color: style-definitions.$text-main-color;
+        border-radius: style-definitions.$standard-border-radius;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        width: 100%;
+        box-sizing: border-box;
+
+        &:hover {
+            background-color: style-definitions.$dark-gray-4;
+            cursor: pointer;
+        }
+
+        mat-icon {
+            scale: 1.4;
+        }
+
+        &.selected {
+            background-color: style-definitions.$main-color;
+            color: style-definitions.$text-on-accent-color;
 
             &:hover {
-                background-color: style-definitions.$dark-gray-4;
-                cursor: pointer;
-            }
-
-            mat-icon {
-                scale: 1.4;
-            }
-
-            &.selected {
-                background-color: style-definitions.$main-color;
-                color: style-definitions.$text-on-accent-color;
-
-                &:hover {
                 background-color: style-definitions.$main-color-hover;
             }
+        }
+    }
+
+    .ai-chat-button {
+        flex: 0 0 auto;
+        margin: 10px 20px;
+        width: calc(100% - 40px) !important;
+        box-sizing: border-box;
+
+        &.selected {
+            background-color: style-definitions.$theme-level-6;
+
+            &:hover {
+                background-color: style-definitions.$theme-level-4;
             }
         }
     }
@@ -89,7 +118,8 @@
     #user {
         width: 100%;
         height: style-definitions.$menu-section-height;
-        position: absolute;
+        position: static;
+        flex: 0 0 style-definitions.$menu-section-height;
         z-index: 99;
         bottom: 0;
         left: 0;
