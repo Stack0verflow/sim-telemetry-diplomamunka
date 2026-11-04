@@ -56,6 +56,7 @@ native-check:windows-x64:
     - saas-windows-medium-amd64
   variables:
     CARGO_INCREMENTAL: "0"
+    LLAMA_LIB_PROFILE: "Release"
     CMAKE_C_COMPILER_LAUNCHER: "sccache"
     CMAKE_CXX_COMPILER_LAUNCHER: "sccache"
     CMAKE_GENERATOR: "Ninja"
