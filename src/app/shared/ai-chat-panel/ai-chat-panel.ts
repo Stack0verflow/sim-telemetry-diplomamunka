@@ -41,6 +41,7 @@ const KEYBOARD_RESIZE_STEP = 24;
 })
 export class AiChatPanel {
     @ViewChild('messageLog') messageLog?: ElementRef<HTMLElement>;
+    @ViewChild('messageInput') messageInput?: ElementRef<HTMLTextAreaElement>;
 
     readonly chat = inject(AiChat);
     readonly panelWidth = signal(DEFAULT_PANEL_WIDTH);
@@ -161,6 +162,7 @@ export class AiChatPanel {
 
     send(): void {
         void this.chat.send();
+        this.messageInput?.nativeElement.focus();
     }
 
     stop(): void {

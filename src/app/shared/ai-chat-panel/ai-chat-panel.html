@@ -140,12 +140,13 @@
 
         <div class="composer">
             <textarea
+                #messageInput
                 aria-label="Message AI Chat"
                 placeholder="Ask about your driving…"
                 maxlength="4000"
                 rows="3"
                 [value]="chat.draft()"
-                [disabled]="chat.isActive()"
+                [readOnly]="chat.isActive()"
                 (input)="onInput($event)"
                 (keydown)="onComposerKeydown($event)"
             ></textarea>

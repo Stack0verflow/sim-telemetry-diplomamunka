@@ -173,6 +173,24 @@ describe('AiChatPanel', () => {
         expect(chat.cancel).toHaveBeenCalled();
     });
 
+    it('keeps focus on the composer after sending', () => {
+        chat.draft.set('How was my pace?');
+        fixture.detectChanges();
+        const composer = fixture.nativeElement.querySelector(
+            'textarea',
+        ) as HTMLTextAreaElement;
+        spyOn(composer, 'focus');
+
+        component.send();
+
+        expect(composer.focus).toHaveBeenCalled();
+
+        chat.isActive.set(true);
+        fixture.detectChanges();
+        expect(composer.readOnly).toBeTrue();
+        expect(composer.disabled).toBeFalse();
+    });
+
     it('provides text for every workflow status', () => {
         const expected = new Map<AiChatWorkflowStatus, string>([
             ['idle', ''],
