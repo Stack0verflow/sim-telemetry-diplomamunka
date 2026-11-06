@@ -13,8 +13,15 @@ if (process.platform === 'win32' && !environment.CARGO_TARGET_DIR) {
 }
 
 if (process.platform === 'win32' && !environment.CARGO_BUILD_JOBS) {
-  // llama.cpp's nested Vulkan shader project is unreliable with parallel MSBuild.
+  // Keep the native dependency build conservative on Windows.
   environment.CARGO_BUILD_JOBS = '1';
+}
+
+if (process.platform === 'win32' && !environment.CMAKE_GENERATOR) {
+  // Visual Studio/MSBuild can execute llama.cpp's nested Vulkan shader
+  // configure, build, and install rules out of order. Ninja preserves them.
+  environment.CMAKE_GENERATOR = 'Ninja';
+  console.log('Using Ninja for Windows native builds');
 }
 
 const tauriCli = require.resolve('@tauri-apps/cli/tauri.js');
