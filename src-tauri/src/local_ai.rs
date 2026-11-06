@@ -48,7 +48,7 @@ const MAX_OUTPUT_TOKENS: u32 = 2048;
 /** The number of tokens to use for the health check request. */
 const HEALTH_CHECK_OUTPUT_TOKENS: u32 = 16;
 /** The duration of inactivity after which the model will be unloaded. */
-const IDLE_UNLOAD_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const IDLE_UNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /** The timeout for the health check request. */
 const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(2 * 60);
 /**
