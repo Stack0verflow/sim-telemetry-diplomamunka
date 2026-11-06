@@ -19,10 +19,11 @@ use llama_cpp_2::{
     llama_batch::LlamaBatch,
     model::{params::LlamaModelParams, LlamaModel},
     sampling::LlamaSampler,
+    list_llama_ggml_backend_devices, LlamaBackendDevice, LlamaBackendDeviceType,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{mpsc as tokio_mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -94,6 +95,22 @@ pub enum LocalAiRuntimeStatus {
     Generating,
     Unloading,
     Error,
+}
+
+/**
+ * Identifies the compute backend used by the currently loaded local AI model.
+ *
+ * # Variants
+ * - `Cpu`: The model is running on the CPU.
+ * - `Vulkan`: The model is running on the Vulkan backend.
+ * - `Metal`: The model is running on the Metal backend.
+ */
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LocalAiComputeBackend {
+    Cpu,
+    Vulkan,
+    Metal,
 }
 
 /** Represents an error encountered by the local AI engine. */
@@ -182,6 +199,9 @@ pub struct LocalAiRuntimeInfo {
     pub queued_request_count: usize,
     pub loaded_at: Option<String>,
     pub last_used_at: Option<String>,
+    pub hardware_acceleration_enabled: bool,
+    pub compute_backend: Option<LocalAiComputeBackend>,
+    pub compute_device: Option<String>,
     pub error: Option<AiEngineError>,
 }
 
@@ -309,7 +329,7 @@ pub(crate) struct AiGenerationResult {
 type ModelPathResolver = Arc<dyn Fn() -> Result<PathBuf, AiEngineError> + Send + Sync>;
 type RuntimeStatusEmitter = Arc<dyn Fn(&LocalAiRuntimeInfo) + Send + Sync>;
 type InferenceBackendFactory =
-    Box<dyn FnOnce() -> Result<Box<dyn InferenceBackend>, AiEngineError> + Send>;
+    Box<dyn FnOnce(bool) -> Result<Box<dyn InferenceBackend>, AiEngineError> + Send>;
 
 /**
  * Represents the interface for an AI inference backend.
@@ -330,16 +350,155 @@ trait InferenceBackend: Send {
     ) -> Result<AiGenerationResult, AiEngineError>;
 
     fn unload_model(&mut self);
+
+    // uses the CPU backend by default if no other accelerator is available
+    fn compute_selection(&self) -> (LocalAiComputeBackend, Option<String>) {
+        (LocalAiComputeBackend::Cpu, None)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct BackendModulePaths {
+    cpu: PathBuf,
+    vulkan: PathBuf,
+}
+
+impl BackendModulePaths {
+    /** Resolves the paths to the backend modules for the current environment. */
+    fn resolve(app_handle: &AppHandle) -> Self {
+        let development_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("local-ai-native")
+            .join("backends");
+        let packaged_root = app_handle
+            .path()
+            .resource_dir()
+            .ok()
+            .map(|path| path.join("local-ai-backends"));
+        let root = packaged_root
+            .filter(|path| path.join("cpu").is_dir())
+            .unwrap_or(development_root);
+
+        Self {
+            cpu: root.join("cpu"),
+            vulkan: root.join("vulkan"),
+        }
+    }
+}
+
+/** Represents the selection of an accelerator device for local AI computation. */
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AcceleratorSelection {
+    backend: LocalAiComputeBackend,
+    device_index: usize,
+    device_name: String,
+}
+
+type ModelLoadFallbackResult<T> =
+    Result<(T, Option<AcceleratorSelection>, Option<String>), (Option<String>, String)>;
+
+/**
+ * Attempts to load a model with the specified accelerator, falling back to the CPU if necessary.
+ *
+ * # Returns
+ * A tuple containing the loaded model, the selected accelerator (if any) and
+ * an optional error message from the accelerator attempt,
+ * or a tuple containing the accelerator error (if any) and the CPU error if the fallback also fails.
+*/
+fn load_model_with_cpu_fallback<T>(
+    accelerator: Option<&AcceleratorSelection>,
+    mut load: impl FnMut(Option<&AcceleratorSelection>) -> Result<T, String>,
+    mut probe: impl FnMut(&T) -> Result<(), String>,
+) -> ModelLoadFallbackResult<T> {
+    let mut acceleration_error = None;
+
+    // try to load the model with the specified accelerator
+    if let Some(accelerator) = accelerator {
+        match load(Some(accelerator)).and_then(|model| {
+            probe(&model)?;
+            Ok(model)
+        }) {
+            Ok(model) => return Ok((model, Some(accelerator.clone()), None)),
+            Err(error) => acceleration_error = Some(error),
+        }
+    }
+
+    // if the accelerator failed or was not specified, fall back to CPU
+    load(None)
+        .map(|model| (model, None, acceleration_error.clone()))
+        .map_err(|cpu_error| (acceleration_error, cpu_error))
+}
+
+/**
+ * Returns the number of GPU layers available for the local AI runtime.
+ *
+ * # Returns
+ * * If the accelerator is specified, returns the largest number which can be represented
+ * by a `u32`. This does not mean that the model will have that many GPU layers, it only
+ * indicates full GPU offload.
+ * * If the accelerator is not specified, returns 0.
+ */
+fn gpu_layer_count(accelerator: Option<&AcceleratorSelection>) -> u32 {
+    if accelerator.is_some() {
+        u32::MAX
+    } else {
+        0
+    }
 }
 
 /** Represents the backend implementation for the Llama.cpp inference engine. */
 struct LlamaCppBackend {
     backend: LlamaBackend,
     model: Option<LlamaModel>,
+    hardware_acceleration_enabled: bool,
+    compute_backend: LocalAiComputeBackend,
+    compute_device: Option<String>,
 }
 
 impl LlamaCppBackend {
-    fn new() -> Result<Self, AiEngineError> {
+    /**
+     * Creates a new `LlamaCppBackend` instance with the specified hardware acceleration setting
+     * and module paths.
+     *
+     * # Arguments
+     * * `hardware_acceleration_enabled` - Whether hardware acceleration should be enabled or not.
+     * * `module_paths` - The paths to the backend modules.
+     *
+     * # Returns
+     * The default CPU settings if the backend was successfully initialized,
+     * or an error if the backend could not be initialized.
+     */
+    fn new(
+        hardware_acceleration_enabled: bool,
+        module_paths: BackendModulePaths,
+    ) -> Result<Self, AiEngineError> {
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        {
+            if !directory_contains_dynamic_library(&module_paths.cpu) {
+                eprintln!(
+                    "The required llama.cpp CPU backend was not found at '{}'.",
+                    module_paths.cpu.display()
+                );
+                return Err(AiEngineError::model_load_failed());
+            }
+            llama_cpp_2::llama_backend::load_backends_from_path(&module_paths.cpu);
+
+            if hardware_acceleration_enabled {
+                if directory_contains_dynamic_library(&module_paths.vulkan) {
+                    llama_cpp_2::llama_backend::load_backends_from_path(&module_paths.vulkan);
+                } else {
+                    eprintln!(
+                        "The optional llama.cpp Vulkan backend was not found at '{}'; using CPU inference.",
+                        module_paths.vulkan.display()
+                    );
+                }
+            }
+        }
+
+        // on macOS, we currently do not load any dynamic libraries explicitly
+        #[cfg(target_os = "macos")]
+        let _ = module_paths;
+
         let backend = LlamaBackend::init().map_err(|e| {
             eprintln!("Failed to initialize llama.cpp: {e}");
             AiEngineError::model_load_failed()
@@ -348,7 +507,49 @@ impl LlamaCppBackend {
         Ok(Self {
             backend,
             model: None,
+            hardware_acceleration_enabled,
+            compute_backend: LocalAiComputeBackend::Cpu,
+            compute_device: None,
         })
+    }
+
+    /**
+     * Loads a model with the specified accelerator selection.
+     *
+     * # Arguments
+     * * `model_path` - The path to the model file.
+     * * `accelerator` - An optional reference to the selected accelerator.
+     *
+     * # Returns
+     * The `LlamaModel` instance if the model was successfully loaded,
+     * or an error message if the accelerator could not be used or the model could not be loaded.
+     */
+    fn load_model_with_selection(
+        &self,
+        model_path: &Path,
+        accelerator: Option<&AcceleratorSelection>,
+    ) -> Result<LlamaModel, String> {
+        let mut params = LlamaModelParams::default()
+            .with_n_gpu_layers(gpu_layer_count(accelerator))
+            .with_use_mmap(true)
+            .with_use_mlock(false);
+
+        if let Some(accelerator) = accelerator {
+            params = params
+                .with_devices(&[accelerator.device_index])
+                .map_err(|e| format!("failed to select the GPU device: {e}"))?;
+        }
+
+        LlamaModel::load_from_file(&self.backend, model_path, &params)
+            .map_err(|e| format!("failed to load the model: {e}"))
+    }
+
+    /** Verifies that the GPU-loaded model can allocate a production-sized inference context. */
+    fn probe_gpu_context(&self, model: &LlamaModel) -> Result<(), String> {
+        model
+            .new_context(&self.backend, inference_context_params())
+            .map(drop)
+            .map_err(|e| format!("failed to allocate the GPU context: {e}"))
     }
 }
 
@@ -357,20 +558,71 @@ impl InferenceBackend for LlamaCppBackend {
         self.model.is_some()
     }
 
+    /**
+     * Loads a model from the specified path, attempting GPU acceleration if available.
+     *
+     * # Returns
+     * `Ok(())` if the model was successfully loaded, or an error otherwise.
+     */
     fn load_model(&mut self, model_path: &Path) -> Result<(), AiEngineError> {
-        // sets the model parameters for loading:
-        // 0 GPU layers, mmap (memory-mapped file) usage enabled, mlock (locked memory) disabled
-        let params = LlamaModelParams::default()
-            .with_n_gpu_layers(0)
-            .with_use_mmap(true)
-            .with_use_mlock(false);
+        let accelerator = if self.hardware_acceleration_enabled && self.backend.supports_gpu_offload()
+        {
+            let devices = list_llama_ggml_backend_devices();
+            for device in &devices {
+                println!(
+                    "Detected local AI device {}: backend={}, type={:?}, description={}, free_memory={}, total_memory={}",
+                    device.index,
+                    device.backend,
+                    device.device_type,
+                    device.description,
+                    device.memory_free,
+                    device.memory_total
+                );
+            }
+            select_accelerator(&devices)
+        } else {
+            None
+        };
 
-        let model =
-            LlamaModel::load_from_file(&self.backend, model_path, &params).map_err(|e| {
-                eprintln!("Failed to load the local AI model: {e}");
-                AiEngineError::model_load_failed()
-            })?;
-        self.model = Some(model);
+        if let Some(accelerator) = &accelerator {
+            println!(
+                "Attempting full local AI offload using {:?}: {}",
+                accelerator.backend, accelerator.device_name
+            );
+        } else if self.hardware_acceleration_enabled {
+            println!("No compatible GPU backend was detected for local AI. Using CPU inference.");
+        }
+
+        match load_model_with_cpu_fallback(
+            accelerator.as_ref(),
+            |selection| self.load_model_with_selection(model_path, selection),
+            |model| self.probe_gpu_context(model),
+        ) {
+            Ok((model, selected_accelerator, fallback_reason)) => {
+                if let Some(reason) = fallback_reason {
+                    eprintln!(
+                        "Local AI hardware acceleration could not be initialized ({reason}). Falling back to CPU inference."
+                    );
+                }
+                self.model = Some(model);
+                if let Some(selected) = selected_accelerator {
+                    self.compute_backend = selected.backend;
+                    self.compute_device = Some(selected.device_name);
+                } else {
+                    self.compute_backend = LocalAiComputeBackend::Cpu;
+                    self.compute_device = None;
+                }
+            }
+            Err((acceleration_error, cpu_error)) => {
+                if let Some(reason) = acceleration_error {
+                    eprintln!(
+                        "Local AI hardware acceleration could not be initialized ({reason})."
+                    );
+                }
+                eprintln!("Failed to load the local AI model on CPU: {cpu_error}");
+                return Err(AiEngineError::model_load_failed());
+            }
+        }
 
         Ok(())
     }
@@ -395,6 +647,86 @@ impl InferenceBackend for LlamaCppBackend {
     fn unload_model(&mut self) {
         self.model = None;
     }
+
+    fn compute_selection(&self) -> (LocalAiComputeBackend, Option<String>) {
+        (self.compute_backend, self.compute_device.clone())
+    }
+}
+
+/**
+ * Checks if the specified directory contains any dynamic library files,
+ * e.g. `.dll` on Windows or `.so` on Linux.
+ */
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn directory_contains_dynamic_library(path: &Path) -> bool {
+    std::fs::read_dir(path)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                let file_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                entry.path().is_file()
+                    && (file_name.ends_with(".dll")
+                        || file_name.ends_with(".so")
+                        || file_name.contains(".so."))
+            })
+        })
+        .unwrap_or(false)
+}
+
+/**
+ * Selects the most suitable accelerator from the list of available devices.
+ *
+ * # Arguments
+ * * `devices` - A slice of available Llama backend devices.
+ *
+ * # Returns
+ * An `AcceleratorSelection` instance if a suitable accelerator is found, or
+ * `None` if no suitable accelerator is available.
+ */
+fn select_accelerator(devices: &[LlamaBackendDevice]) -> Option<AcceleratorSelection> {
+    devices
+        .iter()
+        .filter_map(|device| {
+            let backend = compute_backend_for_device(device)?;
+            let priority = match device.device_type {
+                LlamaBackendDeviceType::Gpu => 2_u8,
+                LlamaBackendDeviceType::IntegratedGpu => 1_u8,
+                _ => return None,
+            };
+            Some((device, backend, priority))
+        })
+        .max_by(|(left, _, left_priority), (right, _, right_priority)| {
+            left_priority
+                .cmp(right_priority)
+                .then_with(|| left.memory_free.cmp(&right.memory_free))
+                .then_with(|| right.index.cmp(&left.index))
+        })
+        .map(|(device, backend, _)| AcceleratorSelection {
+            backend,
+            device_index: device.index,
+            device_name: if device.description.trim().is_empty() {
+                device.name.clone()
+            } else {
+                device.description.clone()
+            },
+        })
+}
+
+/**
+ * Returns the corresponding compute backend for the given device,
+ * or `None` if there is no suitable backend.
+ */
+fn compute_backend_for_device(device: &LlamaBackendDevice) -> Option<LocalAiComputeBackend> {
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    if device.backend.eq_ignore_ascii_case("vulkan") {
+        return Some(LocalAiComputeBackend::Vulkan);
+    }
+
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    if device.backend.eq_ignore_ascii_case("metal") {
+        return Some(LocalAiComputeBackend::Metal);
+    }
+
+    None
 }
 
 /**
@@ -473,6 +805,8 @@ struct RuntimeShared {
     submission_gate: Mutex<()>,
     accepting_requests: AtomicBool,
     model_available: AtomicBool,
+    runtime_started: AtomicBool,
+    hardware_acceleration_enabled: AtomicBool,
     model_path_resolver: ModelPathResolver,
     status_emitter: RuntimeStatusEmitter,
 }
@@ -514,11 +848,13 @@ impl LocalAiState {
             installed_model_path(&model_path_app_handle)
                 .map_err(|_| AiEngineError::model_not_installed())
         });
+        let module_paths = BackendModulePaths::resolve(&app_handle);
         let status_emitter: RuntimeStatusEmitter = Arc::new(move |snapshot| {
             let _ = app_handle.emit(RUNTIME_STATUS_EVENT, snapshot.clone());
         });
-        let backend_factory: InferenceBackendFactory = Box::new(|| {
-            LlamaCppBackend::new().map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
+        let backend_factory: InferenceBackendFactory = Box::new(move |hardware_acceleration_enabled| {
+            LlamaCppBackend::new(hardware_acceleration_enabled, module_paths)
+                .map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
         });
 
         Self::new_with_dependencies(
@@ -559,12 +895,17 @@ impl LocalAiState {
                 queued_request_count: 0,
                 loaded_at: None,
                 last_used_at: None,
+                hardware_acceleration_enabled: true,
+                compute_backend: None,
+                compute_device: None,
                 error: None,
             }),
             cancellations: Mutex::new(HashMap::new()),
             submission_gate: Mutex::new(()),
             accepting_requests: AtomicBool::new(true),
             model_available: AtomicBool::new(model_available),
+            runtime_started: AtomicBool::new(false),
+            hardware_acceleration_enabled: AtomicBool::new(true),
             model_path_resolver,
             status_emitter,
         });
@@ -593,6 +934,44 @@ impl LocalAiState {
     /** Returns a snapshot of the current runtime information. */
     pub(crate) fn runtime_info(&self) -> LocalAiRuntimeInfo {
         self.shared.snapshot()
+    }
+
+    /**
+     * Configures hardware acceleration before the first request starts the runtime.
+     *
+     * If the hardware acceleration setting has not changed, returns the current runtime information.
+     * Else, returns the updated runtime information after applying the change,
+     * or an error if the runtime already started and the setting cannot be applied.
+     */
+    pub(crate) fn configure_hardware_acceleration(
+        &self,
+        enabled: bool,
+    ) -> Result<LocalAiRuntimeInfo, AiEngineError> {
+        let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
+        let current = self
+            .shared
+            .hardware_acceleration_enabled
+            .load(Ordering::Acquire);
+
+        if current == enabled {
+            return Ok(self.runtime_info());
+        }
+
+        if self.shared.runtime_started.load(Ordering::Acquire) {
+            return Err(AiEngineError::new(
+                "runtime_already_started",
+                "Hardware acceleration changes take effect after restarting the application.",
+                false,
+            ));
+        }
+
+        self.shared
+            .hardware_acceleration_enabled
+            .store(enabled, Ordering::Release);
+
+        Ok(self.shared.update(|info| {
+            info.hardware_acceleration_enabled = enabled;
+        }))
     }
 
     /**
@@ -666,11 +1045,14 @@ impl LocalAiState {
 
         // attempt to send the request to the worker thread
         match self.sender.try_send(WorkerMessage::Generate(queued)) {
-            Ok(()) => Ok(AiRequestHandle {
-                request_id,
-                event_receiver,
-                result_receiver,
-            }),
+            Ok(()) => {
+                self.shared.runtime_started.store(true, Ordering::Release);
+                Ok(AiRequestHandle {
+                    request_id,
+                    event_receiver,
+                    result_receiver,
+                })
+            }
             // if the request queue is full
             Err(TrySendError::Full(_)) => {
                 // remove the cancellation token and decrement the queued request count
@@ -846,6 +1228,15 @@ pub fn get_local_ai_runtime_info(state: State<'_, LocalAiState>) -> LocalAiRunti
     state.runtime_info()
 }
 
+/** Configures whether the local AI runtime may use hardware acceleration or not. */
+#[tauri::command]
+pub fn configure_local_ai_runtime(
+    state: State<'_, LocalAiState>,
+    hardware_acceleration_enabled: bool,
+) -> Result<LocalAiRuntimeInfo, AiEngineError> {
+    state.configure_hardware_acceleration(hardware_acceleration_enabled)
+}
+
 /** Tests the local AI runtime by performing a health check. */
 #[tauri::command]
 pub async fn test_local_ai_runtime(
@@ -915,10 +1306,9 @@ fn run_worker(
     backend_factory: InferenceBackendFactory,
     idle_unload_timeout: Duration,
 ) {
-    let (mut backend, backend_initialization_error) = match backend_factory() {
-        Ok(backend) => (Some(backend), None),
-        Err(error) => (None, Some(error)),
-    };
+    let mut backend: Option<Box<dyn InferenceBackend>> = None;
+    let mut backend_factory = Some(backend_factory);
+    let mut backend_initialization_error: Option<AiEngineError> = None;
 
     loop {
         // receive the next worker message
@@ -947,6 +1337,17 @@ fn run_worker(
                 shared.update(|info| {
                     info.queued_request_count = info.queued_request_count.saturating_sub(1);
                 });
+                if backend.is_none() && backend_initialization_error.is_none() {
+                    if let Some(factory) = backend_factory.take() {
+                        let hardware_acceleration_enabled = shared
+                            .hardware_acceleration_enabled
+                            .load(Ordering::Acquire);
+                        match factory(hardware_acceleration_enabled) {
+                            Ok(created_backend) => backend = Some(created_backend),
+                            Err(error) => backend_initialization_error = Some(error),
+                        }
+                    }
+                }
                 process_request(
                     &shared,
                     &mut backend,
@@ -1023,7 +1424,12 @@ fn process_request(
         match backend.load_model(&model_path) {
             Ok(()) => {
                 load_duration_ms = duration_millis(load_started_at.elapsed());
-                shared.update(|info| info.loaded_at = Some(timestamp_now()));
+                let (compute_backend, compute_device) = backend.compute_selection();
+                shared.update(|info| {
+                    info.loaded_at = Some(timestamp_now());
+                    info.compute_backend = Some(compute_backend);
+                    info.compute_device = compute_device;
+                });
             }
             Err(error) => {
                 finish_error(shared, queued, error);
@@ -1107,15 +1513,7 @@ fn generate(
     // validate that the prompt fits within the model's context window
     validate_context_window(prompt_tokens.len(), request.maximum_output_tokens)?;
 
-    let thread_count = inference_thread_count();
-    // sets the context parameters for inference
-    let context_params = LlamaContextParams::default()
-        .with_n_ctx(NonZeroU32::new(CONTEXT_SIZE))
-        .with_n_batch(BATCH_SIZE)
-        .with_n_ubatch(BATCH_SIZE)
-        .with_n_threads(thread_count)
-        .with_n_threads_batch(thread_count);
-    let mut context = model.new_context(backend, context_params).map_err(|e| {
+    let mut context = model.new_context(backend, inference_context_params()).map_err(|e| {
         eprintln!("Failed to create the local AI context: {e}");
         AiEngineError::generation_failed("The local AI context could not be created.")
     })?;
@@ -1200,6 +1598,17 @@ fn generate(
         load_duration_ms: 0,
         generation_duration_ms: 0,
     })
+}
+
+/** Builds the context parameters shared by the GPU probe and actual generation. */
+fn inference_context_params() -> LlamaContextParams {
+    let thread_count = inference_thread_count();
+    LlamaContextParams::default()
+        .with_n_ctx(NonZeroU32::new(CONTEXT_SIZE))
+        .with_n_batch(BATCH_SIZE)
+        .with_n_ubatch(BATCH_SIZE)
+        .with_n_threads(thread_count)
+        .with_n_threads_batch(thread_count)
 }
 
 /**

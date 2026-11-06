@@ -110,6 +110,7 @@ export interface UserSettings {
     feedback_detail_level: FeedbackDetail;
     coaching_style: CoachingStyle;
     training_plan_intensity: TrainingIntensity;
+    enable_hardware_acceleration: boolean;
     auto_sync_sessions: boolean;
     session_sync_mode: SessionSyncMode;
     synced_session_visibility: SessionVisibility;
@@ -136,6 +137,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
     feedback_detail_level: 'balanced',
     coaching_style: 'balanced',
     training_plan_intensity: 'medium',
+    enable_hardware_acceleration: true,
     auto_sync_sessions: false,
     session_sync_mode: 'after_session',
     synced_session_visibility: 'private',

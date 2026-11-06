@@ -44,10 +44,12 @@ native-check:linux-x64:
       libclang-dev
       librsvg2-dev
       libssl-dev
+      libvulkan-dev
       libwebkit2gtk-4.1-dev
       libxdo-dev
       patchelf
       pkg-config
+      glslc
   script:
     - rustc -vV
     - 'rustc -vV | grep --fixed-strings "host: x86_64-unknown-linux-gnu"'
@@ -60,6 +62,7 @@ native-check:windows-x64:
   tags:
     - saas-windows-medium-amd64
   variables:
+    CARGO_TARGET_DIR: "$CI_PROJECT_DIR/.t"
     CARGO_INCREMENTAL: "0"
     LLAMA_LIB_PROFILE: "Release"
     CMAKE_C_COMPILER_LAUNCHER: "sccache"
@@ -83,7 +86,9 @@ native-check:windows-x64:
       paths:
         - .cache/sccache/
   before_script:
-    - choco install llvm ninja sccache --yes --no-progress --limit-output
+    - choco install llvm ninja sccache vulkan-sdk --yes --no-progress --limit-output
+    - $env:VULKAN_SDK = [Environment]::GetEnvironmentVariable('VULKAN_SDK', 'Machine')
+    - $env:Path = "$env:VULKAN_SDK\Bin;$env:Path"
     - cmake --version
     - Invoke-WebRequest -Uri 'https://win.rustup.rs/x86_64' -OutFile 'rustup-init.exe'
     - .\rustup-init.exe -y --profile minimal --default-toolchain stable

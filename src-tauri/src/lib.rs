@@ -34,7 +34,8 @@ use local_model::{
     uninstall_local_model, LocalModelState,
 };
 use local_ai::{
-    cancel_local_ai_request, get_local_ai_runtime_info, test_local_ai_runtime, LocalAiState,
+    cancel_local_ai_request, configure_local_ai_runtime, get_local_ai_runtime_info,
+    test_local_ai_runtime, LocalAiState,
 };
 
 #[cfg(desktop)]
@@ -397,6 +398,7 @@ pub fn run() {
             cancel_local_model_install,
             uninstall_local_model,
             get_local_ai_runtime_info,
+            configure_local_ai_runtime,
             test_local_ai_runtime,
             cancel_local_ai_request,
             send_ai_chat_message,

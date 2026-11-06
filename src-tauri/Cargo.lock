@@ -3801,6 +3801,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "llama-cpp-2",
+ "llama-cpp-sys-2",
  "reqwest",
  "rusqlite",
  "serde",

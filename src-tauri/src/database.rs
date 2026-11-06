@@ -66,6 +66,7 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             feedback_detail_level TEXT NOT NULL DEFAULT 'detailed',
             coaching_style TEXT NOT NULL DEFAULT 'balanced',
             training_plan_intensity TEXT NOT NULL DEFAULT 'medium',
+            enable_hardware_acceleration INTEGER NOT NULL DEFAULT 1,
             auto_sync_sessions INTEGER NOT NULL DEFAULT 0,
             session_sync_mode TEXT NOT NULL DEFAULT 'after_session',
             synced_session_visibility TEXT NOT NULL DEFAULT 'private',

@@ -399,6 +399,34 @@ export class Settings implements OnInit {
         }
     }
 
+    /** Returns the compute backend and device selected for the current runtime. */
+    getLocalAiComputeText(): string {
+        const runtime = this.localAiRuntimeInfo();
+        if (!runtime?.computeBackend) {
+            return 'Not detected yet';
+        }
+
+        const backendNames = {
+            cpu: 'CPU',
+            vulkan: 'Vulkan',
+            metal: 'Metal',
+        } as const;
+        const backend = backendNames[runtime.computeBackend];
+        return runtime.computeDevice
+            ? `${backend} · ${runtime.computeDevice}`
+            : backend;
+    }
+
+    /** Whether the saved acceleration preference differs from the running process. */
+    isHardwareAccelerationRestartRequired(): boolean {
+        const runtime = this.localAiRuntimeInfo();
+        return (
+            runtime !== null &&
+            this.savedSettings.enable_hardware_acceleration !==
+                runtime.hardwareAccelerationEnabled
+        );
+    }
+
     /** Formats a duration in milliseconds into a human-readable string in seconds. */
     formatDuration(milliseconds: number): string {
         return `${(milliseconds / 1000).toFixed(2)}s`;

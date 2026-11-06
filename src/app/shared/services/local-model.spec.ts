@@ -41,6 +41,9 @@ describe('LocalModel', () => {
         queuedRequestCount: 0,
         loadedAt: null,
         lastUsedAt: null,
+        hardwareAccelerationEnabled: true,
+        computeBackend: null,
+        computeDevice: null,
         error: null,
     };
     const healthCheck: LocalAiHealthCheckResult = {
@@ -74,6 +77,10 @@ describe('LocalModel', () => {
                 }
 
                 if (command === 'get_local_ai_runtime_info') {
+                    return runtimeInfo;
+                }
+
+                if (command === 'configure_local_ai_runtime') {
                     return runtimeInfo;
                 }
 
@@ -143,6 +150,18 @@ describe('LocalModel', () => {
         expect(service.modelInfo()).toEqual(modelInfo);
         expect(service.runtimeInfo()?.status).toBe('generating');
         expect(service.runtimeInfo()?.activeRequestId).toBe('request-1');
+    });
+
+    it('configures hardware acceleration and stores the returned runtime state', async () => {
+        await expectAsync(service.configureRuntime(false)).toBeResolvedTo(
+            runtimeInfo,
+        );
+
+        expect(service.runtimeInfo()).toEqual(runtimeInfo);
+        expect(calls[0]).toEqual({
+            command: 'configure_local_ai_runtime',
+            payload: { hardwareAccelerationEnabled: false },
+        });
     });
 
     it('deduplicates concurrent health checks and can cancel a request', async () => {

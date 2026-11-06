@@ -1,7 +1,7 @@
 use std::{
     collections::VecDeque,
     path::Path,
-    sync::{Arc, Condvar},
+    sync::{atomic::AtomicUsize, Arc, Condvar},
 };
 use rusqlite::Connection;
 
@@ -341,7 +341,7 @@ fn test_runtime(
         lock_unpoisoned(&emitted_statuses).push(status.clone());
     });
 
-    let backend_factory: InferenceBackendFactory = Box::new(move || {
+    let backend_factory: InferenceBackendFactory = Box::new(move |_| {
         Ok(Box::new(MockInferenceBackend::new(control)) as Box<dyn InferenceBackend>)
     });
 
@@ -397,6 +397,294 @@ fn request(label: &str) -> AiGenerationRequest {
         response_format: AiResponseFormat::Text,
         maximum_output_tokens: 32,
     }
+}
+
+/** Creates a new backend device with the specified properties. */
+fn backend_device(
+    index: usize,
+    backend: &str,
+    device_type: LlamaBackendDeviceType,
+    memory_free: usize,
+    description: &str,
+) -> LlamaBackendDevice {
+    LlamaBackendDevice {
+        index,
+        name: format!("{backend}{index}"),
+        description: description.to_string(),
+        backend: backend.to_string(),
+        memory_total: memory_free.saturating_mul(2),
+        memory_free,
+        device_type,
+    }
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn accelerator_selection_prefers_discrete_vulkan_then_memory_then_index() {
+    let devices = vec![
+        backend_device(
+            0,
+            "Vulkan",
+            LlamaBackendDeviceType::IntegratedGpu,
+            16000,
+            "Integrated",
+        ),
+        backend_device(
+            2,
+            "Vulkan",
+            LlamaBackendDeviceType::Gpu,
+            8000,
+            "Discrete 2",
+        ),
+        backend_device(
+            1,
+            "Vulkan",
+            LlamaBackendDeviceType::Gpu,
+            8000,
+            "Discrete 1",
+        ),
+        backend_device(
+            3,
+            "CUDA",
+            LlamaBackendDeviceType::Gpu,
+            32000,
+            "Unsupported backend",
+        ),
+    ];
+
+    let selected = select_accelerator(&devices).unwrap();
+    assert_eq!(selected.backend, LocalAiComputeBackend::Vulkan);
+    assert_eq!(selected.device_index, 1);
+    assert_eq!(selected.device_name, "Discrete 1");
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[test]
+fn accelerator_selection_accepts_metal_on_apple_silicon() {
+    let devices = vec![backend_device(
+        0,
+        "Metal",
+        LlamaBackendDeviceType::IntegratedGpu,
+        8000,
+        "Apple GPU",
+    )];
+
+    let selected = select_accelerator(&devices).unwrap();
+    assert_eq!(selected.backend, LocalAiComputeBackend::Metal);
+    assert_eq!(selected.device_index, 0);
+    assert_eq!(gpu_layer_count(Some(&selected)), u32::MAX);
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn test_accelerator() -> AcceleratorSelection {
+    AcceleratorSelection {
+        backend: LocalAiComputeBackend::Vulkan,
+        device_index: 1,
+        device_name: "Test GPU".to_string(),
+    }
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn accelerated_model_load_uses_full_gpu_path_without_cpu_fallback() {
+    let accelerator = test_accelerator();
+    let calls = Mutex::new(Vec::new());
+    let probe_calls = AtomicUsize::new(0);
+
+    let (_, selected, fallback_reason) = load_model_with_cpu_fallback(
+        Some(&accelerator),
+        |selection| {
+            lock_unpoisoned(&calls).push(selection.is_some());
+            Ok("gpu-model")
+        },
+        |_| {
+            probe_calls.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        },
+    )
+    .unwrap();
+
+    assert_eq!(*lock_unpoisoned(&calls), vec![true]);
+    assert_eq!(probe_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(selected.unwrap().device_name, "Test GPU");
+    assert_eq!(fallback_reason, None);
+    assert_eq!(gpu_layer_count(Some(&accelerator)), u32::MAX);
+    assert_eq!(gpu_layer_count(None), 0);
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn gpu_model_load_failure_retries_once_on_cpu() {
+    let accelerator = test_accelerator();
+    let calls = Mutex::new(Vec::new());
+
+    let (model, selected, fallback_reason) = load_model_with_cpu_fallback(
+        Some(&accelerator),
+        |selection| {
+            let accelerated = selection.is_some();
+            lock_unpoisoned(&calls).push(accelerated);
+            if accelerated {
+                Err("gpu model failure".to_string())
+            } else {
+                Ok("cpu-model")
+            }
+        },
+        |_| panic!("a failed GPU model load must not be probed"),
+    )
+    .unwrap();
+
+    assert_eq!(model, "cpu-model");
+    assert_eq!(selected, None);
+    assert_eq!(fallback_reason.as_deref(), Some("gpu model failure"));
+    assert_eq!(*lock_unpoisoned(&calls), vec![true, false]);
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn gpu_probe_failure_discards_gpu_model_and_retries_on_cpu() {
+    let accelerator = test_accelerator();
+    let calls = Mutex::new(Vec::new());
+
+    let (model, selected, fallback_reason) = load_model_with_cpu_fallback(
+        Some(&accelerator),
+        |selection| {
+            lock_unpoisoned(&calls).push(selection.is_some());
+            Ok(if selection.is_some() {
+                "gpu-model"
+            } else {
+                "cpu-model"
+            })
+        },
+        |_| Err("probe failure".to_string()),
+    )
+    .unwrap();
+
+    assert_eq!(model, "cpu-model");
+    assert_eq!(selected, None);
+    assert_eq!(fallback_reason.as_deref(), Some("probe failure"));
+    assert_eq!(*lock_unpoisoned(&calls), vec![true, false]);
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn cpu_load_failure_after_gpu_failure_returns_cpu_error() {
+    let accelerator = test_accelerator();
+    let error = load_model_with_cpu_fallback::<()>(
+        Some(&accelerator),
+        |selection| {
+            Err(if selection.is_some() {
+                "gpu failure".to_string()
+            } else {
+                "cpu failure".to_string()
+            })
+        },
+        |_| Ok(()),
+    )
+    .unwrap_err();
+
+    assert_eq!(error.0.as_deref(), Some("gpu failure"));
+    assert_eq!(error.1, "cpu failure");
+}
+
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[test]
+fn missing_gpu_device_uses_cpu_without_probing() {
+    let calls = Mutex::new(Vec::new());
+    let (model, selected, fallback_reason) = load_model_with_cpu_fallback(
+        None,
+        |selection| {
+            lock_unpoisoned(&calls).push(selection.is_some());
+            Ok("cpu-model")
+        },
+        |_| panic!("the CPU model must not be probed as a GPU context"),
+    )
+    .unwrap();
+
+    assert_eq!(model, "cpu-model");
+    assert_eq!(selected, None);
+    assert_eq!(fallback_reason, None);
+    assert_eq!(*lock_unpoisoned(&calls), vec![false]);
+}
+
+#[test]
+fn hardware_acceleration_defaults_on_and_can_be_configured_before_start() {
+    let control = MockBackendControl::scripted([Ok(())], []);
+    let test = test_runtime(
+        control,
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    assert!(test.runtime.runtime_info().hardware_acceleration_enabled);
+    let configured = test
+        .runtime
+        .configure_hardware_acceleration(false)
+        .unwrap();
+    assert!(!configured.hardware_acceleration_enabled);
+    assert!(!test.runtime.runtime_info().hardware_acceleration_enabled);
+    assert!(test
+        .runtime
+        .configure_hardware_acceleration(false)
+        .is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hardware_acceleration_cannot_change_after_a_request_is_accepted() {
+    let control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Succeed(vec!["done".to_string()])],
+    );
+    let test = test_runtime(
+        control,
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    let handle = test.runtime.submit(request("start-runtime")).unwrap();
+    let error = test
+        .runtime
+        .configure_hardware_acceleration(false)
+        .unwrap_err();
+    assert_eq!(error.code, "runtime_already_started");
+    assert!(result(handle).await.is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() {
+    let model_path_resolver: ModelPathResolver = Arc::new(|| Ok(PathBuf::from("mock-model.gguf")));
+    let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
+    let control = MockBackendControl::scripted(
+        [Ok(())],
+        [MockAction::Succeed(vec!["done".to_string()])],
+    );
+    let received = Arc::new(Mutex::new(None));
+    let received_by_factory = Arc::clone(&received);
+    let backend_factory: InferenceBackendFactory = Box::new(move |enabled| {
+        *lock_unpoisoned(&received_by_factory) = Some(enabled);
+        Ok(Box::new(MockInferenceBackend::new(control)) as Box<dyn InferenceBackend>)
+    });
+    let runtime = LocalAiState::new_with_dependencies(
+        model_path_resolver,
+        status_emitter,
+        backend_factory,
+        LocalAiRuntimeConfig::default(),
+    )
+    .unwrap();
+
+    runtime.configure_hardware_acceleration(false).unwrap();
+    let handle = runtime.submit(request("cpu-only")).unwrap();
+    assert!(result(handle).await.is_ok());
+    assert_eq!(*lock_unpoisoned(&received), Some(false));
+    assert_eq!(
+        runtime.runtime_info().compute_backend,
+        Some(LocalAiComputeBackend::Cpu)
+    );
+    assert_eq!(runtime.runtime_info().compute_device, None);
+
+    let serialized = serde_json::to_value(runtime.runtime_info()).unwrap();
+    assert_eq!(serialized["hardwareAccelerationEnabled"], false);
+    assert_eq!(serialized["computeBackend"], "cpu");
+    assert!(serialized["computeDevice"].is_null());
 }
 
 /** Creates a sample analysis prompt input for version 1. */
@@ -2063,7 +2351,7 @@ fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
     let model_path_resolver: ModelPathResolver = Arc::new(|| Ok(PathBuf::from("mock-model.gguf")));
     let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
     let backend_factory: InferenceBackendFactory =
-        Box::new(|| Err(AiEngineError::model_load_failed()));
+        Box::new(|_| Err(AiEngineError::model_load_failed()));
     let runtime = LocalAiState::new_with_dependencies(
         model_path_resolver,
         status_emitter,
@@ -2084,7 +2372,16 @@ fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
 fn real_model_health_check() {
     let path = std::env::var("SIM_TELEMETRY_MODEL_PATH")
         .expect("SIM_TELEMETRY_MODEL_PATH must be set for this ignored test");
-    let mut backend = LlamaCppBackend::new().expect("llama.cpp backend should initialize");
+    let mut backend = LlamaCppBackend::new(
+        true,
+        BackendModulePaths {
+            cpu: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("target/local-ai-native/backends/cpu"),
+            vulkan: PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("target/local-ai-native/backends/vulkan"),
+        },
+    )
+    .expect("llama.cpp backend should initialize");
     backend
         .load_model(Path::new(&path))
         .expect("the configured GGUF model should load");

@@ -63,6 +63,9 @@ export interface LocalAiRuntimeInfo {
     queuedRequestCount: number;
     loadedAt: string | null;
     lastUsedAt: string | null;
+    hardwareAccelerationEnabled: boolean;
+    computeBackend: 'cpu' | 'vulkan' | 'metal' | null;
+    computeDevice: string | null;
     error: AiEngineError | null;
 }
 

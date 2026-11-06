@@ -389,6 +389,29 @@
             Installing the local LLM model can improve the quality of the generated responses and enable global chat capabilities even when offline.
         </p>
 
+        <div class="local-ai-hardware-setting margin-top-20">
+            <div>
+                <h3 class="font-small text-no-margin">Hardware acceleration</h3>
+                <p
+                    id="hardware-acceleration-description"
+                    class="font-label text-secondary text-no-margin"
+                >
+                    Uses a compatible GPU to speed up local AI. Falls back to CPU when Vulkan or Metal is unavailable. Changes take effect after restarting the app.
+                </p>
+                @if (isHardwareAccelerationRestartRequired()) {
+                    <span class="local-ai-restart-required font-label text-bold">
+                        Restart required
+                    </span>
+                }
+            </div>
+            <mat-slide-toggle
+                aria-label="Hardware acceleration"
+                aria-describedby="hardware-acceleration-description"
+                [checked]="settings.enable_hardware_acceleration"
+                (change)="updateSetting('enable_hardware_acceleration', $event.checked)"
+            ></mat-slide-toggle>
+        </div>
+
         @if (localModelLoadFailed()) {
             <p class="font-small text-secondary margin-top-20">
                 Local model information could not be loaded.
@@ -468,6 +491,10 @@
                             <div>
                                 <span class="font-label text-secondary">Runtime status</span>
                                 <strong class="font-small">{{ getLocalAiRuntimeStatusText() }}</strong>
+                            </div>
+                            <div>
+                                <span class="font-label text-secondary">Compute</span>
+                                <strong class="font-small">{{ getLocalAiComputeText() }}</strong>
                             </div>
                             @if (localAiRuntimeInfo(); as runtime) {
                                 @if (runtime.queuedRequestCount > 0) {

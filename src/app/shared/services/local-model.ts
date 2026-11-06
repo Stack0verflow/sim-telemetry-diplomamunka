@@ -43,6 +43,18 @@ export class LocalModel {
         return info;
     }
 
+    async configureRuntime(
+        hardwareAccelerationEnabled: boolean,
+    ): Promise<LocalAiRuntimeInfo> {
+        await this.ensureRuntimeListener();
+        const info = await invoke<LocalAiRuntimeInfo>(
+            'configure_local_ai_runtime',
+            { hardwareAccelerationEnabled },
+        );
+        this.runtimeInfoState.set(info);
+        return info;
+    }
+
     install(): Promise<LocalModelInfo> {
         if (this.installPromise) {
             return this.installPromise;

@@ -437,6 +437,31 @@
     }
 }
 
+.local-ai-hardware-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: style-definitions.$small-card-padding;
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    mat-slide-toggle {
+        flex: 0 0 auto;
+    }
+
+    .local-ai-restart-required {
+        align-self: flex-start;
+        padding: 3px 7px;
+        color: style-definitions.$white;
+        background-color: style-definitions.$orange;
+        border-radius: calc(style-definitions.$standard-border-radius / 1.5);
+    }
+}
+
 .unsaved-changes-popup {
     position: fixed;
     z-index: 1000;

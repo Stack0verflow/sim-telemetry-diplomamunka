@@ -31,6 +31,7 @@ describe('User', () => {
         font_size: 20,
         show_animations: false,
         show_confidence_on_analysis: false,
+        enable_hardware_acceleration: false,
         auto_detect_games: false,
         default_udp_port: 12345,
         default_sampling_rate: 'high',
@@ -74,6 +75,14 @@ describe('User', () => {
         expect(document.documentElement.style.colorScheme).toBe('dark');
     });
 
+    it('enables hardware acceleration when upgrading older stored settings', () => {
+        const { enable_hardware_acceleration: _, ...olderSettings } =
+            validSettings;
+        localStorage.setItem(storageKey, JSON.stringify(olderSettings));
+
+        expect(service.getSettings().enable_hardware_acceleration).toBeTrue();
+    });
+
     it('should apply a persisted light theme when loading settings', () => {
         localStorage.setItem(
             storageKey,
@@ -100,6 +109,7 @@ describe('User', () => {
             font_size: 18,
             show_animations: true,
             show_confidence_on_analysis: true,
+            enable_hardware_acceleration: true,
             auto_detect_games: true,
             default_udp_port: 20777,
             default_sampling_rate: 'medium',
@@ -194,6 +204,7 @@ describe('User', () => {
                 accent_color: 'unsupported',
                 font_size: 25,
                 show_animations: false,
+                enable_hardware_acceleration: 'false',
                 default_sampling_rate: 'unsupported',
                 session_sync_mode: 'unsupported',
                 synced_session_visibility: 'unsupported',
@@ -210,6 +221,7 @@ describe('User', () => {
         expect(document.documentElement.style.colorScheme).toBe('dark');
         expect(settings.font_size).toBe(18);
         expect(settings.show_animations).toBeFalse();
+        expect(settings.enable_hardware_acceleration).toBeTrue();
         expect(settings.default_udp_port).toBe(20777);
         expect(settings.default_sampling_rate).toBe('medium');
         expect(settings.auto_sync_sessions).toBeFalse();

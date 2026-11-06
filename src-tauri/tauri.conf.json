@@ -24,12 +24,15 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": [
-      "analysis/**/*",
-      "licenses/LICENSE-LLAMA-CPP-RS.txt",
-      "licenses/LICENSE-LLAMA-CPP.txt",
-      "licenses/LOCAL-AI-RUNTIME-NOTICE.txt"
-    ],
+    "resources": {
+      "analysis/": "analysis/",
+      "licenses/LICENSE-LLAMA-CPP-RS.txt": "licenses/LICENSE-LLAMA-CPP-RS.txt",
+      "licenses/LICENSE-LLAMA-CPP.txt": "licenses/LICENSE-LLAMA-CPP.txt",
+      "licenses/LOCAL-AI-RUNTIME-NOTICE.txt": "licenses/LOCAL-AI-RUNTIME-NOTICE.txt",
+      "target/local-ai-native/backends/cpu/": "local-ai-backends/cpu/",
+      "target/local-ai-native/backends/vulkan/": "local-ai-backends/vulkan/",
+      "target/local-ai-native/libraries/": ""
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

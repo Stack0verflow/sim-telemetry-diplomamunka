@@ -100,6 +100,9 @@ describe('Settings', () => {
         queuedRequestCount: 0,
         loadedAt: null,
         lastUsedAt: null,
+        hardwareAccelerationEnabled: true,
+        computeBackend: null,
+        computeDevice: null,
         error: null,
     };
     const successfulHealthCheck: LocalAiHealthCheckResult = {
@@ -859,6 +862,41 @@ describe('Settings', () => {
 
         expect(localModelService.testRuntime).toHaveBeenCalledOnceWith();
         expect(element.textContent).toContain('Test passed in 1.25s');
+    });
+
+    it('renders the hardware acceleration setting and reports active compute', async () => {
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            computeBackend: 'vulkan',
+            computeDevice: 'NVIDIA GeForce GTX 1050 Ti',
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.textContent).toContain('Hardware acceleration');
+        expect(element.textContent).toContain(
+            'Falls back to CPU when Vulkan or Metal is unavailable.',
+        );
+        expect(fixture.componentInstance.getLocalAiComputeText()).toBe(
+            'Vulkan · NVIDIA GeForce GTX 1050 Ti',
+        );
+    });
+
+    it('requires a restart only after a changed acceleration setting is saved', async () => {
+        localAiRuntimeState.set(unloadedRuntime);
+        const component = createComponent();
+
+        component.updateSetting('enable_hardware_acceleration', false);
+        expect(component.isHardwareAccelerationRestartRequired()).toBeFalse();
+
+        await component.saveSettings();
+
+        expect(component.isHardwareAccelerationRestartRequired()).toBeTrue();
+        expect(userService.saveSettings).toHaveBeenCalledWith(
+            jasmine.objectContaining({ enable_hardware_acceleration: false }),
+        );
+        expect(localModelService.refreshRuntimeInfo).not.toHaveBeenCalled();
     });
 
     it('shows runtime health-check failures and disables conflicting tests', async () => {
