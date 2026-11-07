@@ -79,7 +79,10 @@ impl Drop for WindowsTimerResolution {
         let result =
             unsafe { windows_sys::Win32::Media::timeEndPeriod(WINDOWS_TIMER_RESOLUTION_MS) };
         if result != windows_sys::Win32::Media::TIMERR_NOERROR {
-            eprintln!("Failed to restore the Windows timer resolution (error code {result})");
+            tracing::error!(
+                error = %result,
+                "Failed to restore the Windows timer resolution"
+            );
         }
     }
 }
@@ -99,8 +102,9 @@ fn request_high_resolution_timer(sampling_rate: SamplingRate) -> Option<WindowsT
     match WindowsTimerResolution::request() {
         Ok(guard) => Some(guard),
         Err(error) => {
-            eprintln!(
-                "Failed to request {WINDOWS_TIMER_RESOLUTION_MS} ms Windows timer resolution (error code {error}); continuing with the system default"
+            tracing::warn!(
+                error = %error,
+                "Failed to request {WINDOWS_TIMER_RESOLUTION_MS} ms Windows timer resolution, continuing with the system default"
             );
             None
         }
@@ -140,7 +144,7 @@ impl TelemetryRuntime {
 
             // if the listener task encountered an error, print it and emit a connection failed event
             if let Some(message) = output.error.as_ref() {
-                eprintln!("{message}");
+                tracing::error!("{message}");
                 let _ = task_app_handle.emit("telemetry_connection_failed", message);
             }
 
@@ -315,7 +319,7 @@ async fn run_listener(
         }
     };
 
-    println!(
+    tracing::info!(
         "Connected to {} telemetry with {} ms sampling rate ({:?})",
         source.game_abbreviation(),
         sampling_rate.interval().as_millis(),
@@ -364,6 +368,13 @@ async fn run_listener(
                         match active_recorder.process(frame) {
                             // if a lap is completed, emit the event to the frontend
                             Ok(Some(lap)) => {
+                                tracing::info!(
+                                    session_id = %lap.session_id,
+                                    lap_number = lap.lap_number,
+                                    lap_time_ms = lap.lap_time,
+                                    is_valid = lap.is_valid,
+                                    "Lap completed"
+                                );
                                 let _ = app_handle.emit("lap_completed", &lap);
                             }
                             Ok(None) => {}
@@ -385,7 +396,10 @@ async fn run_listener(
                             return finish_with_error(recorder.take(), error.to_string());
                         }
 
-                        eprintln!("Transient telemetry read failure: {error}");
+                        tracing::warn!(
+                            error = %error,
+                            "Transient telemetry read failure"
+                        );
                         tokio::select! {
                             _ = &mut shutdown => return finish_without_error(recorder.take()),
                             _ = tokio::time::sleep(SOURCE_RETRY_INTERVAL) => {}

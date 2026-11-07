@@ -272,7 +272,10 @@ pub(crate) fn compress_file(path: &Path) -> Result<PathBuf, String> {
     encoder.finish().map_err(|e| e.to_string())?;
     fs::remove_file(path).map_err(|e| e.to_string())?;
 
-    println!("Telemetry file {} compressed", compressed_path.display());
+    tracing::info!(
+        "Telemetry file {} compressed",
+        compressed_path.display()
+    );
 
     Ok(compressed_path)
 }

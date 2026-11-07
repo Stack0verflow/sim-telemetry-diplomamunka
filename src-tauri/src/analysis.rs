@@ -87,6 +87,10 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
     let fallback_session_id = session.id.clone();
     let training_session = session.clone();
     tauri::async_runtime::spawn(async move {
+        tracing::info!(
+            session_id = %session.id,
+            "Session analysis started"
+        );
         set_status(&app_handle, &db_connection, &session.id, "running");
 
         // clone the app handle because it will be moved into the blocking task
@@ -119,7 +123,11 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
                         let ai_job = match prepare_session_ai_analysis_job(&conn, &session_id) {
                             Ok(job) => Some(job),
                             Err(error) => {
-                                eprintln!("Session AI interpretation could not be prepared: {error}");
+                                tracing::warn!(
+                                    session_id = %session_id,
+                                    error = %error,
+                                    "Session AI interpretation could not be prepared"
+                                );
                                 None
                             }
                         };
@@ -135,9 +143,17 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
                         &db_connection,
                         &training_session,
                     ) {
-                        eprintln!("Training plan final score update failed: {error}");
+                        tracing::warn!(
+                            session_id = %training_session.id,
+                            error = %error,
+                            "Training plan final score update failed"
+                        );
                     }
 
+                    tracing::info!(
+                        session_id = %session_id,
+                        "Session analysis completed"
+                    );
                     emit_status(&app_handle, &session_id, "completed");
 
                     // if an AI analysis job was prepared, spawn it for background processing
@@ -156,12 +172,18 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
             }
             // if the analyzer returned an error, set the status to failed
             Ok(Err(error)) => {
-                eprintln!("Session analysis failed: {error}");
+                tracing::error!(
+                    error = %error,
+                    "Session analysis failed"
+                );
                 set_status(&app_handle, &db_connection, &fallback_session_id, "failed");
             }
             // if the task panicked or could not be joined, also set the status to failed
             Err(error) => {
-                eprintln!("Session analysis task failed: {error}");
+                tracing::error!(
+                    error = %error,
+                    "Session analysis task failed"
+                );
                 set_status(&app_handle, &db_connection, &fallback_session_id, "failed");
             }
         }
@@ -191,8 +213,9 @@ fn set_status_with_notifier<F>(
 
     match update_result {
         Ok(()) => notify(session_id, status),
-        Err(e) => eprintln!(
-            "Failed to persist analysis status '{status}' for session {session_id}: {e}"
+        Err(e) => tracing::warn!(
+            error = %e,
+            "Failed to persist analysis status '{status}' for session {session_id}"
         ),
     }
 }
@@ -205,8 +228,9 @@ fn emit_status(app_handle: &AppHandle, session_id: &str, status: &str) {
             status: status.to_string(),
         },
     ) {
-        eprintln!(
-            "Failed to emit analysis status '{status}' for session {session_id}: {e}"
+        tracing::warn!(
+            error = %e,
+            "Failed to emit analysis status '{status}' for session {session_id}"
         );
     }
 }
@@ -371,7 +395,10 @@ pub(crate) fn spawn_session_ai_analysis(app_handle: AppHandle, job: SessionAiAna
         )
         .await
         {
-            eprintln!("Session AI interpretation failed to update state: {error}");
+            tracing::error!(
+                error = %error,
+                "Session AI interpretation failed to update state"
+            );
         }
     });
 }
@@ -504,6 +531,15 @@ where
     };
 
     if completed {
+        tracing::info!(
+            session_id = %job.session_id,
+            latency_ms = elapsed_millis(started),
+            load_duration_ms = generation_result.load_duration_ms,
+            generation_duration_ms = generation_result.generation_duration_ms,
+            prompt_tokens = generation_result.prompt_tokens,
+            completion_tokens = generation_result.completion_tokens,
+            "Session AI interpretation completed"
+        );
         notify(&job.session_id, SessionAiAnalysisStatus::Completed);
     }
 
@@ -823,15 +859,26 @@ fn spawn_model_retraining(app_handle: AppHandle, db_connection: Arc<Mutex<Connec
 
             match result {
                 Ok(Ok(output)) if output.trained => {
-                    println!("Updated local analysis model for {key}")
+                    tracing::info!(
+                        "Updated local analysis model for {key}"
+                    );
                 }
                 Ok(Ok(output)) => {
                     if let Some(reason) = output.reason {
-                        println!("Local model for {key} was not updated: {reason}");
+                        tracing::info!(
+                            reason = %reason,
+                            "Local model for {key} was not updated"
+                        );
                     }
                 }
-                Ok(Err(error)) => eprintln!("Local model training failed for {key}: {error}"),
-                Err(error) => eprintln!("Local model training task failed for {key}: {error}"),
+                Ok(Err(error)) => tracing::error!(
+                    error = %error,
+                    "Local model training failed for {key}"
+                ),
+                Err(error) => tracing::error!(
+                    error = %error,
+                    "Local model training task failed for {key}"
+                ),
             }
 
             // continue with the latest session that arrived while this key was training
@@ -999,7 +1046,10 @@ fn execute_analyzer(app_handle: &AppHandle, mode: &str, request_path: &Path) -> 
         return Err(diagnostics);
     }
     if !diagnostics.is_empty() {
-        eprintln!("Session analyzer diagnostics: {diagnostics}");
+        tracing::warn!(
+            diagnostics = %diagnostics,
+            "Session analyzer diagnostics"
+        );
     }
 
     Ok(output.stdout)

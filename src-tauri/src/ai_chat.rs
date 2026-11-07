@@ -290,6 +290,12 @@ async fn run_chat_task(
 
     match result {
         Ok((text, grounded)) => {
+            tracing::info!(
+                workflow_id = %workflow_id,
+                grounded,
+                thinking_mode,
+                "AI chat workflow completed"
+            );
             let _ = on_event.send(AiChatEvent::Completed {
                 workflow_id,
                 text,
@@ -298,9 +304,19 @@ async fn run_chat_task(
             });
         }
         Err(WorkflowEnd::Cancelled) => {
+            tracing::info!(
+                workflow_id = %workflow_id,
+                "AI chat workflow cancelled"
+            );
             let _ = on_event.send(AiChatEvent::Cancelled { workflow_id });
         }
         Err(WorkflowEnd::Error(error)) => {
+            tracing::warn!(
+                workflow_id = %workflow_id,
+                error_code = %error.code,
+                error = %error.message,
+                "AI chat workflow failed"
+            );
             let _ = on_event.send(AiChatEvent::Error { workflow_id, error });
         }
     }

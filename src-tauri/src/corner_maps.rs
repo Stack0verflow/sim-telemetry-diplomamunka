@@ -28,7 +28,13 @@ pub fn import_corner_map_record(app: AppHandle) -> Result<Option<CornerMapRecord
         .map(|file| {
             let path = file.into_path()
                 .map_err(|e| e.to_string())?;
-            read_record(&path)
+            let record = read_record(&path)?;
+            tracing::info!(
+                path = %path.display(),
+                layout_count = record.len(),
+                "Corner map imported"
+            );
+            Ok(record)
         })
         .transpose()
 }
@@ -55,6 +61,12 @@ pub fn export_corner_map_record(app: AppHandle, record: CornerMapRecord) -> Resu
 
             fs::write(&path, content)
                 .map_err(|e| format!("Failed to write '{}': {e}", path.display()))?;
+
+            tracing::info!(
+                path = %path.display(),
+                layout_count = record.len(),
+                "Corner map exported"
+            );
 
             Ok(path.to_string_lossy().into_owned())
         })

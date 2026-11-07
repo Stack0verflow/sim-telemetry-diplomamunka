@@ -308,6 +308,8 @@ pub async fn uninstall_local_model(
     }
     ai_state.set_model_available(false);
 
+    tracing::info!(model_id = MODEL_ID, "Local AI model uninstalled");
+
     build_model_info(&app_handle, state.inner())
 }
 
@@ -361,6 +363,12 @@ pub async fn install_local_model(
         *active = Some(operation.clone());
     }
 
+    tracing::info!(
+        model_id = MODEL_ID,
+        resumed_bytes = current_info.downloaded_bytes,
+        "Local AI model installation started"
+    );
+
     let result = install_model(&paths, &operation, &on_event)
         .await;
 
@@ -379,6 +387,12 @@ pub async fn install_local_model(
 
     let info = build_model_info(&app_handle, state.inner())?;
     ai_state.set_model_available(info.status == LocalModelStatus::Installed);
+
+    tracing::info!(
+        model_id = MODEL_ID,
+        installed_size_bytes = ?info.installed_size_bytes,
+        "Local AI model installation completed"
+    );
 
     Ok(info)
 }
@@ -912,6 +926,17 @@ async fn install_model(
             Err(error) => {
                 last_error = Some(error);
                 if attempt + 1 < MAX_DOWNLOAD_ATTEMPTS {
+                    if let Some(error) = last_error.as_ref() {
+                        tracing::warn!(
+                            model_id = MODEL_ID,
+                            attempt = attempt + 1,
+                            next_attempt = attempt + 2,
+                            error_code = %error.code,
+                            error = %error.message,
+                            "Local AI model download attempt failed, retrying"
+                        );
+                    }
+
                     // wait for a backoff period before retrying the download
                     let wait = Duration::from_secs(1 << attempt);
                     tokio::select! {

@@ -12,6 +12,7 @@ mod corner_maps;
 mod training;
 mod local_model;
 mod local_ai;
+mod logging;
 
 #[cfg(desktop)]
 mod system_tray;
@@ -319,6 +320,9 @@ fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_pl
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // initialize logging
+    logging::initialize();
+
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -353,6 +357,11 @@ pub fn run() {
 
             // set the AI chat state
             app.manage(AiChatState::default());
+
+            tracing::info!(
+                version = env!("CARGO_PKG_VERSION"),
+                "Application initialized"
+            );
 
             Ok(())
         })
@@ -411,6 +420,7 @@ pub fn run() {
     app.run(|app_handle, event| {
         // if the application is exiting, shut down the local AI runtime
         if matches!(event, tauri::RunEvent::Exit) {
+            tracing::info!("Application shutting down");
             app_handle.state::<LocalAiState>().shutdown();
         }
     });

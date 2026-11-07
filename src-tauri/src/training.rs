@@ -92,7 +92,10 @@ pub(crate) fn spawn_training_plan_ai_enhancement(
         )
         .await
         {
-            eprintln!("Training plan AI enhancement failed to update state: {error}");
+            tracing::error!(
+                error = %error,
+                "Training plan AI enhancement failed to update state"
+            );
         }
     });
 }
@@ -228,6 +231,15 @@ where
     };
 
     if completed {
+        tracing::info!(
+            training_plan_id = %job.training_plan_id,
+            latency_ms = elapsed_millis(started),
+            load_duration_ms = generation_result.load_duration_ms,
+            generation_duration_ms = generation_result.generation_duration_ms,
+            prompt_tokens = generation_result.prompt_tokens,
+            completion_tokens = generation_result.completion_tokens,
+            "Training plan AI enhancement completed"
+        );
         notify(&job.training_plan_id, TrainingPlanAiStatus::Completed);
     }
 
@@ -307,8 +319,14 @@ pub(crate) fn spawn_workout_progress_check(app_handle: AppHandle, db_connection:
 
         match result {
             Ok(Ok(())) => {}
-            Ok(Err(error)) => eprintln!("Workout progress check failed: {error}"),
-            Err(error) => eprintln!("Workout progress task failed: {error}"),
+            Ok(Err(error)) => tracing::warn!(
+                error = %error,
+                "Workout progress check failed"
+            ),
+            Err(error) => tracing::warn!(
+                error = %error,
+                "Workout progress task failed"
+            ),
         }
     });
 }
@@ -405,7 +423,16 @@ fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Conn
     }
 
     // commit the transaction to persist the changes
-    transaction.commit().map_err(|e| e.to_string())
+    transaction.commit().map_err(|e| e.to_string())?;
+
+    tracing::info!(
+        training_plan_id = %pending_workout.training_plan_id,
+        workout_id = %pending_workout.workout_id,
+        plan_finished,
+        "Training workout completed"
+    );
+
+    Ok(())
 }
 
 // returns true if the workout layout is either not specified or matches the session layout
@@ -663,6 +690,11 @@ fn cancel_training_plan_internal(
     transaction.commit()
         .map_err(|e| e.to_string())?;
 
+    tracing::info!(
+        training_plan_id,
+        "Training plan cancelled"
+    );
+
     Ok((runtime_request_id, enhancement_was_pending))
 }
 
@@ -816,6 +848,16 @@ fn generate_and_save_training_plan(
     // commit the transaction on success to persist the changes to the database
     transaction.commit()
         .map_err(|error| error.to_string())?;
+
+    tracing::info!(
+        training_plan_id = %plan_id,
+        game_id = %game_id,
+        car_class,
+        focus_metric_id,
+        week_count = weeks.len(),
+        workout_count = workouts.len(),
+        "Training plan generated"
+    );
 
     // return the generated training plan, weeks and workouts for immediate use in the frontend
     let generated_plan = GeneratedTrainingPlan {

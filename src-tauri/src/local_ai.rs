@@ -472,10 +472,15 @@ impl LlamaCppBackend {
         hardware_acceleration_enabled: bool,
         module_paths: BackendModulePaths,
     ) -> Result<Self, AiEngineError> {
+        // Route native llama.cpp and GGML output through the application logger before loading
+        // any dynamic backend. The logging filter suppresses verbose model metadata and layer
+        // allocation messages while retaining native errors.
+        llama_cpp_2::send_logs_to_tracing(llama_cpp_2::LogOptions::default());
+
         #[cfg(any(target_os = "windows", target_os = "linux"))]
         {
             if !directory_contains_dynamic_library(&module_paths.cpu) {
-                eprintln!(
+                tracing::error!(
                     "The required llama.cpp CPU backend was not found at '{}'.",
                     module_paths.cpu.display()
                 );
@@ -487,7 +492,7 @@ impl LlamaCppBackend {
                 if directory_contains_dynamic_library(&module_paths.vulkan) {
                     llama_cpp_2::llama_backend::load_backends_from_path(&module_paths.vulkan);
                 } else {
-                    eprintln!(
+                    tracing::warn!(
                         "The optional llama.cpp Vulkan backend was not found at '{}'; using CPU inference.",
                         module_paths.vulkan.display()
                     );
@@ -499,8 +504,11 @@ impl LlamaCppBackend {
         #[cfg(target_os = "macos")]
         let _ = module_paths;
 
-        let backend = LlamaBackend::init().map_err(|e| {
-            eprintln!("Failed to initialize llama.cpp: {e}");
+        let backend = LlamaBackend::init().map_err(|error| {
+            tracing::error!(
+                error = %error,
+                "Failed to initialize llama.cpp"
+            );
             AiEngineError::model_load_failed()
         })?;
 
@@ -569,7 +577,7 @@ impl InferenceBackend for LlamaCppBackend {
         {
             let devices = list_llama_ggml_backend_devices();
             for device in &devices {
-                println!(
+                tracing::info!(
                     "Detected local AI device {}: backend={}, type={:?}, description={}, free_memory={}, total_memory={}",
                     device.index,
                     device.backend,
@@ -585,12 +593,14 @@ impl InferenceBackend for LlamaCppBackend {
         };
 
         if let Some(accelerator) = &accelerator {
-            println!(
+            tracing::info!(
                 "Attempting full local AI offload using {:?}: {}",
                 accelerator.backend, accelerator.device_name
             );
         } else if self.hardware_acceleration_enabled {
-            println!("No compatible GPU backend was detected for local AI. Using CPU inference.");
+            tracing::info!(
+                "No compatible GPU backend was detected for local AI. Using CPU inference."
+            );
         }
 
         match load_model_with_cpu_fallback(
@@ -600,7 +610,7 @@ impl InferenceBackend for LlamaCppBackend {
         ) {
             Ok((model, selected_accelerator, fallback_reason)) => {
                 if let Some(reason) = fallback_reason {
-                    eprintln!(
+                    tracing::warn!(
                         "Local AI hardware acceleration could not be initialized ({reason}). Falling back to CPU inference."
                     );
                 }
@@ -615,11 +625,15 @@ impl InferenceBackend for LlamaCppBackend {
             }
             Err((acceleration_error, cpu_error)) => {
                 if let Some(reason) = acceleration_error {
-                    eprintln!(
-                        "Local AI hardware acceleration could not be initialized ({reason})."
+                    tracing::warn!(
+                        reason = %reason,
+                        "Local AI hardware acceleration could not be initialized"
                     );
                 }
-                eprintln!("Failed to load the local AI model on CPU: {cpu_error}");
+                tracing::error!(
+                    error = %cpu_error,
+                    "Failed to load the local AI model on CPU"
+                );
                 return Err(AiEngineError::model_load_failed());
             }
         }
@@ -1425,6 +1439,12 @@ fn process_request(
             Ok(()) => {
                 load_duration_ms = duration_millis(load_started_at.elapsed());
                 let (compute_backend, compute_device) = backend.compute_selection();
+                tracing::info!(
+                    backend = ?compute_backend,
+                    device = compute_device.as_deref().unwrap_or("default"),
+                    load_duration_ms,
+                    "Local AI model loaded"
+                );
                 shared.update(|info| {
                     info.loaded_at = Some(timestamp_now());
                     info.compute_backend = Some(compute_backend);
@@ -1514,7 +1534,10 @@ fn generate(
     validate_context_window(prompt_tokens.len(), request.maximum_output_tokens)?;
 
     let mut context = model.new_context(backend, inference_context_params()).map_err(|e| {
-        eprintln!("Failed to create the local AI context: {e}");
+        tracing::warn!(
+            error = %e,
+            "Failed to create the local AI context"
+        );
         AiEngineError::generation_failed("The local AI context could not be created.")
     })?;
 
@@ -1563,8 +1586,11 @@ fn generate(
         batch.add(token, position, &[0], true).map_err(|_| {
             AiEngineError::generation_failed("The local AI response could not be processed.")
         })?;
-        context.decode(&mut batch).map_err(|e| {
-            eprintln!("Failed to decode a local AI token: {e}");
+        context.decode(&mut batch).map_err(|error| {
+            tracing::warn!(
+                error = %error,
+                "Failed to decode a local AI token"
+            );
             AiEngineError::generation_failed("The local AI response could not be generated.")
         })?;
     }
@@ -1646,8 +1672,11 @@ fn decode_prompt(
             })?;
         }
 
-        context.decode(&mut batch).map_err(|e| {
-            eprintln!("Failed to decode the local AI prompt: {e}");
+        context.decode(&mut batch).map_err(|error| {
+            tracing::warn!(
+                error = %error,
+                "Failed to decode the local AI prompt"
+            );
             AiEngineError::generation_failed("The local AI prompt could not be processed.")
         })?;
     }
@@ -1917,6 +1946,8 @@ fn unload_model(shared: &RuntimeShared, backend: &mut Option<Box<dyn InferenceBa
         info.loaded_at = None;
         info.error = None;
     });
+
+    tracing::info!("Local AI model unloaded");
 }
 
 /**
