@@ -320,13 +320,15 @@ fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_pl
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // initialize logging
-    logging::initialize();
-
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // initialize logging and keep its flush guard alive until shutdown
+            let logging_guard = logging::initialize(app.handle())
+                .map_err(std::io::Error::other)?;
+            app.manage(logging_guard);
+
             #[cfg(desktop)]
             // we have to set the startup mechanism explicitly for macOS,
             // and LaunchAgent is the recommended way to do this
