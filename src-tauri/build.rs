@@ -1,6 +1,22 @@
-use std::{env, fs};
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use std::path::Path;
+use std::{env, fs};
+
+/**
+ * Embeds the Common Controls v6 manifest into every executable artifact on
+ * Windows. `tauri-build` normally embeds this dependency only into application
+ * binaries, leaving unit-test harnesses on Common Controls v5. Those harnesses
+ * then cannot resolve APIs used by Tauri's dialog and tray dependencies (for
+ * example `TaskDialogIndirect`).
+ */
+fn embed_windows_app_manifest() {
+    println!("cargo:rerun-if-changed=windows-app-manifest.rc");
+    println!("cargo:rerun-if-changed=windows-app.exe.manifest");
+
+    embed_resource::compile_for_everything("windows-app-manifest.rc", embed_resource::NONE)
+        .manifest_required()
+        .expect("failed to embed the Windows application manifest");
+}
 
 /**
  * Ensures that the local AI staging directories exist.
@@ -155,10 +171,9 @@ fn is_dynamic_library_extension(path: &Path) -> bool {
 fn directory_contains_library(directory: &Path) -> bool {
     fs::read_dir(directory)
         .map(|entries| {
-            entries.flatten().any(|entry| {
-                entry.path().is_file()
-                    && is_dynamic_library_extension(&entry.path())
-            })
+            entries
+                .flatten()
+                .any(|entry| entry.path().is_file() && is_dynamic_library_extension(&entry.path()))
         })
         .unwrap_or(false)
 }
@@ -198,10 +213,13 @@ fn copy_file(source: &Path, destination: &Path) {
 }
 
 fn main() {
+    embed_windows_app_manifest();
     ensure_local_ai_staging_directories();
 
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     stage_local_ai_libraries();
 
-    tauri_build::build()
+    let attributes = tauri_build::Attributes::new()
+        .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
+    tauri_build::try_build(attributes).expect("failed to run the Tauri build script");
 }

@@ -3831,6 +3831,7 @@ version = "0.8.0"
 dependencies = [
  "acc_shared_memory_rs",
  "chrono",
+ "embed-resource",
  "flate2",
  "futures-util",
  "llama-cpp-2",
