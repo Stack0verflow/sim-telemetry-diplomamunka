@@ -14,12 +14,12 @@ use std::{
 use chrono::Utc;
 use llama_cpp_2::{
     context::params::LlamaContextParams,
-    json_schema_to_grammar,
+    json_schema_to_grammar, list_llama_ggml_backend_devices,
     llama_backend::LlamaBackend,
     llama_batch::LlamaBatch,
     model::{params::LlamaModelParams, LlamaModel},
     sampling::LlamaSampler,
-    list_llama_ggml_backend_devices, LlamaBackendDevice, LlamaBackendDeviceType,
+    LlamaBackendDevice, LlamaBackendDeviceType,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -30,10 +30,13 @@ use uuid::Uuid;
 
 use crate::local_model::{installed_model_path, local_model_id};
 
-// these would produce dead code warnings before their feature workflows are connected
+// the unused version 1 prompts would produce dead code warnings, kept for reference
 #[allow(dead_code)]
 pub(crate) mod prompts;
-use prompts::build_health_check_request_v1;
+use prompts::{
+    build_health_check_request_v1, CHAT_QUERY_PLANNER_PROMPT_VERSION_V2,
+    CHAT_TOOL_ROUTER_PROMPT_VERSION_V2,
+};
 
 /**
  * How many requests are allowed to be queued for processing,
@@ -573,7 +576,8 @@ impl InferenceBackend for LlamaCppBackend {
      * `Ok(())` if the model was successfully loaded, or an error otherwise.
      */
     fn load_model(&mut self, model_path: &Path) -> Result<(), AiEngineError> {
-        let accelerator = if self.hardware_acceleration_enabled && self.backend.supports_gpu_offload()
+        let accelerator = if self.hardware_acceleration_enabled
+            && self.backend.supports_gpu_offload()
         {
             let devices = list_llama_ggml_backend_devices();
             for device in &devices {
@@ -595,7 +599,8 @@ impl InferenceBackend for LlamaCppBackend {
         if let Some(accelerator) = &accelerator {
             tracing::info!(
                 "Attempting full local AI offload using {:?}: {}",
-                accelerator.backend, accelerator.device_name
+                accelerator.backend,
+                accelerator.device_name
             );
         } else if self.hardware_acceleration_enabled {
             tracing::info!(
@@ -866,10 +871,11 @@ impl LocalAiState {
         let status_emitter: RuntimeStatusEmitter = Arc::new(move |snapshot| {
             let _ = app_handle.emit(RUNTIME_STATUS_EVENT, snapshot.clone());
         });
-        let backend_factory: InferenceBackendFactory = Box::new(move |hardware_acceleration_enabled| {
-            LlamaCppBackend::new(hardware_acceleration_enabled, module_paths)
-                .map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
-        });
+        let backend_factory: InferenceBackendFactory =
+            Box::new(move |hardware_acceleration_enabled| {
+                LlamaCppBackend::new(hardware_acceleration_enabled, module_paths)
+                    .map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
+            });
 
         Self::new_with_dependencies(
             model_path_resolver,
@@ -1127,7 +1133,8 @@ impl LocalAiState {
     pub(crate) async fn cancel_all_and_unload(&self) -> Result<(), AiEngineError> {
         {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-            self.shared.accepting_requests
+            self.shared
+                .accepting_requests
                 .store(false, Ordering::Release);
             for cancellation in lock_unpoisoned(&self.shared.cancellations).values() {
                 cancellation.cancel();
@@ -1139,13 +1146,14 @@ impl LocalAiState {
         let send_result = tokio::task::spawn_blocking(move || {
             sender.send(WorkerMessage::Unload { acknowledgement })
         })
-            .await
-            .map_err(|_| AiEngineError::engine_unavailable())
-            .and_then(|result| result.map_err(|_| AiEngineError::engine_unavailable()));
+        .await
+        .map_err(|_| AiEngineError::engine_unavailable())
+        .and_then(|result| result.map_err(|_| AiEngineError::engine_unavailable()));
 
         if let Err(error) = send_result {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-            self.shared.accepting_requests
+            self.shared
+                .accepting_requests
                 .store(true, Ordering::Release);
             return Err(error);
         }
@@ -1156,7 +1164,8 @@ impl LocalAiState {
             .and_then(|result| result);
         if unload_result.is_err() {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-            self.shared.accepting_requests
+            self.shared
+                .accepting_requests
                 .store(true, Ordering::Release);
         }
 
@@ -1171,9 +1180,11 @@ impl LocalAiState {
      */
     pub(crate) fn set_model_available(&self, available: bool) {
         let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-        self.shared.model_available
+        self.shared
+            .model_available
             .store(available, Ordering::Release);
-        self.shared.accepting_requests
+        self.shared
+            .accepting_requests
             .store(true, Ordering::Release);
         self.shared.update(|info| {
             info.status = if available {
@@ -1193,7 +1204,8 @@ impl LocalAiState {
     pub(crate) fn shutdown(&self) {
         {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-            self.shared.accepting_requests
+            self.shared
+                .accepting_requests
                 .store(false, Ordering::Release);
             for cancellation in lock_unpoisoned(&self.shared.cancellations).values() {
                 cancellation.cancel();
@@ -1353,9 +1365,8 @@ fn run_worker(
                 });
                 if backend.is_none() && backend_initialization_error.is_none() {
                     if let Some(factory) = backend_factory.take() {
-                        let hardware_acceleration_enabled = shared
-                            .hardware_acceleration_enabled
-                            .load(Ordering::Acquire);
+                        let hardware_acceleration_enabled =
+                            shared.hardware_acceleration_enabled.load(Ordering::Acquire);
                         match factory(hardware_acceleration_enabled) {
                             Ok(created_backend) => backend = Some(created_backend),
                             Err(error) => backend_initialization_error = Some(error),
@@ -1533,13 +1544,15 @@ fn generate(
     // validate that the prompt fits within the model's context window
     validate_context_window(prompt_tokens.len(), request.maximum_output_tokens)?;
 
-    let mut context = model.new_context(backend, inference_context_params()).map_err(|e| {
-        tracing::warn!(
-            error = %e,
-            "Failed to create the local AI context"
-        );
-        AiEngineError::generation_failed("The local AI context could not be created.")
-    })?;
+    let mut context = model
+        .new_context(backend, inference_context_params())
+        .map_err(|e| {
+            tracing::warn!(
+                error = %e,
+                "Failed to create the local AI context"
+            );
+            AiEngineError::generation_failed("The local AI context could not be created.")
+        })?;
 
     decode_prompt(&mut context, &prompt_tokens, cancellation)?;
     let mut sampler = create_sampler(model, request)?;
@@ -1578,7 +1591,8 @@ fn generate(
         }
 
         batch.clear();
-        let position = prompt_tokens.len()
+        let position = prompt_tokens
+            .len()
             .saturating_add(completion_tokens.saturating_sub(1) as usize);
         let position = i32::try_from(position).map_err(|_| {
             AiEngineError::generation_failed("The local AI context position is invalid.")
@@ -1687,7 +1701,9 @@ fn decode_prompt(
 /**
  * Creates a Llama sampler based on the model and generation request.
  *
- * This creates a sequence of Llama samplers:
+ * Router and planner JSON uses grammar-constrained greedy sampling so identical
+ * inputs produce identical choices. Other structured generation and user-visible
+ * prose retain the configured creative samplers:
  * - Grammar sampler if the response format is a JSON schema
  * - Penalties sampler to control repetition and token penalties
  * - Top-k sampler to consider only the top tokens at each step
@@ -1733,6 +1749,10 @@ fn create_sampler(
                 false,
             )
         })?);
+        if uses_greedy_structured_sampling(request) {
+            samplers.push(LlamaSampler::greedy());
+            return Ok(LlamaSampler::chain(samplers, false));
+        }
     }
     samplers.push(LlamaSampler::penalties(model.n_vocab(), 64, 1.0, 0.0, 1.5));
     // top-k sampling: consider only the top 20 tokens at each step
@@ -1742,6 +1762,14 @@ fn create_sampler(
     samplers.push(LlamaSampler::dist(u32::MAX));
 
     Ok(LlamaSampler::chain(samplers, false))
+}
+
+/** Returns whether this request is a deterministic structured chat request. */
+fn uses_greedy_structured_sampling(request: &AiGenerationRequest) -> bool {
+    matches!(
+        request.contract.version,
+        CHAT_TOOL_ROUTER_PROMPT_VERSION_V2 | CHAT_QUERY_PLANNER_PROMPT_VERSION_V2
+    ) && matches!(request.response_format, AiResponseFormat::JsonSchema { .. })
 }
 
 /**
@@ -1869,9 +1897,11 @@ fn finish_cancelled(shared: &RuntimeShared, queued: QueuedRequest) {
         info.error = None;
     });
 
-    let _ = queued.event_sender
+    let _ = queued
+        .event_sender
         .send(AiGenerationEvent::Cancelled { request_id });
-    let _ = queued.result_sender
+    let _ = queued
+        .result_sender
         .send(Err(AiEngineError::request_cancelled()));
 }
 
@@ -2022,7 +2052,8 @@ fn duration_millis(duration: Duration) -> u64 {
  * or recovers the inner value if it is poisoned.
  */
 fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock()
+    mutex
+        .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 

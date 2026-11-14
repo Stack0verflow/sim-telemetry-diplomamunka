@@ -1,4 +1,6 @@
-pub mod ai_chat;
+pub mod ai_data;
+pub(crate) mod ai_statistics;
+pub mod ai_telemetry;
 pub mod cars;
 pub mod games;
 pub mod laps;

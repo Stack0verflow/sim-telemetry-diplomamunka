@@ -1,19 +1,17 @@
+use rusqlite::Connection;
+use serde_json::json;
 use std::{
     collections::VecDeque,
     path::Path,
     sync::{atomic::AtomicUsize, Arc, Condvar},
 };
-use rusqlite::Connection;
 
 use super::prompts::*;
 use super::*;
-use crate::query::session_ai::{
-    get_session_ai_analysis_by_id, save_pending_session_ai_analysis,
-};
+use crate::analysis::{run_session_ai_analysis_with_dependencies, SessionAiAnalysisJob};
+use crate::query::session_ai::{get_session_ai_analysis_by_id, save_pending_session_ai_analysis};
 use crate::query::sessions::{get_session_by_id, save_session};
-use crate::query::test_support::{
-    database_with_connection, make_session, make_training_plan,
-};
+use crate::query::test_support::{database_with_connection, make_session, make_training_plan};
 use crate::query::training::{
     get_training_plan_ai_enhancement_by_id, save_generated_training_plan,
     save_pending_training_plan_ai_enhancement,
@@ -21,9 +19,6 @@ use crate::query::training::{
 use crate::structs::{
     AppState, SessionAiAnalysisStatus, TrainingPlanAiOutput, TrainingPlanAiStatus,
     TrainingPlanAiWeekEnhancement, TrainingPlanAiWorkoutEnhancement,
-};
-use crate::analysis::{
-    run_session_ai_analysis_with_dependencies, SessionAiAnalysisJob,
 };
 use crate::training::{
     cancel_training_plan_with_ai, run_training_plan_ai_enhancement_with_dependencies,
@@ -429,20 +424,8 @@ fn accelerator_selection_prefers_discrete_vulkan_then_memory_then_index() {
             16000,
             "Integrated",
         ),
-        backend_device(
-            2,
-            "Vulkan",
-            LlamaBackendDeviceType::Gpu,
-            8000,
-            "Discrete 2",
-        ),
-        backend_device(
-            1,
-            "Vulkan",
-            LlamaBackendDeviceType::Gpu,
-            8000,
-            "Discrete 1",
-        ),
+        backend_device(2, "Vulkan", LlamaBackendDeviceType::Gpu, 8000, "Discrete 2"),
+        backend_device(1, "Vulkan", LlamaBackendDeviceType::Gpu, 8000, "Discrete 1"),
         backend_device(
             3,
             "CUDA",
@@ -616,24 +599,16 @@ fn hardware_acceleration_defaults_on_and_can_be_configured_before_start() {
     );
 
     assert!(test.runtime.runtime_info().hardware_acceleration_enabled);
-    let configured = test
-        .runtime
-        .configure_hardware_acceleration(false)
-        .unwrap();
+    let configured = test.runtime.configure_hardware_acceleration(false).unwrap();
     assert!(!configured.hardware_acceleration_enabled);
     assert!(!test.runtime.runtime_info().hardware_acceleration_enabled);
-    assert!(test
-        .runtime
-        .configure_hardware_acceleration(false)
-        .is_ok());
+    assert!(test.runtime.configure_hardware_acceleration(false).is_ok());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn hardware_acceleration_cannot_change_after_a_request_is_accepted() {
-    let control = MockBackendControl::scripted(
-        [Ok(())],
-        [MockAction::Succeed(vec!["done".to_string()])],
-    );
+    let control =
+        MockBackendControl::scripted([Ok(())], [MockAction::Succeed(vec!["done".to_string()])]);
     let test = test_runtime(
         control,
         true,
@@ -653,10 +628,8 @@ async fn hardware_acceleration_cannot_change_after_a_request_is_accepted() {
 async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() {
     let model_path_resolver: ModelPathResolver = Arc::new(|| Ok(PathBuf::from("mock-model.gguf")));
     let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
-    let control = MockBackendControl::scripted(
-        [Ok(())],
-        [MockAction::Succeed(vec!["done".to_string()])],
-    );
+    let control =
+        MockBackendControl::scripted([Ok(())], [MockAction::Succeed(vec!["done".to_string()])]);
     let received = Arc::new(Mutex::new(None));
     let received_by_factory = Arc::clone(&received);
     let backend_factory: InferenceBackendFactory = Box::new(move |enabled| {
@@ -847,10 +820,7 @@ fn session_ai_job() -> (Arc<Mutex<Connection>>, SessionAiAnalysisJob) {
 }
 
 /** Asserts that a session AI job failed without changing deterministic analysis state. */
-fn assert_session_ai_failure(
-    db_connection: &Arc<Mutex<Connection>>,
-    expected_error_code: &str,
-) {
+fn assert_session_ai_failure(db_connection: &Arc<Mutex<Connection>>, expected_error_code: &str) {
     let conn = lock_unpoisoned(db_connection);
     let analysis = get_session_ai_analysis_by_id(&conn, "session-1")
         .unwrap()
@@ -954,8 +924,8 @@ async fn wait_for_runtime_status(runtime: &LocalAiState, expected: LocalAiRuntim
             tokio::task::yield_now().await;
         }
     })
-        .await
-        .expect("runtime status transition timed out");
+    .await
+    .expect("runtime status transition timed out");
 }
 
 #[test]
@@ -1077,7 +1047,9 @@ fn chat_builder_prepends_one_system_message_and_preserves_history_order() {
         .contains("Never invent measurements"));
     assert!(request.messages[0].content.contains("arbitrary SQL"));
     assert!(request.messages[0].content.contains("no tool access"));
-    assert!(request.messages[0].content.contains("Return plain text only"));
+    assert!(request.messages[0]
+        .content
+        .contains("Return plain text only"));
     assert!(request.messages[0]
         .content
         .contains("Do not use Markdown formatting"));
@@ -1110,7 +1082,7 @@ fn thinking_and_grounded_chat_builders_use_the_expected_reasoning_modes() {
     let grounded_input = ChatGroundedPromptInputV1 {
         current_time_utc: "2026-11-02T12:00:00Z".into(),
         turns,
-        tool_results: vec![ChatToolResultV1 {
+        tool_results: vec![ChatToolResult {
             tool_name: "calculate_session_lap_stats".into(),
             arguments: serde_json::json!({ "session_id": "session-1" }),
             result: serde_json::json!({ "ok": true, "data": { "best": 90_000 } }),
@@ -1126,7 +1098,9 @@ fn thinking_and_grounded_chat_builders_use_the_expected_reasoning_modes() {
     assert!(standard.messages[1]
         .content
         .contains("2026-11-02T12:00:00Z"));
-    assert!(standard.messages[0].content.contains("Return plain text only"));
+    assert!(standard.messages[0]
+        .content
+        .contains("Return plain text only"));
     assert!(standard.messages[0]
         .content
         .contains("When a tool retry succeeds"));
@@ -1217,6 +1191,465 @@ fn tool_selection_contract_is_closed_structured_and_non_thinking() {
         r#"{"action":"compare_laps","lap_ids":["a","b"],"write":true}"#
     )
     .is_err());
+}
+
+#[test]
+fn only_v2_chat_requests_use_greedy_structured_sampling() {
+    let turns = vec![ChatTurnV1 {
+        role: ChatTurnRoleV1::User,
+        content: "How many sessions?".into(),
+    }];
+    let router = build_chat_router_request_v2(&ChatRouterPromptInputV2 {
+        current_time_local: "2026-11-09T12:00:00+01:00".into(),
+        turns: turns.clone(),
+        tool_results: vec![],
+    })
+    .unwrap();
+    let planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Sessions,
+            intent: ChatQueryIntentV2::Aggregate,
+            comparison_ids: vec![],
+            turns,
+            tool_results: vec![],
+        },
+        &["session_id"],
+        &[],
+        &[],
+    )
+    .unwrap();
+
+    assert!(uses_greedy_structured_sampling(&router));
+    assert!(uses_greedy_structured_sampling(&planner));
+    assert!(!uses_greedy_structured_sampling(
+        &build_analysis_request_v1(&analysis_prompt_input()).unwrap()
+    ));
+    assert!(!uses_greedy_structured_sampling(&request("plain text")));
+}
+
+#[test]
+fn v2_router_and_dataset_planner_are_closed_and_separate() {
+    let router = build_chat_router_request_v2(&ChatRouterPromptInputV2 {
+        current_time_local: "2026-11-09T12:00:00+01:00".into(),
+        turns: vec![ChatTurnV1 {
+            role: ChatTurnRoleV1::User,
+            content: "Show my laps".into(),
+        }],
+        tool_results: vec![],
+    })
+    .unwrap();
+    assert_eq!(router.contract.version, "chat_tool_router.v2");
+    assert!(router.messages[1].content.contains("+01:00"));
+    assert!(router.messages[0]
+        .content
+        .contains("Route only the latest user request"));
+    assert!(router.messages[0]
+        .content
+        .contains("'hi' and 'how can you help me?' use respond"));
+    assert!(router.messages[0]
+        .content
+        .contains("'how many sessions did I have this month?' uses sessions with aggregate"));
+    assert!(router.messages[0]
+        .content
+        .contains("'what is my fastest lap at a track?' uses laps with rows"));
+    assert!(router.messages[0]
+        .content
+        .contains("'compare my last two sessions' uses sessions with compare"));
+    assert_eq!(
+        parse_chat_router_output_v2(
+            r#"{"action":"query_user_data","dataset":"laps","intent":"rows"}"#
+        )
+        .unwrap(),
+        ChatRouterSelectionV2::QueryUserData {
+            dataset: ChatDatasetV2::Laps,
+            intent: ChatQueryIntentV2::Rows,
+        }
+    );
+    assert!(parse_chat_router_output_v2(r#"{"action":"list_sessions","limit":20}"#).is_err());
+
+    let planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Laps,
+            intent: ChatQueryIntentV2::Rows,
+            comparison_ids: vec![],
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "Show my laps".into(),
+            }],
+            tool_results: vec![],
+        },
+        &["lap_id", "lap_time_ms"],
+        &["lap_time_ms"],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(planner.contract.version, "chat_query_planner.v2");
+    assert!(planner.messages[0]
+        .content
+        .contains("For a record count, use operation count with field '*'"));
+    assert!(planner.messages[0]
+        .content
+        .contains("Never use compare for a greeting, a count, a single-record lookup, or a fastest/best question"));
+    assert!(planner.messages[0]
+        .content
+        .contains("both real record IDs already appear"));
+    assert!(planner.messages[0]
+        .content
+        .contains("record_not_found, invalid_field, or invalid_filter"));
+    assert!(planner.messages[0]
+        .content
+        .contains("The schema exposes exactly one permitted mode"));
+    assert!(planner.messages[0]
+        .content
+        .contains("the backend forces the identity field, offset 0, and limit 2"));
+    assert!(planner.messages[0]
+        .content
+        .contains("For natural-language names such as track, car, game, or setup names, normally use contains"));
+    let schema = request_schema(&planner);
+    assert!(schema.contains("lap_time_ms"));
+    assert!(!schema.contains("source_path"));
+    assert!(json_schema_to_grammar(schema).is_ok());
+
+    let schema: Value = serde_json::from_str(schema).unwrap();
+    assert_eq!(schema["oneOf"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        schema.pointer("/oneOf/0/properties/mode/const"),
+        Some(&json!("rows"))
+    );
+    assert_eq!(
+        schema.pointer("/oneOf/0/required").unwrap(),
+        &json!(["mode", "fields"])
+    );
+    let filter_variants = schema
+        .pointer("/oneOf/0/properties/filters/items/oneOf")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(filter_variants.len(), 5);
+    for variant in &filter_variants[..4] {
+        assert!(variant["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("value")));
+    }
+    assert!(!filter_variants[4]["properties"]
+        .as_object()
+        .unwrap()
+        .contains_key("value"));
+    let row_sort_fields = schema
+        .pointer("/oneOf/0/properties/sort/items/properties/field/enum")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(
+        row_sort_fields,
+        &vec![json!("lap_id"), json!("lap_time_ms")]
+    );
+    let aggregate_planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Laps,
+            intent: ChatQueryIntentV2::Aggregate,
+            comparison_ids: vec![],
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "How consistent are my laps?".into(),
+            }],
+            tool_results: vec![],
+        },
+        &["lap_id", "lap_time_ms"],
+        &["lap_time_ms"],
+        &[],
+    )
+    .unwrap();
+    let aggregate_schema: Value = serde_json::from_str(request_schema(&aggregate_planner)).unwrap();
+    assert_eq!(aggregate_schema["oneOf"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        aggregate_schema.pointer("/oneOf/0/properties/mode/const"),
+        Some(&json!("aggregate"))
+    );
+    assert_eq!(
+        aggregate_schema.pointer("/oneOf/0/required").unwrap(),
+        &json!(["mode", "metrics"])
+    );
+    let aggregate_sort_fields = aggregate_schema
+        .pointer("/oneOf/0/properties/sort/items/properties/field/enum")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert!(aggregate_sort_fields.contains(&json!("median_lap_time_ms")));
+    assert!(aggregate_sort_fields.contains(&json!("consistency_lap_time_ms_score")));
+    assert!(!aggregate_sort_fields.contains(&json!("source_path")));
+
+    assert_eq!(
+        parse_chat_query_output_v2(r#"{"mode":"rows","fields":["lap_id"]}"#).unwrap(),
+        ChatStructuredQueryV2::Rows {
+            fields: vec!["lap_id".into()],
+            filters: vec![],
+            date_range: None,
+            sort: vec![],
+            limit: 20,
+            offset: 0,
+        }
+    );
+    assert_eq!(
+        parse_chat_query_output_v2(
+            r#"{"mode":"aggregate","metrics":[{"operation":"count","field":"*"}]}"#
+        )
+        .unwrap(),
+        ChatStructuredQueryV2::Aggregate {
+            metrics: vec![ChatMetricV2 {
+                operation: ChatMetricOperationV2::Count,
+                field: "*".into(),
+            }],
+            filters: vec![],
+            date_range: None,
+            group_by: vec![],
+            time_field: None,
+            time_bucket: None,
+            sort: vec![],
+            limit: 20,
+        }
+    );
+}
+
+#[test]
+fn v2_router_schema_and_parser_cover_only_the_current_actions_and_datasets() {
+    let schema: Value = serde_json::from_str(CHAT_TOOL_ROUTER_OUTPUT_SCHEMA_V2).unwrap();
+    let variants = schema["oneOf"].as_array().unwrap();
+    let actions = variants
+        .iter()
+        .map(|variant| variant["properties"]["action"]["const"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actions,
+        vec![
+            "respond",
+            "query_user_data",
+            "summarize_lap_telemetry",
+            "summarize_session_telemetry",
+            "compare_lap_telemetry",
+        ]
+    );
+    assert_eq!(
+        variants[1]["properties"]["dataset"]["enum"]
+            .as_array()
+            .unwrap()
+            .len(),
+        14
+    );
+    assert_eq!(
+        variants[1]["properties"]["intent"]["enum"],
+        json!(["rows", "aggregate", "compare"])
+    );
+    assert_eq!(variants[4]["properties"]["lap_ids"]["minItems"], json!(2));
+    assert_eq!(variants[4]["properties"]["lap_ids"]["maxItems"], json!(2));
+    assert!(json_schema_to_grammar(CHAT_TOOL_ROUTER_OUTPUT_SCHEMA_V2).is_ok());
+
+    assert_eq!(
+        parse_chat_router_output_v2(r#"{"action":"respond"}"#).unwrap(),
+        ChatRouterSelectionV2::Respond {}
+    );
+    assert_eq!(
+        parse_chat_router_output_v2(r#"{"action":"summarize_lap_telemetry","lap_id":"lap-1"}"#)
+            .unwrap(),
+        ChatRouterSelectionV2::SummarizeLapTelemetry {
+            lap_id: "lap-1".into()
+        }
+    );
+    assert_eq!(
+        parse_chat_router_output_v2(
+            r#"{"action":"summarize_session_telemetry","session_id":"session-1"}"#
+        )
+        .unwrap(),
+        ChatRouterSelectionV2::SummarizeSessionTelemetry {
+            session_id: "session-1".into()
+        }
+    );
+    assert_eq!(
+        parse_chat_router_output_v2(
+            r#"{"action":"compare_lap_telemetry","lap_ids":["lap-1","lap-2"]}"#
+        )
+        .unwrap(),
+        ChatRouterSelectionV2::CompareLapTelemetry {
+            lap_ids: vec!["lap-1".into(), "lap-2".into()]
+        }
+    );
+    assert!(parse_chat_router_output_v2(
+        r#"{"action":"compare_laps","lap_ids":["lap-1","lap-2"]}"#
+    )
+    .is_err());
+    assert!(parse_chat_router_output_v2(r#"{"action":"respond","sql":"SELECT 1"}"#).is_err());
+}
+
+#[test]
+fn v2_planner_schema_disables_unavailable_capabilities_and_keeps_all_bounds() {
+    let rows_planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Cars,
+            intent: ChatQueryIntentV2::Rows,
+            comparison_ids: vec![],
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "List cars".into(),
+            }],
+            tool_results: vec![],
+        },
+        &["car_id", "name", "car_class"],
+        &[],
+        &[],
+    )
+    .unwrap();
+    let rows_schema_text = request_schema(&rows_planner);
+    assert!(json_schema_to_grammar(rows_schema_text).is_ok());
+    let rows_schema: Value = serde_json::from_str(rows_schema_text).unwrap();
+
+    assert_eq!(
+        rows_schema.pointer("/oneOf/0/properties/date_range/type"),
+        Some(&json!("null"))
+    );
+    assert_eq!(rows_schema["oneOf"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        rows_schema.pointer("/oneOf/0/properties/mode/const"),
+        Some(&json!("rows"))
+    );
+    for (pointer, expected) in [
+        ("/oneOf/0/properties/fields/maxItems", 12),
+        ("/oneOf/0/properties/filters/maxItems", 8),
+        ("/oneOf/0/properties/sort/maxItems", 2),
+        ("/oneOf/0/properties/limit/maximum", 50),
+        ("/oneOf/0/properties/offset/maximum", 1000),
+    ] {
+        assert_eq!(
+            rows_schema.pointer(pointer),
+            Some(&json!(expected)),
+            "{pointer}"
+        );
+    }
+
+    let aggregate_planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Cars,
+            intent: ChatQueryIntentV2::Aggregate,
+            comparison_ids: vec![],
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "Count cars by class".into(),
+            }],
+            tool_results: vec![],
+        },
+        &["car_id", "name", "car_class"],
+        &[],
+        &[],
+    )
+    .unwrap();
+    let aggregate_schema_text = request_schema(&aggregate_planner);
+    assert!(json_schema_to_grammar(aggregate_schema_text).is_ok());
+    let aggregate_schema: Value = serde_json::from_str(aggregate_schema_text).unwrap();
+    assert_eq!(
+        aggregate_schema.pointer("/oneOf/0/properties/date_range/type"),
+        Some(&json!("null"))
+    );
+    assert_eq!(
+        aggregate_schema.pointer("/oneOf/0/properties/time_field/type"),
+        Some(&json!("null"))
+    );
+    assert_eq!(
+        aggregate_schema
+            .pointer("/oneOf/0/properties/metrics/items/oneOf")
+            .and_then(Value::as_array)
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(aggregate_schema["oneOf"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        aggregate_schema.pointer("/oneOf/0/properties/mode/const"),
+        Some(&json!("aggregate"))
+    );
+    for (pointer, expected) in [
+        ("/oneOf/0/properties/metrics/maxItems", 6),
+        ("/oneOf/0/properties/group_by/maxItems", 2),
+    ] {
+        assert_eq!(
+            aggregate_schema.pointer(pointer),
+            Some(&json!(expected)),
+            "{pointer}"
+        );
+    }
+
+    let compare_planner = build_chat_query_planner_request_v2(
+        &ChatQueryPlannerPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            dataset: ChatDatasetV2::Cars,
+            intent: ChatQueryIntentV2::Compare,
+            comparison_ids: vec!["car-1".into(), "car-2".into()],
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "Compare these cars".into(),
+            }],
+            tool_results: vec![],
+        },
+        &["car_id", "name", "car_class"],
+        &[],
+        &[],
+    )
+    .unwrap();
+    let compare_schema_text = request_schema(&compare_planner);
+    assert!(json_schema_to_grammar(compare_schema_text).is_ok());
+    let compare_schema: Value = serde_json::from_str(compare_schema_text).unwrap();
+    assert_eq!(compare_schema["oneOf"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        compare_schema.pointer("/oneOf/0/properties/mode/const"),
+        Some(&json!("compare"))
+    );
+    assert_eq!(
+        compare_schema.pointer("/oneOf/0/properties/ids/minItems"),
+        Some(&json!(2))
+    );
+    assert_eq!(
+        compare_schema.pointer("/oneOf/0/properties/ids/maxItems"),
+        Some(&json!(2))
+    );
+}
+
+#[test]
+fn v2_grounded_prompt_uses_v2_result_names_and_sort_semantics() {
+    let request = build_chat_grounded_request_v2(
+        &ChatGroundedPromptInputV2 {
+            current_time_local: "2026-11-09T12:00:00+01:00".into(),
+            turns: vec![ChatTurnV1 {
+                role: ChatTurnRoleV1::User,
+                content: "How many sessions did I have?".into(),
+            }],
+            tool_results: vec![ChatToolResult {
+                tool_name: "query_user_data".into(),
+                arguments: json!({}),
+                result: json!({"ok":true,"data":{"meta":{"total_matches":12,"truncated":true}}}),
+            }],
+        },
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(request.contract.version, "chat_grounded.v2");
+    assert!(request.messages[0].content.contains("total_matches"));
+    assert!(request.messages[0]
+        .content
+        .contains("do not assume records are newest-first"));
+    assert!(request.messages[0]
+        .content
+        .contains("Answer only the latest user request"));
+    assert!(request.messages[0]
+        .content
+        .contains("do not append facts from earlier turns"));
+    assert!(request.messages[0]
+        .content
+        .contains("racing durations such as 1:51.812 instead of 111812 as raw milliseconds"));
+    assert!(!request.messages[0]
+        .content
+        .contains("total_matching_sessions"));
 }
 
 #[test]
@@ -1454,7 +1887,10 @@ fn thinking_generation_requires_a_closing_marker_and_final_answer() {
     assert_eq!(error.code, "generation_failed");
 
     let mut complete = AnswerAccumulator::new(AiReasoningMode::Thinking);
-    assert_eq!(complete.push("reasoning</think>answer"), Some("answer".into()));
+    assert_eq!(
+        complete.push("reasoning</think>answer"),
+        Some("answer".into())
+    );
     assert!(validate_final_answer(AiReasoningMode::Thinking, &complete).is_ok());
     assert!(validate_final_answer(
         AiReasoningMode::NonThinking,
@@ -1559,7 +1995,10 @@ async fn training_personalization_completes_without_holding_the_database_mutex()
         .unwrap()
         .unwrap();
     assert_eq!(enhancement.status, TrainingPlanAiStatus::Completed);
-    assert_eq!(enhancement.output.unwrap().plan_name, "Personalized braking plan");
+    assert_eq!(
+        enhancement.output.unwrap().plan_name,
+        "Personalized braking plan"
+    );
 
     let deterministic_name: String = conn
         .query_row(
@@ -1580,7 +2019,9 @@ async fn training_personalization_completes_without_holding_the_database_mutex()
 async fn training_personalization_preserves_fallback_for_failure_unavailable_and_cancellation() {
     let failure_control = MockBackendControl::scripted(
         [Ok(())],
-        [MockAction::Fail(AiEngineError::generation_failed("mock failure"))],
+        [MockAction::Fail(AiEngineError::generation_failed(
+            "mock failure",
+        ))],
     );
     let failure_runtime = test_runtime(
         failure_control,
@@ -1594,8 +2035,8 @@ async fn training_personalization_preserves_fallback_for_failure_unavailable_and
         failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
 
     assert_eq!(
         get_training_plan_ai_enhancement_by_id(&lock_unpoisoned(&failure_db), "plan-1")
@@ -1617,24 +2058,19 @@ async fn training_personalization_preserves_fallback_for_failure_unavailable_and
         unavailable_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
 
     assert_eq!(
-        get_training_plan_ai_enhancement_by_id(
-            &lock_unpoisoned(&unavailable_db),
-            "plan-1",
-        )
-        .unwrap()
-        .unwrap()
-        .status,
+        get_training_plan_ai_enhancement_by_id(&lock_unpoisoned(&unavailable_db), "plan-1",)
+            .unwrap()
+            .unwrap()
+            .status,
         TrainingPlanAiStatus::NotAvailable
     );
 
-    let cancellation_control = MockBackendControl::scripted(
-        [Ok(())],
-        [MockAction::WaitForCancellation],
-    );
+    let cancellation_control =
+        MockBackendControl::scripted([Ok(())], [MockAction::WaitForCancellation]);
     let cancellation_runtime = test_runtime(
         Arc::clone(&cancellation_control),
         true,
@@ -1700,12 +2136,8 @@ async fn session_interpretation_completes_without_holding_the_database_mutex() {
         lock_unpoisoned(&emitted_statuses).push(status);
     };
 
-    let runner = run_session_ai_analysis_with_dependencies(
-        &db_connection,
-        &test.runtime,
-        job,
-        &notify,
-    );
+    let runner =
+        run_session_ai_analysis_with_dependencies(&db_connection, &test.runtime, job, &notify);
     let observer = async {
         control.wait_for_generation_count(1);
         let guard = db_connection
@@ -1731,7 +2163,9 @@ async fn session_interpretation_completes_without_holding_the_database_mutex() {
         &[SessionAiAnalysisStatus::Completed]
     );
     assert_eq!(
-        get_session_by_id(&conn, "session-1").unwrap().analysis_status,
+        get_session_by_id(&conn, "session-1")
+            .unwrap()
+            .analysis_status,
         "completed"
     );
 }
@@ -1742,7 +2176,9 @@ async fn session_interpretation_failure_unavailable_and_stale_results_preserve_b
     let failure_runtime = test_runtime(
         MockBackendControl::scripted(
             [Ok(())],
-            [MockAction::Fail(AiEngineError::generation_failed("mock failure"))],
+            [MockAction::Fail(AiEngineError::generation_failed(
+                "mock failure",
+            ))],
         ),
         true,
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
@@ -1754,8 +2190,8 @@ async fn session_interpretation_failure_unavailable_and_stale_results_preserve_b
         failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     let failure_conn = lock_unpoisoned(&failure_db);
     assert_eq!(
         get_session_ai_analysis_by_id(&failure_conn, "session-1")
@@ -1787,13 +2223,10 @@ async fn session_interpretation_failure_unavailable_and_stale_results_preserve_b
         late_unavailable_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_eq!(
-        get_session_ai_analysis_by_id(
-            &lock_unpoisoned(&late_unavailable_db),
-            "session-1",
-        )
+        get_session_ai_analysis_by_id(&lock_unpoisoned(&late_unavailable_db), "session-1",)
             .unwrap()
             .unwrap()
             .status,
@@ -1812,8 +2245,8 @@ async fn session_interpretation_failure_unavailable_and_stale_results_preserve_b
         unavailable_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_eq!(
         get_session_ai_analysis_by_id(&lock_unpoisoned(&unavailable_db), "session-1")
             .unwrap()
@@ -1884,15 +2317,12 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
         load_failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_session_ai_failure(&load_failure_db, "model_load_failed");
 
     let parse_failure_runtime = test_runtime(
-        MockBackendControl::scripted(
-            [Ok(())],
-            [MockAction::Succeed(vec!["not-json".into()])],
-        ),
+        MockBackendControl::scripted([Ok(())], [MockAction::Succeed(vec!["not-json".into()])]),
         true,
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
     );
@@ -1903,15 +2333,14 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
         parse_failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_session_ai_failure(&parse_failure_db, "generation_failed");
 
     let validation_failure_runtime = test_runtime(
         MockBackendControl::scripted(
             [Ok(())],
-            [MockAction::Succeed(vec![
-                r#"{
+            [MockAction::Succeed(vec![r#"{
                     "session_summary":" ",
                     "main_strengths":[],
                     "main_weaknesses":[],
@@ -1921,8 +2350,7 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
                         "explanation":"Explanation"
                     }]
                 }"#
-                    .into(),
-            ])],
+            .into()])],
         ),
         true,
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
@@ -1934,14 +2362,12 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
         validation_failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_session_ai_failure(&validation_failure_db, "validation_failed");
 
-    let cancellation_control = MockBackendControl::scripted(
-        [Ok(())],
-        [MockAction::WaitForCancellation],
-    );
+    let cancellation_control =
+        MockBackendControl::scripted([Ok(())], [MockAction::WaitForCancellation]);
     let cancellation_runtime = test_runtime(
         Arc::clone(&cancellation_control),
         true,
@@ -1969,14 +2395,16 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
             .cancel_request(&request_id)
             .unwrap();
     };
-    let (cancellation_result, ()) =
-        tokio::join!(cancellation_runner, cancel_current_request);
+    let (cancellation_result, ()) = tokio::join!(cancellation_runner, cancel_current_request);
     cancellation_result.unwrap();
     assert_session_ai_failure(&cancellation_db, "cancelled");
 
     let queue_control = MockBackendControl::scripted(
         [Ok(())],
-        [MockAction::WaitForCancellation, MockAction::Succeed(vec!["queued".into()])],
+        [
+            MockAction::WaitForCancellation,
+            MockAction::Succeed(vec!["queued".into()]),
+        ],
     );
     let queue_runtime = test_runtime(
         Arc::clone(&queue_control),
@@ -1993,8 +2421,8 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
         queue_failure_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_session_ai_failure(&queue_failure_db, "queue_full");
     queue_runtime
         .runtime
@@ -2020,8 +2448,8 @@ async fn session_interpretation_maps_runtime_and_output_errors_to_failed() {
         shutdown_job,
         &|_, _| {},
     )
-        .await
-        .unwrap();
+    .await
+    .unwrap();
     assert_session_ai_failure(&shutdown_db, "runtime_busy");
 }
 

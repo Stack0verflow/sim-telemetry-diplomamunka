@@ -1,43 +1,41 @@
 mod ai_chat;
-mod database;
-mod query;
-mod seed;
-mod structs;
-mod game_launch;
-mod telemetry;
-mod tracking;
-mod startup;
 mod analysis;
 mod corner_maps;
-mod training;
-mod local_model;
+mod database;
+mod game_launch;
 mod local_ai;
+mod local_model;
 mod logging;
+mod query;
+mod seed;
+mod startup;
+mod structs;
+mod telemetry;
+mod tracking;
+mod training;
 
 #[cfg(desktop)]
 mod system_tray;
 
-use ai_chat::{cancel_ai_chat_generation, send_ai_chat_message, AiChatState};
-use database::init_database;
-use query::games::select_game_folder;
-use std::sync::{Arc, Mutex};
-use structs::AppState;
-use tauri::Manager;
-use telemetry::{load_lap_telemetry, start_session, stop_session, model::TelemetryRuntime};
-use tracking::initialize_game_tracking;
-use startup::{initialize_startup_window, set_launch_on_system_startup};
+use ai_chat::{cancel_ai_chat_generation, send_ai_chat_message, AiChatDataState, AiChatState};
 use analysis::{reanalyze_session, retry_session_ai_analysis};
-use corner_maps::{
-    export_corner_map_record, import_corner_map_record, load_corner_map_record,
-};
-use local_model::{
-    cancel_local_model_install, get_local_model_info, install_local_model,
-    uninstall_local_model, LocalModelState,
-};
+use corner_maps::{export_corner_map_record, import_corner_map_record, load_corner_map_record};
+use database::{init_database, open_ai_read_database};
 use local_ai::{
     cancel_local_ai_request, configure_local_ai_runtime, get_local_ai_runtime_info,
     test_local_ai_runtime, LocalAiState,
 };
+use local_model::{
+    cancel_local_model_install, get_local_model_info, install_local_model, uninstall_local_model,
+    LocalModelState,
+};
+use query::games::select_game_folder;
+use startup::{initialize_startup_window, set_launch_on_system_startup};
+use std::sync::{Arc, Mutex};
+use structs::AppState;
+use tauri::Manager;
+use telemetry::{load_lap_telemetry, model::TelemetryRuntime, start_session, stop_session};
+use tracking::initialize_game_tracking;
 
 #[cfg(desktop)]
 use system_tray::create_system_tray;
@@ -119,7 +117,9 @@ fn get_session_by_id(
     state: tauri::State<'_, AppState>,
     session_id: String,
 ) -> Result<structs::Session, String> {
-    let conn = state.db_connection.lock()
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     query::sessions::get_session_by_id(&conn, &session_id)
@@ -161,7 +161,9 @@ fn update_setup_sync_metadata(
  * Retrieves all training plans from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_all_training_plans(state: tauri::State<'_, AppState>) -> Result<Vec<structs::TrainingPlan>, String> {
+fn get_all_training_plans(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<structs::TrainingPlan>, String> {
     query::training::get_all_training_plans(state.inner())
 }
 
@@ -205,7 +207,9 @@ fn get_session_ai_analysis(
  * Retrieves all training weeks from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_all_training_weeks(state: tauri::State<'_, AppState>) -> Result<Vec<structs::TrainingWeek>, String> {
+fn get_all_training_weeks(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<structs::TrainingWeek>, String> {
     query::training::get_all_training_weeks(state.inner())
 }
 
@@ -223,7 +227,9 @@ fn get_all_workouts(state: tauri::State<'_, AppState>) -> Result<Vec<structs::Wo
  * Retrieves all daily challenges from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_all_daily_challenges(state: tauri::State<'_, AppState>) -> Result<Vec<structs::DailyChallenge>, String> {
+fn get_all_daily_challenges(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<structs::DailyChallenge>, String> {
     query::training::get_all_daily_challenges(state.inner())
 }
 
@@ -232,7 +238,12 @@ fn get_all_daily_challenges(state: tauri::State<'_, AppState>) -> Result<Vec<str
  * Retrieves overall feedbacks for the specified game and car class from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_overall_feedbacks(state: tauri::State<'_, AppState>, game_id: String, car_class: String, feedback_detail_level: query::training::FeedbackDetailLevel) -> Result<structs::AnalysisFeedbackGroup, String> {
+fn get_overall_feedbacks(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+    car_class: String,
+    feedback_detail_level: query::training::FeedbackDetailLevel,
+) -> Result<structs::AnalysisFeedbackGroup, String> {
     query::training::get_overall_feedbacks(state.inner(), game_id, car_class, feedback_detail_level)
 }
 
@@ -241,7 +252,10 @@ fn get_overall_feedbacks(state: tauri::State<'_, AppState>, game_id: String, car
  * Retrieves overall scores for the specified game from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_overall_scores(state: tauri::State<'_, AppState>, game_id: String) -> Result<structs::OverallScores, String> {
+fn get_overall_scores(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+) -> Result<structs::OverallScores, String> {
     query::training::get_overall_scores(state.inner(), game_id)
 }
 
@@ -250,7 +264,11 @@ fn get_overall_scores(state: tauri::State<'_, AppState>, game_id: String) -> Res
  * Retrieves training plan options for the specified game and car class from the database.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn get_training_plan_options(state: tauri::State<'_, AppState>, game_id: String, car_class: String) -> Result<Vec<structs::TrainingPlanOption>, String> {
+fn get_training_plan_options(
+    state: tauri::State<'_, AppState>,
+    game_id: String,
+    car_class: String,
+) -> Result<Vec<structs::TrainingPlanOption>, String> {
     training::get_training_plan_options(state.inner(), game_id, car_class)
 }
 
@@ -314,7 +332,10 @@ fn cancel_training_plan(
  * Marks the result of the specified training plan as seen.
  * Extracted here to be able to call this function without Tauri's runtime, for example in testing.
  */
-fn mark_training_plan_result_seen(state: tauri::State<'_, AppState>, training_plan_id: String) -> Result<(), String> {
+fn mark_training_plan_result_seen(
+    state: tauri::State<'_, AppState>,
+    training_plan_id: String,
+) -> Result<(), String> {
     training::mark_training_plan_result_seen(state.inner(), training_plan_id)
 }
 
@@ -325,8 +346,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // initialize logging and keep its flush guard alive until shutdown
-            let logging_guard = logging::initialize(app.handle())
-                .map_err(std::io::Error::other)?;
+            let logging_guard = logging::initialize(app.handle()).map_err(std::io::Error::other)?;
             app.manage(logging_guard);
 
             #[cfg(desktop)]
@@ -343,18 +363,24 @@ pub fn run() {
             // initialize local SQLite database
             let conn = init_database(app.handle())?;
 
+            // initialize a read-only database connection for the local AI
+            let ai_read_conn = open_ai_read_database(app.handle())?;
+
             // set the app state
             app.manage(AppState {
                 db_connection: Arc::new(Mutex::new(conn)),
                 telemetry: TelemetryRuntime::default(),
             });
 
+            // set the AI chat data state
+            app.manage(AiChatDataState::new(ai_read_conn));
+
             // set the local model state
             app.manage(LocalModelState::default());
 
             // create the shared local AI runtime
-            let local_ai_state = LocalAiState::new(app.handle().clone())
-                .map_err(std::io::Error::other)?;
+            let local_ai_state =
+                LocalAiState::new(app.handle().clone()).map_err(std::io::Error::other)?;
             app.manage(local_ai_state);
 
             // set the AI chat state
