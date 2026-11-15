@@ -21,21 +21,106 @@ use tokio_util::sync::CancellationToken;
 
 use crate::local_ai::LocalAiState;
 
-// local model metadata and installation information
-const MODEL_ID: &str = "qwen3.5-4b-q4-k-m";
-const MODEL_NAME: &str = "Qwen3.5-4B";
 const MODEL_CREATOR: &str = "Qwen / Alibaba Cloud";
-const MODEL_PARAMETERS: &str = "4B";
 const MODEL_FORMAT: &str = "GGUF";
 const MODEL_QUANTIZATION: &str = "Q4_K_M";
 const MODEL_LICENSE: &str = "Apache-2.0";
-const MODEL_FILE_NAME: &str = "Qwen3.5-4B-Q4_K_M.gguf";
-/** The size of the model file in bytes */
-const MODEL_DOWNLOAD_SIZE: u64 = 2707513696;
-const MODEL_SHA256: &str = "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c";
-const MODEL_REVISION: &str = "f9f88ac3e234be915e23811a6d28ea287bdb927e";
-const MODEL_SOURCE_URL: &str = "https://huggingface.co/Qwen/Qwen3.5-4B";
-const MODEL_REPOSITORY_URL: &str = "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF";
+const DEFAULT_MODEL_ID: &str = "qwen3.5-4b-q4-k-m";
+
+/** Identifies the product tier presented for a supported local AI model. */
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ModelTier {
+    Lightweight,
+    Balanced,
+    Large,
+}
+
+/** Immutable metadata for one supported local AI model artifact. */
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ModelDescriptor {
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub creator: &'static str,
+    pub parameter_count: &'static str,
+    pub tier: ModelTier,
+    pub format: &'static str,
+    pub quantization: &'static str,
+    pub license: &'static str,
+    pub file_name: &'static str,
+    pub download_size: u64,
+    pub sha256: &'static str,
+    pub source_revision: &'static str,
+    pub source_url: &'static str,
+    pub repository_url: &'static str,
+}
+
+/** The complete, ordered catalogue of local AI model artifacts supported by the application. */
+const MODEL_CATALOG: [ModelDescriptor; 3] = [
+    ModelDescriptor {
+        id: "qwen3.5-2b-q4-k-m",
+        display_name: "Qwen3.5-2B",
+        creator: MODEL_CREATOR,
+        parameter_count: "2B",
+        tier: ModelTier::Lightweight,
+        format: MODEL_FORMAT,
+        quantization: MODEL_QUANTIZATION,
+        license: MODEL_LICENSE,
+        file_name: "Qwen3.5-2B-Q4_K_M.gguf",
+        download_size: 1_270_808_032,
+        sha256: "0bfe35afc9f05b7fac3fa04925e051ac7939a42a8a17ea11afc99701bea826cc",
+        source_revision: "56333c501c47bc68882166afadf207cb14b2275e",
+        source_url: "https://huggingface.co/Qwen/Qwen3.5-2B",
+        repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF",
+    },
+    ModelDescriptor {
+        id: DEFAULT_MODEL_ID,
+        display_name: "Qwen3.5-4B",
+        creator: MODEL_CREATOR,
+        parameter_count: "4B",
+        tier: ModelTier::Balanced,
+        format: MODEL_FORMAT,
+        quantization: MODEL_QUANTIZATION,
+        license: MODEL_LICENSE,
+        file_name: "Qwen3.5-4B-Q4_K_M.gguf",
+        download_size: 2_707_513_696,
+        sha256: "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c",
+        source_revision: "f9f88ac3e234be915e23811a6d28ea287bdb927e",
+        source_url: "https://huggingface.co/Qwen/Qwen3.5-4B",
+        repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF",
+    },
+    ModelDescriptor {
+        id: "qwen3.5-9b-q4-k-m",
+        display_name: "Qwen3.5-9B",
+        creator: MODEL_CREATOR,
+        parameter_count: "9B",
+        tier: ModelTier::Large,
+        format: MODEL_FORMAT,
+        quantization: MODEL_QUANTIZATION,
+        license: MODEL_LICENSE,
+        file_name: "Qwen3.5-9B-Q4_K_M.gguf",
+        download_size: 5_627_044_256,
+        sha256: "cd76ec205963b3b33350093e6904d9de16c4e666fd104e1f632d25c7f15f2a13",
+        source_revision: "d9006465af6fc714af653e381fbfa55ead5af84b",
+        source_url: "https://huggingface.co/Qwen/Qwen3.5-9B",
+        repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF",
+    },
+];
+
+/** Returns the supported local AI model catalogue in stable display order. */
+pub(crate) fn model_catalog() -> &'static [ModelDescriptor] {
+    &MODEL_CATALOG
+}
+
+/** Finds one supported local AI model by its stable application identifier. */
+pub(crate) fn model_by_id(model_id: &str) -> Option<&'static ModelDescriptor> {
+    model_catalog().iter().find(|model| model.id == model_id)
+}
+
+/** Returns the default local AI model's descriptor. */
+fn default_model() -> &'static ModelDescriptor {
+    model_by_id(DEFAULT_MODEL_ID).expect("the default local model must exist in the catalogue")
+}
+
 const INSTALL_METADATA_SCHEMA_VERSION: u32 = 1;
 const LOCATION_PREFERENCE_SCHEMA_VERSION: u32 = 1;
 const LOCATION_PREFERENCE_FILE_NAME: &str = "model-location.json";
@@ -174,7 +259,7 @@ impl InstallOperation {
         let _ = on_event.send(ModelInstallEvent {
             status,
             downloaded_bytes,
-            total_bytes: MODEL_DOWNLOAD_SIZE,
+            total_bytes: default_model().download_size,
         });
     }
 }
@@ -200,9 +285,10 @@ struct ModelPaths {
 impl ModelPaths {
     /** Creates a `ModelPaths` instance from the given directory. */
     fn from_directory(directory: PathBuf) -> Self {
+        let model = default_model();
         Self {
-            model: directory.join(MODEL_FILE_NAME),
-            partial: directory.join(format!("{MODEL_FILE_NAME}.part")),
+            model: directory.join(model.file_name),
+            partial: directory.join(format!("{}.part", model.file_name)),
             install_metadata: directory.join("install.json"),
             install_metadata_temporary: directory.join("install.json.tmp"),
             partial_metadata: directory.join("download.json"),
@@ -233,26 +319,26 @@ struct ModelLocationPreference {
 
 impl ArtifactMetadata {
     /** Returns the current artifact metadata for the model. */
-    fn current(installed_at: Option<String>) -> Self {
+    fn current(model: &ModelDescriptor, installed_at: Option<String>) -> Self {
         Self {
             schema_version: INSTALL_METADATA_SCHEMA_VERSION,
-            model_id: MODEL_ID.to_string(),
-            source_revision: MODEL_REVISION.to_string(),
-            file_name: MODEL_FILE_NAME.to_string(),
-            expected_size_bytes: MODEL_DOWNLOAD_SIZE,
-            sha256: MODEL_SHA256.to_string(),
+            model_id: model.id.to_string(),
+            source_revision: model.source_revision.to_string(),
+            file_name: model.file_name.to_string(),
+            expected_size_bytes: model.download_size,
+            sha256: model.sha256.to_string(),
             installed_at,
         }
     }
 
-    /** Checks if the metadata matches the current model. */
-    fn matches_current_model(&self) -> bool {
+    /** Checks if the metadata matches the provided supported model. */
+    fn matches_model(&self, model: &ModelDescriptor) -> bool {
         self.schema_version == INSTALL_METADATA_SCHEMA_VERSION
-            && self.model_id == MODEL_ID
-            && self.source_revision == MODEL_REVISION
-            && self.file_name == MODEL_FILE_NAME
-            && self.expected_size_bytes == MODEL_DOWNLOAD_SIZE
-            && self.sha256.eq_ignore_ascii_case(MODEL_SHA256)
+            && self.model_id == model.id
+            && self.source_revision == model.source_revision
+            && self.file_name == model.file_name
+            && self.expected_size_bytes == model.download_size
+            && self.sha256.eq_ignore_ascii_case(model.sha256)
     }
 }
 
@@ -264,16 +350,22 @@ struct FileState {
     installed_at: Option<String>,
 }
 
-fn model_download_url() -> String {
-    format!("{MODEL_REPOSITORY_URL}/resolve/{MODEL_REVISION}/{MODEL_FILE_NAME}")
+fn model_download_url(model: &ModelDescriptor) -> String {
+    format!(
+        "{}/resolve/{}/{}",
+        model.repository_url, model.source_revision, model.file_name
+    )
 }
 
-fn model_artifact_url() -> String {
-    format!("{MODEL_REPOSITORY_URL}/blob/{MODEL_REVISION}/{MODEL_FILE_NAME}")
+fn model_artifact_url(model: &ModelDescriptor) -> String {
+    format!(
+        "{}/blob/{}/{}",
+        model.repository_url, model.source_revision, model.file_name
+    )
 }
 
-fn model_license_url() -> String {
-    format!("{MODEL_SOURCE_URL}/blob/main/LICENSE")
+fn model_license_url(model: &ModelDescriptor) -> String {
+    format!("{}/blob/main/LICENSE", model.source_url)
 }
 
 #[tauri::command]
@@ -356,7 +448,7 @@ pub async fn uninstall_local_model(
     }
     ai_state.set_model_available(false);
 
-    tracing::info!(model_id = MODEL_ID, "Local AI model uninstalled");
+    tracing::info!(model_id = default_model().id, "Local AI model uninstalled");
 
     build_model_info(&app_handle, state.inner())
 }
@@ -412,7 +504,7 @@ pub async fn install_local_model(
     }
 
     tracing::info!(
-        model_id = MODEL_ID,
+        model_id = default_model().id,
         resumed_bytes = current_info.downloaded_bytes,
         "Local AI model installation started"
     );
@@ -436,7 +528,7 @@ pub async fn install_local_model(
     ai_state.set_model_available(info.status == LocalModelStatus::Installed);
 
     tracing::info!(
-        model_id = MODEL_ID,
+        model_id = default_model().id,
         installed_size_bytes = ?info.installed_size_bytes,
         "Local AI model installation completed"
     );
@@ -446,12 +538,12 @@ pub async fn install_local_model(
 
 /** Returns the ID of the local AI model. */
 pub(crate) fn local_model_id() -> &'static str {
-    MODEL_ID
+    default_model().id
 }
 
 /** Returns the source revision of the local AI model. */
 pub(crate) fn local_model_revision() -> &'static str {
-    MODEL_REVISION
+    default_model().source_revision
 }
 
 /** Returns the path to the installed local AI model. */
@@ -599,7 +691,12 @@ fn paths_refer_to_same_directory(first: &Path, second: &Path) -> bool {
 
 /** Returns the model paths for the local AI model based on the given installation base directory. */
 fn model_paths_from_base(base_directory: PathBuf) -> ModelPaths {
-    ModelPaths::from_directory(base_directory.join("ai").join("models").join(MODEL_ID))
+    ModelPaths::from_directory(
+        base_directory
+            .join("ai")
+            .join("models")
+            .join(default_model().id),
+    )
 }
 
 /** Returns the model paths for the local AI model based on the application's installation base directory. */
@@ -620,7 +717,7 @@ fn file_size(path: &Path) -> Option<u64> {
 }
 
 fn inspect_files(paths: &ModelPaths) -> FileState {
-    inspect_files_with_expected_size(paths, MODEL_DOWNLOAD_SIZE)
+    inspect_files_with_expected_size(paths, default_model().download_size)
 }
 
 fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> FileState {
@@ -632,7 +729,7 @@ fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> F
     if let Some(size) = installed_size {
         let valid_metadata = installed_metadata
             .as_ref()
-            .is_some_and(ArtifactMetadata::matches_current_model);
+            .is_some_and(|metadata| metadata.matches_model(default_model()));
 
         if size == expected_size && valid_metadata {
             return FileState {
@@ -654,7 +751,7 @@ fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> F
     if let Some(size) = partial_size {
         let valid_metadata = partial_metadata
             .as_ref()
-            .is_some_and(ArtifactMetadata::matches_current_model);
+            .is_some_and(|metadata| metadata.matches_model(default_model()));
 
         return FileState {
             status: if size <= expected_size && valid_metadata {
@@ -707,6 +804,7 @@ fn build_model_info(
     app_handle: &AppHandle,
     state: &LocalModelState,
 ) -> Result<LocalModelInfo, ModelManagerError> {
+    let model = default_model();
     let install_base_directory = installation_base_directory(app_handle)?;
     let paths = model_paths(app_handle)?;
     let mut file_state = inspect_files(&paths);
@@ -718,19 +816,19 @@ fn build_model_info(
     }
 
     Ok(LocalModelInfo {
-        model_id: MODEL_ID.to_string(),
-        display_name: MODEL_NAME.to_string(),
-        creator: MODEL_CREATOR.to_string(),
-        parameter_count: MODEL_PARAMETERS.to_string(),
-        format: MODEL_FORMAT.to_string(),
-        quantization: MODEL_QUANTIZATION.to_string(),
-        license: MODEL_LICENSE.to_string(),
-        source_url: MODEL_SOURCE_URL.to_string(),
-        artifact_url: model_artifact_url(),
-        license_url: model_license_url(),
-        source_revision: MODEL_REVISION.to_string(),
-        sha256: MODEL_SHA256.to_string(),
-        expected_size_bytes: MODEL_DOWNLOAD_SIZE,
+        model_id: model.id.to_string(),
+        display_name: model.display_name.to_string(),
+        creator: model.creator.to_string(),
+        parameter_count: model.parameter_count.to_string(),
+        format: model.format.to_string(),
+        quantization: model.quantization.to_string(),
+        license: model.license.to_string(),
+        source_url: model.source_url.to_string(),
+        artifact_url: model_artifact_url(model),
+        license_url: model_license_url(model),
+        source_revision: model.source_revision.to_string(),
+        sha256: model.sha256.to_string(),
+        expected_size_bytes: model.download_size,
         installed_size_bytes: file_state.installed_size_bytes,
         downloaded_bytes: file_state.downloaded_bytes,
         available_space_bytes: available_space(&paths.directory),
@@ -841,6 +939,7 @@ fn write_metadata(path: &Path, metadata: &ArtifactMetadata) -> Result<(), ModelM
  * The current size of the partial model file.
  */
 fn prepare_partial_file(paths: &ModelPaths) -> Result<u64, ModelManagerError> {
+    let model = default_model();
     let file_state = inspect_files(paths);
 
     if file_state.status == LocalModelStatus::Corrupt {
@@ -851,9 +950,9 @@ fn prepare_partial_file(paths: &ModelPaths) -> Result<u64, ModelManagerError> {
 
     let current_size = file_size(&paths.partial).unwrap_or(0);
     let valid_partial_metadata = metadata_from(&paths.partial_metadata)
-        .is_some_and(|metadata| metadata.matches_current_model());
+        .is_some_and(|metadata| metadata.matches_model(model));
 
-    if current_size > MODEL_DOWNLOAD_SIZE || (current_size > 0 && !valid_partial_metadata) {
+    if current_size > model.download_size || (current_size > 0 && !valid_partial_metadata) {
         remove_file_if_present(&paths.partial)?;
         remove_file_if_present(&paths.partial_metadata)?;
     }
@@ -862,7 +961,10 @@ fn prepare_partial_file(paths: &ModelPaths) -> Result<u64, ModelManagerError> {
         fs::File::create(&paths.partial)
             .map_err(|error| ModelManagerError::io("Failed to create partial model file", error))?;
     }
-    write_metadata(&paths.partial_metadata, &ArtifactMetadata::current(None))?;
+    write_metadata(
+        &paths.partial_metadata,
+        &ArtifactMetadata::current(model, None),
+    )?;
 
     Ok(file_size(&paths.partial).unwrap_or(0))
 }
@@ -878,7 +980,8 @@ fn ensure_free_space(paths: &ModelPaths, downloaded_bytes: u64) -> Result<(), Mo
         return Ok(());
     };
 
-    let required = MODEL_DOWNLOAD_SIZE
+    let required = default_model()
+        .download_size
         .saturating_sub(downloaded_bytes)
         .saturating_add(FREE_SPACE_SAFETY_MARGIN);
 
@@ -921,16 +1024,17 @@ async fn download_attempt(
     operation: &InstallOperation,
     on_event: &Channel<ModelInstallEvent>,
 ) -> Result<u64, ModelManagerError> {
+    let model = default_model();
     if operation.cancellation.is_cancelled() {
         return Err(ModelManagerError::cancelled());
     }
 
     let mut downloaded_bytes = file_size(&paths.partial).unwrap_or(0);
-    if downloaded_bytes == MODEL_DOWNLOAD_SIZE {
+    if downloaded_bytes == model.download_size {
         return Ok(downloaded_bytes);
     }
 
-    let mut request = client.get(model_download_url());
+    let mut request = client.get(model_download_url(model));
     if downloaded_bytes > 0 {
         request = request.header(RANGE, format!("bytes={downloaded_bytes}-"));
     }
@@ -1007,7 +1111,7 @@ async fn download_attempt(
             .map_err(|e| ModelManagerError::io("Failed to write model data", e))?;
         downloaded_bytes = downloaded_bytes.saturating_add(chunk.len() as u64);
 
-        if downloaded_bytes > MODEL_DOWNLOAD_SIZE {
+        if downloaded_bytes > model.download_size {
             return Err(ModelManagerError::new(
                 "invalid_download_size",
                 "The downloaded model is larger than expected",
@@ -1016,7 +1120,7 @@ async fn download_attempt(
 
         // notify progress periodically or when the download completes
         if last_notification.elapsed() >= Duration::from_millis(250)
-            || downloaded_bytes == MODEL_DOWNLOAD_SIZE
+            || downloaded_bytes == model.download_size
         {
             operation.update(LocalModelStatus::Downloading, downloaded_bytes, on_event);
             last_notification = Instant::now();
@@ -1031,11 +1135,12 @@ async fn download_attempt(
         .await
         .map_err(|e| ModelManagerError::io("Failed to synchronize model data", e))?;
 
-    if downloaded_bytes != MODEL_DOWNLOAD_SIZE {
+    if downloaded_bytes != model.download_size {
         return Err(ModelManagerError::new(
             "incomplete_download",
             format!(
-                "The model download ended at {downloaded_bytes} of {MODEL_DOWNLOAD_SIZE} bytes"
+                "The model download ended at {downloaded_bytes} of {} bytes",
+                model.download_size
             ),
         ));
     }
@@ -1077,6 +1182,7 @@ async fn install_model(
     operation: &Arc<InstallOperation>,
     on_event: &Channel<ModelInstallEvent>,
 ) -> Result<(), ModelManagerError> {
+    let model = default_model();
     reject_symlinked_model_directory(paths)?;
     fs::create_dir_all(&paths.directory)
         .map_err(|e| ModelManagerError::io("Failed to create model directory", e))?;
@@ -1107,7 +1213,7 @@ async fn install_model(
                 if attempt + 1 < MAX_DOWNLOAD_ATTEMPTS {
                     if let Some(error) = last_error.as_ref() {
                         tracing::warn!(
-                            model_id = MODEL_ID,
+                            model_id = model.id,
                             attempt = attempt + 1,
                             next_attempt = attempt + 2,
                             error_code = %error.code,
@@ -1133,7 +1239,7 @@ async fn install_model(
         return Err(error);
     }
 
-    operation.update(LocalModelStatus::Verifying, MODEL_DOWNLOAD_SIZE, on_event);
+    operation.update(LocalModelStatus::Verifying, model.download_size, on_event);
     let verification_path = paths.partial.clone();
     let cancellation = operation.cancellation.clone();
     let checksum =
@@ -1141,7 +1247,7 @@ async fn install_model(
             .await
             .map_err(|e| ModelManagerError::new("verification_failed", e.to_string()))??;
 
-    if !checksum.eq_ignore_ascii_case(MODEL_SHA256) {
+    if !checksum.eq_ignore_ascii_case(model.sha256) {
         remove_file_if_present(&paths.partial)?;
         remove_file_if_present(&paths.partial_metadata)?;
         return Err(ModelManagerError::new(
@@ -1150,7 +1256,7 @@ async fn install_model(
         ));
     }
 
-    let installed_metadata = ArtifactMetadata::current(Some(Utc::now().to_rfc3339()));
+    let installed_metadata = ArtifactMetadata::current(model, Some(Utc::now().to_rfc3339()));
     write_metadata(&paths.install_metadata_temporary, &installed_metadata)?;
     fs::write(&paths.license, include_str!("../licenses/LICENSE-QWEN.txt"))
         .map_err(|e| ModelManagerError::io("Failed to write model license", e))?;
@@ -1164,7 +1270,7 @@ async fn install_model(
         .map_err(|e| ModelManagerError::io("Failed to activate model metadata", e))?;
     let _ = remove_file_if_present(&paths.partial_metadata);
 
-    operation.update(LocalModelStatus::Installed, MODEL_DOWNLOAD_SIZE, on_event);
+    operation.update(LocalModelStatus::Installed, model.download_size, on_event);
 
     Ok(())
 }
@@ -1172,6 +1278,7 @@ async fn install_model(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
     use uuid::Uuid;
 
     /** Generates temporary model paths. */
@@ -1189,15 +1296,129 @@ mod tests {
     }
 
     #[test]
+    fn catalogue_contains_the_three_ordered_qwen_sizes_and_balanced_default() {
+        let models = model_catalog();
+
+        assert_eq!(models.len(), 3);
+        assert_eq!(models[0].id, "qwen3.5-2b-q4-k-m");
+        assert_eq!(models[0].tier, ModelTier::Lightweight);
+        assert_eq!(models[1].id, DEFAULT_MODEL_ID);
+        assert_eq!(models[1].tier, ModelTier::Balanced);
+        assert_eq!(models[2].id, "qwen3.5-9b-q4-k-m");
+        assert_eq!(models[2].tier, ModelTier::Large);
+        assert_eq!(default_model(), &models[1]);
+        assert!(model_by_id("unsupported-model").is_none());
+    }
+
+    #[test]
+    fn catalogue_entries_have_unique_safe_ids_files_and_pinned_artifacts() {
+        let mut ids = HashSet::new();
+        let mut files = HashSet::new();
+
+        for model in model_catalog() {
+            assert!(ids.insert(model.id));
+            assert!(files.insert(model.file_name));
+            assert!(model.id.chars().all(|character| {
+                character.is_ascii_lowercase()
+                    || character.is_ascii_digit()
+                    || matches!(character, '-' | '.')
+            }));
+            assert!(model.file_name.ends_with(".gguf"));
+            assert!(model.download_size > 0);
+            assert_eq!(model.format, "GGUF");
+            assert_eq!(model.quantization, "Q4_K_M");
+            assert_eq!(model.license, "Apache-2.0");
+            assert_eq!(model.sha256.len(), 64);
+            assert!(model
+                .sha256
+                .chars()
+                .all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase()));
+            assert_eq!(model.source_revision.len(), 40);
+            assert!(model
+                .source_revision
+                .chars()
+                .all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase()));
+            assert!(model.source_url.starts_with("https://huggingface.co/Qwen/"));
+            assert!(model
+                .repository_url
+                .starts_with("https://huggingface.co/lmstudio-community/"));
+
+            let download_url = model_download_url(model);
+            assert!(download_url.contains(model.source_revision));
+            assert!(download_url.ends_with(model.file_name));
+            assert!(!download_url.contains("/main/"));
+        }
+    }
+
+    #[test]
+    fn default_descriptor_preserves_existing_qwen_4b_install_metadata() {
+        let model = default_model();
+
+        assert_eq!(model.id, "qwen3.5-4b-q4-k-m");
+        assert_eq!(model.display_name, "Qwen3.5-4B");
+        assert_eq!(model.creator, "Qwen / Alibaba Cloud");
+        assert_eq!(model.parameter_count, "4B");
+        assert_eq!(model.tier, ModelTier::Balanced);
+        assert_eq!(model.format, "GGUF");
+        assert_eq!(model.quantization, "Q4_K_M");
+        assert_eq!(model.license, "Apache-2.0");
+        assert_eq!(model.file_name, "Qwen3.5-4B-Q4_K_M.gguf");
+        assert_eq!(model.download_size, 2_707_513_696);
+        assert_eq!(
+            model.sha256,
+            "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c"
+        );
+        assert_eq!(
+            model.source_revision,
+            "f9f88ac3e234be915e23811a6d28ea287bdb927e"
+        );
+        assert_eq!(model.source_url, "https://huggingface.co/Qwen/Qwen3.5-4B");
+        assert_eq!(
+            model.repository_url,
+            "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF"
+        );
+        assert_eq!(local_model_id(), model.id);
+        assert_eq!(local_model_revision(), model.source_revision);
+        assert_eq!(
+            model_download_url(model),
+            "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf"
+        );
+        assert_eq!(
+            model_artifact_url(model),
+            "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/blob/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf"
+        );
+        assert_eq!(
+            model_license_url(model),
+            "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE"
+        );
+
+        let metadata = ArtifactMetadata::current(model, None);
+        assert_eq!(metadata.schema_version, INSTALL_METADATA_SCHEMA_VERSION);
+        assert_eq!(metadata.model_id, model.id);
+        assert_eq!(metadata.source_revision, model.source_revision);
+        assert_eq!(metadata.file_name, model.file_name);
+        assert_eq!(metadata.expected_size_bytes, model.download_size);
+        assert_eq!(metadata.sha256, model.sha256);
+        assert!(metadata.installed_at.is_none());
+        assert!(metadata.matches_model(model));
+
+        let notice = include_str!("../licenses/MODEL-NOTICE.txt");
+        assert!(notice.contains(model.display_name));
+        assert!(notice.contains(model.file_name));
+        assert!(notice.contains(model.source_revision));
+        assert!(notice.contains(model.sha256));
+    }
+
+    #[test]
     fn resolves_model_paths_below_the_selected_base() {
         let base = std::env::temp_dir().join("sim-telemetry-model-base");
         let paths = model_paths_from_base(base.clone());
 
         assert_eq!(
             paths.directory,
-            base.join("ai").join("models").join(MODEL_ID)
+            base.join("ai").join("models").join(default_model().id)
         );
-        assert_eq!(paths.model, paths.directory.join(MODEL_FILE_NAME));
+        assert_eq!(paths.model, paths.directory.join(default_model().file_name));
     }
 
     #[test]
@@ -1250,7 +1471,11 @@ mod tests {
         );
 
         create_sized_file(&paths.partial, 128);
-        write_metadata(&paths.partial_metadata, &ArtifactMetadata::current(None)).unwrap();
+        write_metadata(
+            &paths.partial_metadata,
+            &ArtifactMetadata::current(default_model(), None),
+        )
+        .unwrap();
 
         let partial = inspect_files_with_expected_size(&paths, expected_size);
         assert_eq!(partial.status, LocalModelStatus::Partial);
@@ -1261,7 +1486,7 @@ mod tests {
         create_sized_file(&paths.model, expected_size);
         write_metadata(
             &paths.install_metadata,
-            &ArtifactMetadata::current(Some("2026-10-25T12:00:00Z".to_string())),
+            &ArtifactMetadata::current(default_model(), Some("2026-10-25T12:00:00Z".to_string())),
         )
         .unwrap();
 
@@ -1291,7 +1516,7 @@ mod tests {
     fn stale_partial_metadata_is_discarded_before_installation() {
         let paths = temporary_paths();
         create_sized_file(&paths.partial, 128);
-        let mut stale = ArtifactMetadata::current(None);
+        let mut stale = ArtifactMetadata::current(default_model(), None);
         stale.source_revision = "old-revision".to_string();
         write_metadata(&paths.partial_metadata, &stale).unwrap();
 
@@ -1299,7 +1524,7 @@ mod tests {
         assert_eq!(file_size(&paths.partial), Some(0));
         assert!(metadata_from(&paths.partial_metadata)
             .unwrap()
-            .matches_current_model());
+            .matches_model(default_model()));
 
         remove_managed_artifacts(&paths).unwrap();
     }
