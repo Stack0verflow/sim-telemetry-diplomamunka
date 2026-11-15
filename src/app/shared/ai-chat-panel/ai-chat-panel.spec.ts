@@ -191,6 +191,34 @@ describe('AiChatPanel', () => {
         expect(composer.disabled).toBeFalse();
     });
 
+    it('focuses the composer when the panel opens and after clearing history', () => {
+        chat.messages.set([
+            {
+                id: 'user-1',
+                role: 'user',
+                content: 'My question',
+                state: 'complete',
+            },
+        ]);
+        fixture.detectChanges();
+        const composer = fixture.nativeElement.querySelector(
+            'textarea',
+        ) as HTMLTextAreaElement;
+        spyOn(composer, 'focus');
+
+        component.ngAfterViewInit();
+        expect(composer.focus).toHaveBeenCalledTimes(1);
+
+        (
+            fixture.nativeElement.querySelector(
+                'button[aria-label="Clear AI chat conversation"]',
+            ) as HTMLButtonElement
+        ).click();
+
+        expect(chat.clear).toHaveBeenCalled();
+        expect(composer.focus).toHaveBeenCalledTimes(2);
+    });
+
     it('provides text for every workflow status', () => {
         const expected = new Map<AiChatWorkflowStatus, string>([
             ['idle', ''],

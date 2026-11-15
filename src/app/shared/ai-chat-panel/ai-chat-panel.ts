@@ -1,4 +1,5 @@
 import {
+    AfterViewInit,
     afterNextRender,
     Component,
     computed,
@@ -39,7 +40,7 @@ const KEYBOARD_RESIZE_STEP = 24;
     templateUrl: './ai-chat-panel.html',
     styleUrl: './ai-chat-panel.scss',
 })
-export class AiChatPanel {
+export class AiChatPanel implements AfterViewInit {
     @ViewChild('messageLog') messageLog?: ElementRef<HTMLElement>;
     @ViewChild('messageInput') messageInput?: ElementRef<HTMLTextAreaElement>;
 
@@ -79,6 +80,10 @@ export class AiChatPanel {
         afterNextRender(() => this.constrainPanelWidth(), {
             injector: this.injector,
         });
+    }
+
+    ngAfterViewInit(): void {
+        this.focusMessageInput();
     }
 
     /** Starts resizing from the panel's left edge. */
@@ -162,7 +167,12 @@ export class AiChatPanel {
 
     send(): void {
         void this.chat.send();
-        this.messageInput?.nativeElement.focus();
+        this.focusMessageInput();
+    }
+
+    clear(): void {
+        this.chat.clear();
+        this.focusMessageInput();
     }
 
     stop(): void {
@@ -207,6 +217,10 @@ export class AiChatPanel {
     private constrainPanelWidth(): void {
         this.maximumPanelWidth.set(this.availablePanelWidth());
         this.panelWidth.update((width) => this.clampPanelWidth(width));
+    }
+
+    private focusMessageInput(): void {
+        this.messageInput?.nativeElement.focus();
     }
 
     private clampPanelWidth(width: number): number {

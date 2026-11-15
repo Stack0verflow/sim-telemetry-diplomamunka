@@ -25,7 +25,7 @@
                 aria-label="Clear AI chat conversation"
                 title="Clear conversation"
                 [disabled]="chat.messages().length === 0 && !chat.isActive()"
-                (click)="chat.clear()"
+                (click)="clear()"
             >
                 <mat-icon>delete_outline</mat-icon>
             </button>
