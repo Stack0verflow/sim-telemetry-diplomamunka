@@ -52,6 +52,7 @@ pub(crate) struct ModelDescriptor {
     pub source_revision: &'static str,
     pub source_url: &'static str,
     pub repository_url: &'static str,
+    pub notice_text: &'static str,
 }
 
 /** The complete, ordered catalogue of local AI model artifacts supported by the application. */
@@ -71,6 +72,7 @@ const MODEL_CATALOG: [ModelDescriptor; 3] = [
         source_revision: "56333c501c47bc68882166afadf207cb14b2275e",
         source_url: "https://huggingface.co/Qwen/Qwen3.5-2B",
         repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF",
+        notice_text: include_str!("../licenses/MODEL-NOTICE-QWEN3.5-2B.txt"),
     },
     ModelDescriptor {
         id: DEFAULT_MODEL_ID,
@@ -87,6 +89,7 @@ const MODEL_CATALOG: [ModelDescriptor; 3] = [
         source_revision: "f9f88ac3e234be915e23811a6d28ea287bdb927e",
         source_url: "https://huggingface.co/Qwen/Qwen3.5-4B",
         repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF",
+        notice_text: include_str!("../licenses/MODEL-NOTICE-QWEN3.5-4B.txt"),
     },
     ModelDescriptor {
         id: "qwen3.5-9b-q4-k-m",
@@ -103,6 +106,7 @@ const MODEL_CATALOG: [ModelDescriptor; 3] = [
         source_revision: "d9006465af6fc714af653e381fbfa55ead5af84b",
         source_url: "https://huggingface.co/Qwen/Qwen3.5-9B",
         repository_url: "https://huggingface.co/lmstudio-community/Qwen3.5-9B-GGUF",
+        notice_text: include_str!("../licenses/MODEL-NOTICE-QWEN3.5-9B.txt"),
     },
 ];
 
@@ -217,14 +221,18 @@ struct OperationProgress {
 }
 
 struct InstallOperation {
+    model_id: &'static str,
+    total_bytes: u64,
     cancellation: CancellationToken,
     progress: Mutex<OperationProgress>,
 }
 
 impl InstallOperation {
     /** Creates a new `InstallOperation` with the given initial downloaded bytes. */
-    fn new(downloaded_bytes: u64) -> Self {
+    fn new(model: &'static ModelDescriptor, downloaded_bytes: u64) -> Self {
         Self {
+            model_id: model.id,
+            total_bytes: model.download_size,
             cancellation: CancellationToken::new(),
             progress: Mutex::new(OperationProgress {
                 status: LocalModelStatus::Downloading,
@@ -259,8 +267,13 @@ impl InstallOperation {
         let _ = on_event.send(ModelInstallEvent {
             status,
             downloaded_bytes,
-            total_bytes: default_model().download_size,
+            total_bytes: self.total_bytes,
         });
+    }
+
+    /** Returns whether this operation belongs to the provided model. */
+    fn matches_model(&self, model: &ModelDescriptor) -> bool {
+        self.model_id == model.id
     }
 }
 
@@ -284,8 +297,7 @@ struct ModelPaths {
 
 impl ModelPaths {
     /** Creates a `ModelPaths` instance from the given directory. */
-    fn from_directory(directory: PathBuf) -> Self {
-        let model = default_model();
+    fn from_directory(directory: PathBuf, model: &ModelDescriptor) -> Self {
         Self {
             model: directory.join(model.file_name),
             partial: directory.join(format!("{}.part", model.file_name)),
@@ -373,7 +385,7 @@ pub fn get_local_model_info(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
 ) -> Result<LocalModelInfo, ModelManagerError> {
-    build_model_info(&app_handle, state.inner())
+    build_model_info(&app_handle, state.inner(), default_model())
 }
 
 #[tauri::command]
@@ -393,22 +405,22 @@ pub async fn set_local_model_installation_base(
 
     let selected_base = validate_installation_base(&base_directory)?;
     let current_base = installation_base_directory(&app_handle)?;
-    let current_info = build_model_info(&app_handle, state.inner())?;
+    let current_info = build_model_info(&app_handle, state.inner(), default_model())?;
 
     if paths_refer_to_same_directory(&selected_base, &current_base) {
         return Ok(current_info);
     }
 
-    if current_info.status != LocalModelStatus::NotInstalled {
+    if managed_model_files_present(&current_base) {
         return Err(ModelManagerError::new(
             "model_files_present",
-            "Remove the existing local model files before changing the installation location",
+            "Remove all existing local model files before changing the installation location",
         ));
     }
 
     write_location_preference(&location_preference_path(&app_handle)?, &selected_base)?;
 
-    let info = build_model_info(&app_handle, state.inner())?;
+    let info = build_model_info(&app_handle, state.inner(), default_model())?;
     ai_state.set_model_available(info.status == LocalModelStatus::Installed);
 
     Ok(info)
@@ -434,7 +446,7 @@ pub async fn uninstall_local_model(
         ));
     }
 
-    let paths = model_paths(&app_handle)?;
+    let paths = model_paths(&app_handle, default_model())?;
     ai_state.cancel_all_and_unload().await.map_err(|e| {
         ModelManagerError::new(
             &e.code,
@@ -450,7 +462,7 @@ pub async fn uninstall_local_model(
 
     tracing::info!(model_id = default_model().id, "Local AI model uninstalled");
 
-    build_model_info(&app_handle, state.inner())
+    build_model_info(&app_handle, state.inner(), default_model())
 }
 
 #[tauri::command]
@@ -465,7 +477,7 @@ pub fn cancel_local_model_install(
         }
     }
 
-    build_model_info(&app_handle, state.inner())
+    build_model_info(&app_handle, state.inner(), default_model())
 }
 
 #[tauri::command]
@@ -482,14 +494,15 @@ pub async fn install_local_model(
         )
     })?;
 
-    let current_info = build_model_info(&app_handle, state.inner())?;
+    let model = default_model();
+    let current_info = build_model_info(&app_handle, state.inner(), model)?;
     if current_info.status == LocalModelStatus::Installed {
         return Ok(current_info);
     }
 
-    let paths = model_paths(&app_handle)?;
+    let paths = model_paths(&app_handle, model)?;
 
-    let operation = Arc::new(InstallOperation::new(current_info.downloaded_bytes));
+    let operation = Arc::new(InstallOperation::new(model, current_info.downloaded_bytes));
     {
         let mut active = state.active_install.lock().map_err(|_| {
             ModelManagerError::new("state_unavailable", "Model manager state is unavailable")
@@ -504,12 +517,12 @@ pub async fn install_local_model(
     }
 
     tracing::info!(
-        model_id = default_model().id,
+        model_id = model.id,
         resumed_bytes = current_info.downloaded_bytes,
         "Local AI model installation started"
     );
 
-    let result = install_model(&paths, &operation, &on_event).await;
+    let result = install_model(model, &paths, &operation, &on_event).await;
 
     // clear the active installation operation if it matches the current one
     if let Ok(mut active) = state.active_install.lock() {
@@ -524,11 +537,11 @@ pub async fn install_local_model(
     // propagate any error from the installation process
     result?;
 
-    let info = build_model_info(&app_handle, state.inner())?;
+    let info = build_model_info(&app_handle, state.inner(), model)?;
     ai_state.set_model_available(info.status == LocalModelStatus::Installed);
 
     tracing::info!(
-        model_id = default_model().id,
+        model_id = model.id,
         installed_size_bytes = ?info.installed_size_bytes,
         "Local AI model installation completed"
     );
@@ -549,7 +562,7 @@ pub(crate) fn local_model_revision() -> &'static str {
 /** Returns the path to the installed local AI model. */
 pub(crate) fn installed_model_path(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
     let state = app_handle.state::<LocalModelState>();
-    let info = build_model_info(app_handle, state.inner())?;
+    let info = build_model_info(app_handle, state.inner(), default_model())?;
     if info.status != LocalModelStatus::Installed {
         return Err(ModelManagerError::new(
             "model_not_installed",
@@ -689,21 +702,22 @@ fn paths_refer_to_same_directory(first: &Path, second: &Path) -> bool {
     }
 }
 
-/** Returns the model paths for the local AI model based on the given installation base directory. */
-fn model_paths_from_base(base_directory: PathBuf) -> ModelPaths {
+/** Returns one model's paths below the given installation base directory. */
+fn model_paths_from_base(base_directory: &Path, model: &ModelDescriptor) -> ModelPaths {
     ModelPaths::from_directory(
-        base_directory
-            .join("ai")
-            .join("models")
-            .join(default_model().id),
+        base_directory.join("ai").join("models").join(model.id),
+        model,
     )
 }
 
-/** Returns the model paths for the local AI model based on the application's installation base directory. */
-fn model_paths(app_handle: &AppHandle) -> Result<ModelPaths, ModelManagerError> {
+/** Returns one model's paths below the application's configured installation base. */
+fn model_paths(
+    app_handle: &AppHandle,
+    model: &ModelDescriptor,
+) -> Result<ModelPaths, ModelManagerError> {
     let base_directory = installation_base_directory(app_handle)?;
 
-    Ok(model_paths_from_base(base_directory))
+    Ok(model_paths_from_base(&base_directory, model))
 }
 
 fn metadata_from(path: &Path) -> Option<ArtifactMetadata> {
@@ -716,11 +730,16 @@ fn file_size(path: &Path) -> Option<u64> {
     fs::metadata(path).ok().map(|metadata| metadata.len())
 }
 
-fn inspect_files(paths: &ModelPaths) -> FileState {
-    inspect_files_with_expected_size(paths, default_model().download_size)
+fn inspect_files(paths: &ModelPaths, model: &ModelDescriptor) -> FileState {
+    inspect_files_with_expected_size(paths, model, model.download_size)
 }
 
-fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> FileState {
+/** Inspects the given model's files and returns their state. */
+fn inspect_files_with_expected_size(
+    paths: &ModelPaths,
+    model: &ModelDescriptor,
+    expected_size: u64,
+) -> FileState {
     let installed_size = file_size(&paths.model);
     let partial_size = file_size(&paths.partial);
     let installed_metadata = metadata_from(&paths.install_metadata);
@@ -729,7 +748,7 @@ fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> F
     if let Some(size) = installed_size {
         let valid_metadata = installed_metadata
             .as_ref()
-            .is_some_and(|metadata| metadata.matches_model(default_model()));
+            .is_some_and(|metadata| metadata.matches_model(model));
 
         if size == expected_size && valid_metadata {
             return FileState {
@@ -751,7 +770,7 @@ fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> F
     if let Some(size) = partial_size {
         let valid_metadata = partial_metadata
             .as_ref()
-            .is_some_and(|metadata| metadata.matches_model(default_model()));
+            .is_some_and(|metadata| metadata.matches_model(model));
 
         return FileState {
             status: if size <= expected_size && valid_metadata {
@@ -781,6 +800,14 @@ fn inspect_files_with_expected_size(paths: &ModelPaths, expected_size: u64) -> F
     }
 }
 
+/** Returns whether any supported model has managed artifacts below the installation base. */
+fn managed_model_files_present(base_directory: &Path) -> bool {
+    model_catalog().iter().any(|model| {
+        let paths = model_paths_from_base(base_directory, model);
+        inspect_files(&paths, model).status != LocalModelStatus::NotInstalled
+    })
+}
+
 fn available_space(path: &Path) -> Option<u64> {
     let disks = Disks::new_with_refreshed_list();
 
@@ -800,17 +827,26 @@ fn active_operation(state: &LocalModelState) -> Option<Arc<InstallOperation>> {
         .and_then(|operation| operation.clone())
 }
 
+/** Returns active installation progress only when it belongs to the provided model. */
+fn active_progress_for_model(
+    state: &LocalModelState,
+    model: &ModelDescriptor,
+) -> Option<OperationProgress> {
+    active_operation(state)
+        .filter(|operation| operation.matches_model(model))
+        .map(|operation| operation.snapshot())
+}
+
 fn build_model_info(
     app_handle: &AppHandle,
     state: &LocalModelState,
+    model: &'static ModelDescriptor,
 ) -> Result<LocalModelInfo, ModelManagerError> {
-    let model = default_model();
     let install_base_directory = installation_base_directory(app_handle)?;
-    let paths = model_paths(app_handle)?;
-    let mut file_state = inspect_files(&paths);
+    let paths = model_paths(app_handle, model)?;
+    let mut file_state = inspect_files(&paths, model);
 
-    if let Some(operation) = active_operation(state) {
-        let progress = operation.snapshot();
+    if let Some(progress) = active_progress_for_model(state, model) {
         file_state.status = progress.status;
         file_state.downloaded_bytes = progress.downloaded_bytes;
     }
@@ -938,9 +974,11 @@ fn write_metadata(path: &Path, metadata: &ArtifactMetadata) -> Result<(), ModelM
  * # Returns
  * The current size of the partial model file.
  */
-fn prepare_partial_file(paths: &ModelPaths) -> Result<u64, ModelManagerError> {
-    let model = default_model();
-    let file_state = inspect_files(paths);
+fn prepare_partial_file(
+    paths: &ModelPaths,
+    model: &ModelDescriptor,
+) -> Result<u64, ModelManagerError> {
+    let file_state = inspect_files(paths, model);
 
     if file_state.status == LocalModelStatus::Corrupt {
         remove_managed_artifacts(paths)?;
@@ -975,12 +1013,16 @@ fn prepare_partial_file(paths: &ModelPaths) -> Result<u64, ModelManagerError> {
  * # Returns
  * Ok(()) if there is enough free space, otherwise an error indicating insufficient space.
 */
-fn ensure_free_space(paths: &ModelPaths, downloaded_bytes: u64) -> Result<(), ModelManagerError> {
+fn ensure_free_space(
+    paths: &ModelPaths,
+    model: &ModelDescriptor,
+    downloaded_bytes: u64,
+) -> Result<(), ModelManagerError> {
     let Some(free_space) = available_space(&paths.directory) else {
         return Ok(());
     };
 
-    let required = default_model()
+    let required = model
         .download_size
         .saturating_sub(downloaded_bytes)
         .saturating_add(FREE_SPACE_SAFETY_MARGIN);
@@ -1020,11 +1062,11 @@ fn https_redirect_policy() -> Policy {
  */
 async fn download_attempt(
     client: &Client,
+    model: &ModelDescriptor,
     paths: &ModelPaths,
     operation: &InstallOperation,
     on_event: &Channel<ModelInstallEvent>,
 ) -> Result<u64, ModelManagerError> {
-    let model = default_model();
     if operation.cancellation.is_cancelled() {
         return Err(ModelManagerError::cancelled());
     }
@@ -1178,16 +1220,23 @@ fn sha256_file(path: &Path, cancellation: &CancellationToken) -> Result<String, 
 }
 
 async fn install_model(
+    model: &ModelDescriptor,
     paths: &ModelPaths,
     operation: &Arc<InstallOperation>,
     on_event: &Channel<ModelInstallEvent>,
 ) -> Result<(), ModelManagerError> {
-    let model = default_model();
+    if !operation.matches_model(model) {
+        return Err(ModelManagerError::new(
+            "model_operation_mismatch",
+            "The model installation operation does not match the requested model",
+        ));
+    }
+
     reject_symlinked_model_directory(paths)?;
     fs::create_dir_all(&paths.directory)
         .map_err(|e| ModelManagerError::io("Failed to create model directory", e))?;
-    let downloaded_bytes = prepare_partial_file(paths)?;
-    ensure_free_space(paths, downloaded_bytes)?;
+    let downloaded_bytes = prepare_partial_file(paths, model)?;
+    ensure_free_space(paths, model, downloaded_bytes)?;
 
     let client = Client::builder()
         .user_agent(concat!(
@@ -1202,7 +1251,7 @@ async fn install_model(
 
     let mut last_error = None;
     for attempt in 0..MAX_DOWNLOAD_ATTEMPTS {
-        match download_attempt(&client, paths, operation, on_event).await {
+        match download_attempt(&client, model, paths, operation, on_event).await {
             Ok(_) => {
                 last_error = None;
                 break;
@@ -1260,7 +1309,7 @@ async fn install_model(
     write_metadata(&paths.install_metadata_temporary, &installed_metadata)?;
     fs::write(&paths.license, include_str!("../licenses/LICENSE-QWEN.txt"))
         .map_err(|e| ModelManagerError::io("Failed to write model license", e))?;
-    fs::write(&paths.notice, include_str!("../licenses/MODEL-NOTICE.txt"))
+    fs::write(&paths.notice, model.notice_text)
         .map_err(|e| ModelManagerError::io("Failed to write model notice", e))?;
 
     remove_file_if_present(&paths.model)?;
@@ -1283,8 +1332,14 @@ mod tests {
 
     /** Generates temporary model paths. */
     fn temporary_paths() -> ModelPaths {
+        temporary_paths_for(default_model())
+    }
+
+    /** Generates temporary paths for the provided model. */
+    fn temporary_paths_for(model: &ModelDescriptor) -> ModelPaths {
         ModelPaths::from_directory(
             std::env::temp_dir().join(format!("sim-telemetry-model-test-{}", Uuid::new_v4())),
+            model,
         )
     }
 
@@ -1342,6 +1397,10 @@ mod tests {
             assert!(model
                 .repository_url
                 .starts_with("https://huggingface.co/lmstudio-community/"));
+            assert!(model.notice_text.contains(model.display_name));
+            assert!(model.notice_text.contains(model.file_name));
+            assert!(model.notice_text.contains(model.source_revision));
+            assert!(model.notice_text.contains(model.sha256));
 
             let download_url = model_download_url(model);
             assert!(download_url.contains(model.source_revision));
@@ -1402,7 +1461,7 @@ mod tests {
         assert!(metadata.installed_at.is_none());
         assert!(metadata.matches_model(model));
 
-        let notice = include_str!("../licenses/MODEL-NOTICE.txt");
+        let notice = model.notice_text;
         assert!(notice.contains(model.display_name));
         assert!(notice.contains(model.file_name));
         assert!(notice.contains(model.source_revision));
@@ -1410,9 +1469,103 @@ mod tests {
     }
 
     #[test]
+    fn catalogue_models_have_isolated_directories_and_artifact_names() {
+        let base = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-catalogue-paths-test-{}",
+            Uuid::new_v4()
+        ));
+        let mut directories = HashSet::new();
+        let mut artifacts = HashSet::new();
+
+        for model in model_catalog() {
+            let paths = model_paths_from_base(&base, model);
+            assert_eq!(
+                paths.directory,
+                base.join("ai").join("models").join(model.id)
+            );
+            assert_eq!(paths.model, paths.directory.join(model.file_name));
+            assert_eq!(
+                paths.partial,
+                paths.directory.join(format!("{}.part", model.file_name))
+            );
+            assert!(directories.insert(paths.directory));
+            assert!(artifacts.insert(paths.model));
+        }
+    }
+
+    #[test]
+    fn artifact_metadata_and_progress_are_scoped_to_one_model() {
+        let lightweight = model_by_id("qwen3.5-2b-q4-k-m").unwrap();
+        let balanced = default_model();
+        let metadata = ArtifactMetadata::current(lightweight, None);
+
+        assert!(metadata.matches_model(lightweight));
+        assert!(!metadata.matches_model(balanced));
+
+        let state = LocalModelState::default();
+        let operation = Arc::new(InstallOperation::new(lightweight, 128));
+        *state.active_install.lock().unwrap() = Some(operation);
+
+        assert_eq!(
+            active_progress_for_model(&state, lightweight)
+                .unwrap()
+                .downloaded_bytes,
+            128
+        );
+        assert!(active_progress_for_model(&state, balanced).is_none());
+    }
+
+    #[test]
+    fn inspecting_and_removing_one_model_preserves_other_model_artifacts() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-isolation-test-{}",
+            Uuid::new_v4()
+        ));
+        let lightweight = model_by_id("qwen3.5-2b-q4-k-m").unwrap();
+        let balanced = default_model();
+        let lightweight_paths = model_paths_from_base(&root, lightweight);
+        let balanced_paths = model_paths_from_base(&root, balanced);
+        let test_size = 256;
+
+        create_sized_file(&lightweight_paths.model, test_size);
+        write_metadata(
+            &lightweight_paths.install_metadata,
+            &ArtifactMetadata::current(lightweight, None),
+        )
+        .unwrap();
+        create_sized_file(&balanced_paths.model, test_size);
+        write_metadata(
+            &balanced_paths.install_metadata,
+            &ArtifactMetadata::current(balanced, None),
+        )
+        .unwrap();
+
+        assert_eq!(
+            inspect_files_with_expected_size(&lightweight_paths, lightweight, test_size).status,
+            LocalModelStatus::Installed
+        );
+        assert_eq!(
+            inspect_files_with_expected_size(&balanced_paths, balanced, test_size).status,
+            LocalModelStatus::Installed
+        );
+        assert!(managed_model_files_present(&root));
+
+        remove_managed_artifacts(&lightweight_paths).unwrap();
+
+        assert!(!lightweight_paths.directory.exists());
+        assert!(balanced_paths.model.exists());
+        assert_eq!(
+            inspect_files_with_expected_size(&balanced_paths, balanced, test_size).status,
+            LocalModelStatus::Installed
+        );
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn resolves_model_paths_below_the_selected_base() {
         let base = std::env::temp_dir().join("sim-telemetry-model-base");
-        let paths = model_paths_from_base(base.clone());
+        let paths = model_paths_from_base(&base, default_model());
 
         assert_eq!(
             paths.directory,
@@ -1466,7 +1619,7 @@ mod tests {
         let paths = temporary_paths();
         let expected_size = 256;
         assert_eq!(
-            inspect_files_with_expected_size(&paths, expected_size).status,
+            inspect_files_with_expected_size(&paths, default_model(), expected_size).status,
             LocalModelStatus::NotInstalled
         );
 
@@ -1477,7 +1630,7 @@ mod tests {
         )
         .unwrap();
 
-        let partial = inspect_files_with_expected_size(&paths, expected_size);
+        let partial = inspect_files_with_expected_size(&paths, default_model(), expected_size);
         assert_eq!(partial.status, LocalModelStatus::Partial);
         assert_eq!(partial.downloaded_bytes, 128);
 
@@ -1490,7 +1643,7 @@ mod tests {
         )
         .unwrap();
 
-        let installed = inspect_files_with_expected_size(&paths, expected_size);
+        let installed = inspect_files_with_expected_size(&paths, default_model(), expected_size);
         assert_eq!(installed.status, LocalModelStatus::Installed);
         assert_eq!(
             installed.installed_at.as_deref(),
@@ -1504,7 +1657,7 @@ mod tests {
             .set_len(42)
             .unwrap();
         assert_eq!(
-            inspect_files_with_expected_size(&paths, expected_size).status,
+            inspect_files_with_expected_size(&paths, default_model(), expected_size).status,
             LocalModelStatus::Corrupt
         );
 
@@ -1520,7 +1673,7 @@ mod tests {
         stale.source_revision = "old-revision".to_string();
         write_metadata(&paths.partial_metadata, &stale).unwrap();
 
-        assert_eq!(prepare_partial_file(&paths).unwrap(), 0);
+        assert_eq!(prepare_partial_file(&paths, default_model()).unwrap(), 0);
         assert_eq!(file_size(&paths.partial), Some(0));
         assert!(metadata_from(&paths.partial_metadata)
             .unwrap()
