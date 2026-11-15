@@ -37,6 +37,8 @@ const MODEL_REVISION: &str = "f9f88ac3e234be915e23811a6d28ea287bdb927e";
 const MODEL_SOURCE_URL: &str = "https://huggingface.co/Qwen/Qwen3.5-4B";
 const MODEL_REPOSITORY_URL: &str = "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF";
 const INSTALL_METADATA_SCHEMA_VERSION: u32 = 1;
+const LOCATION_PREFERENCE_SCHEMA_VERSION: u32 = 1;
+const LOCATION_PREFERENCE_FILE_NAME: &str = "model-location.json";
 /** The minimum free space to leave on disk when installing the model, in bytes */
 const FREE_SPACE_SAFETY_MARGIN: u64 = 256 * 1024 * 1024;
 const MAX_DOWNLOAD_ATTEMPTS: usize = 3;
@@ -83,6 +85,7 @@ pub struct LocalModelInfo {
     pub installed_size_bytes: Option<u64>,
     pub downloaded_bytes: u64,
     pub available_space_bytes: Option<u64>,
+    pub install_base_directory: String,
     pub install_directory: String,
     pub model_path: String,
     pub installed_at: Option<String>,
@@ -221,6 +224,13 @@ struct ArtifactMetadata {
     installed_at: Option<String>,
 }
 
+/** Represents the preferred location for the local AI model installation. */
+#[derive(Debug, Deserialize, Serialize)]
+struct ModelLocationPreference {
+    schema_version: u32,
+    base_directory: String,
+}
+
 impl ArtifactMetadata {
     /** Returns the current artifact metadata for the model. */
     fn current(installed_at: Option<String>) -> Self {
@@ -272,6 +282,44 @@ pub fn get_local_model_info(
     state: State<'_, LocalModelState>,
 ) -> Result<LocalModelInfo, ModelManagerError> {
     build_model_info(&app_handle, state.inner())
+}
+
+#[tauri::command]
+pub async fn set_local_model_installation_base(
+    app_handle: AppHandle,
+    state: State<'_, LocalModelState>,
+    ai_state: State<'_, LocalAiState>,
+    base_directory: String,
+) -> Result<LocalModelInfo, ModelManagerError> {
+    // try to acquire the lifecycle lock to ensure no other model operation is in progress
+    let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
+        ModelManagerError::new(
+            "operation_in_progress",
+            "Another model operation is already in progress",
+        )
+    })?;
+
+    let selected_base = validate_installation_base(&base_directory)?;
+    let current_base = installation_base_directory(&app_handle)?;
+    let current_info = build_model_info(&app_handle, state.inner())?;
+
+    if paths_refer_to_same_directory(&selected_base, &current_base) {
+        return Ok(current_info);
+    }
+
+    if current_info.status != LocalModelStatus::NotInstalled {
+        return Err(ModelManagerError::new(
+            "model_files_present",
+            "Remove the existing local model files before changing the installation location",
+        ));
+    }
+
+    write_location_preference(&location_preference_path(&app_handle)?, &selected_base)?;
+
+    let info = build_model_info(&app_handle, state.inner())?;
+    ai_state.set_model_available(info.status == LocalModelStatus::Installed);
+
+    Ok(info)
 }
 
 #[tauri::command]
@@ -369,8 +417,7 @@ pub async fn install_local_model(
         "Local AI model installation started"
     );
 
-    let result = install_model(&paths, &operation, &on_event)
-        .await;
+    let result = install_model(&paths, &operation, &on_event).await;
 
     // clear the active installation operation if it matches the current one
     if let Ok(mut active) = state.active_install.lock() {
@@ -408,9 +455,7 @@ pub(crate) fn local_model_revision() -> &'static str {
 }
 
 /** Returns the path to the installed local AI model. */
-pub(crate) fn installed_model_path(
-    app_handle: &AppHandle,
-) -> Result<PathBuf, ModelManagerError> {
+pub(crate) fn installed_model_path(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
     let state = app_handle.state::<LocalModelState>();
     let info = build_model_info(app_handle, state.inner())?;
     if info.status != LocalModelStatus::Installed {
@@ -423,16 +468,145 @@ pub(crate) fn installed_model_path(
     Ok(PathBuf::from(info.model_path))
 }
 
-fn model_paths(app_handle: &AppHandle) -> Result<ModelPaths, ModelManagerError> {
-    let directory = app_handle
+/** Returns the default installation base directory for the local AI model. */
+fn default_installation_base(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
+    app_handle
         .path()
         .app_local_data_dir()
-        .map_err(|e| ModelManagerError::new("path_unavailable", e.to_string()))?
-        .join("ai")
-        .join("models")
-        .join(MODEL_ID);
+        .map_err(|e| ModelManagerError::new("path_unavailable", e.to_string()))
+}
 
-    Ok(ModelPaths::from_directory(directory))
+/**
+ * Returns the path to the location preference file for the local AI model installation,
+ * which stores the user's preferred installation base directory for the model.
+ */
+fn location_preference_path(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
+    Ok(default_installation_base(app_handle)?
+        .join("ai")
+        .join(LOCATION_PREFERENCE_FILE_NAME))
+}
+
+/** Returns the installation base directory for the local AI model. */
+fn installation_base_directory(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
+    read_location_preference(
+        &location_preference_path(app_handle)?,
+        default_installation_base(app_handle)?,
+    )
+}
+
+/** Returns the user's preferred installation base directory for the local AI model, or the default if not set. */
+fn read_location_preference(
+    preference_path: &Path,
+    default_base: PathBuf,
+) -> Result<PathBuf, ModelManagerError> {
+    let content = match fs::read(preference_path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(default_base),
+        Err(error) => {
+            return Err(ModelManagerError::io(
+                "Failed to read the model location preference",
+                error,
+            ))
+        }
+    };
+
+    let preference: ModelLocationPreference =
+        serde_json::from_slice(&content).map_err(|error| {
+            ModelManagerError::new(
+                "configuration_error",
+                format!("The model location preference is invalid: {error}"),
+            )
+        })?;
+
+    let base_directory = PathBuf::from(preference.base_directory.trim());
+    if preference.schema_version != LOCATION_PREFERENCE_SCHEMA_VERSION
+        || !base_directory.is_absolute()
+    {
+        return Err(ModelManagerError::new(
+            "configuration_error",
+            "The model location preference is invalid",
+        ));
+    }
+
+    Ok(base_directory)
+}
+
+/**
+ * Writes the user's preferred installation location metadata for the local AI model to the
+ * specified location. Creates the necessary directories and files if they do not exist,
+ * then writes the preference data to the file.
+ */
+fn write_location_preference(
+    preference_path: &Path,
+    base_directory: &Path,
+) -> Result<(), ModelManagerError> {
+    let preference = ModelLocationPreference {
+        schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
+        base_directory: base_directory.to_string_lossy().into_owned(),
+    };
+    let serialized = serde_json::to_vec_pretty(&preference)
+        .map_err(|error| ModelManagerError::new("configuration_error", error.to_string()))?;
+    let parent = preference_path.parent().ok_or_else(|| {
+        ModelManagerError::new(
+            "path_unavailable",
+            "The model location preference path has no parent directory",
+        )
+    })?;
+    fs::create_dir_all(parent).map_err(|error| {
+        ModelManagerError::io("Failed to create the model preference directory", error)
+    })?;
+    let mut file = fs::File::create(preference_path).map_err(|error| {
+        ModelManagerError::io("Failed to save the model location preference", error)
+    })?;
+    file.write_all(&serialized).map_err(|error| {
+        ModelManagerError::io("Failed to save the model location preference", error)
+    })?;
+    file.sync_all().map_err(|error| {
+        ModelManagerError::io("Failed to save the model location preference", error)
+    })
+}
+
+/** Validates the provided installation base directory for the local AI model. */
+fn validate_installation_base(base_directory: &str) -> Result<PathBuf, ModelManagerError> {
+    let trimmed = base_directory.trim();
+    let path = PathBuf::from(trimmed);
+    if trimmed.is_empty() || !path.is_absolute() || !path.is_dir() {
+        return Err(ModelManagerError::new(
+            "invalid_installation_location",
+            "Select an existing absolute folder for the local model installation",
+        ));
+    }
+
+    Ok(path)
+}
+
+/** Compares the two given paths whether they refer to the same directory or not. */
+fn paths_refer_to_same_directory(first: &Path, second: &Path) -> bool {
+    let normalized_first = first.canonicalize().unwrap_or_else(|_| first.to_path_buf());
+    let normalized_second = second
+        .canonicalize()
+        .unwrap_or_else(|_| second.to_path_buf());
+
+    // on Windows, compare paths case-insensitively, otherwise compare them directly
+    if cfg!(windows) {
+        normalized_first
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&normalized_second.to_string_lossy())
+    } else {
+        normalized_first == normalized_second
+    }
+}
+
+/** Returns the model paths for the local AI model based on the given installation base directory. */
+fn model_paths_from_base(base_directory: PathBuf) -> ModelPaths {
+    ModelPaths::from_directory(base_directory.join("ai").join("models").join(MODEL_ID))
+}
+
+/** Returns the model paths for the local AI model based on the application's installation base directory. */
+fn model_paths(app_handle: &AppHandle) -> Result<ModelPaths, ModelManagerError> {
+    let base_directory = installation_base_directory(app_handle)?;
+
+    Ok(model_paths_from_base(base_directory))
 }
 
 fn metadata_from(path: &Path) -> Option<ArtifactMetadata> {
@@ -533,6 +707,7 @@ fn build_model_info(
     app_handle: &AppHandle,
     state: &LocalModelState,
 ) -> Result<LocalModelInfo, ModelManagerError> {
+    let install_base_directory = installation_base_directory(app_handle)?;
     let paths = model_paths(app_handle)?;
     let mut file_state = inspect_files(&paths);
 
@@ -559,6 +734,7 @@ fn build_model_info(
         installed_size_bytes: file_state.installed_size_bytes,
         downloaded_bytes: file_state.downloaded_bytes,
         available_space_bytes: available_space(&paths.directory),
+        install_base_directory: install_base_directory.to_string_lossy().into_owned(),
         install_directory: paths.directory.to_string_lossy().into_owned(),
         model_path: paths.model.to_string_lossy().into_owned(),
         installed_at: file_state.installed_at,
@@ -772,7 +948,8 @@ async fn download_attempt(
 
     if append {
         let expected_prefix = format!("bytes {downloaded_bytes}-");
-        let content_range_valid = response.headers()
+        let content_range_valid = response
+            .headers()
             .get(CONTENT_RANGE)
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with(&expected_prefix));
@@ -802,7 +979,8 @@ async fn download_attempt(
         file_options.truncate(true);
     }
 
-    let mut file = file_options.open(&paths.partial)
+    let mut file = file_options
+        .open(&paths.partial)
         .await
         .map_err(|error| ModelManagerError::io("Failed to open partial model file", error))?;
     let mut stream = response.bytes_stream();
@@ -881,7 +1059,8 @@ fn sha256_file(path: &Path, cancellation: &CancellationToken) -> Result<String, 
             return Err(ModelManagerError::cancelled());
         }
 
-        let read = file.read(&mut buffer)
+        let read = file
+            .read(&mut buffer)
             .map_err(|e| ModelManagerError::io("Failed to verify model", e))?;
         if read == 0 {
             break;
@@ -973,11 +1152,8 @@ async fn install_model(
 
     let installed_metadata = ArtifactMetadata::current(Some(Utc::now().to_rfc3339()));
     write_metadata(&paths.install_metadata_temporary, &installed_metadata)?;
-    fs::write(
-        &paths.license,
-        include_str!("../licenses/LICENSE-QWEN.txt"),
-    )
-    .map_err(|e| ModelManagerError::io("Failed to write model license", e))?;
+    fs::write(&paths.license, include_str!("../licenses/LICENSE-QWEN.txt"))
+        .map_err(|e| ModelManagerError::io("Failed to write model license", e))?;
     fs::write(&paths.notice, include_str!("../licenses/MODEL-NOTICE.txt"))
         .map_err(|e| ModelManagerError::io("Failed to write model notice", e))?;
 
@@ -1010,6 +1186,58 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let file = fs::File::create(path).unwrap();
         file.set_len(size).unwrap();
+    }
+
+    #[test]
+    fn resolves_model_paths_below_the_selected_base() {
+        let base = std::env::temp_dir().join("sim-telemetry-model-base");
+        let paths = model_paths_from_base(base.clone());
+
+        assert_eq!(
+            paths.directory,
+            base.join("ai").join("models").join(MODEL_ID)
+        );
+        assert_eq!(paths.model, paths.directory.join(MODEL_FILE_NAME));
+    }
+
+    #[test]
+    fn persists_and_validates_model_location_preferences() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-location-test-{}",
+            Uuid::new_v4()
+        ));
+        let default_base = root.join("default");
+        let selected_base = root.join("selected");
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+        fs::create_dir_all(&selected_base).unwrap();
+
+        assert_eq!(
+            read_location_preference(&preference_path, default_base.clone()).unwrap(),
+            default_base
+        );
+
+        let validated = validate_installation_base(selected_base.to_str().unwrap()).unwrap();
+        write_location_preference(&preference_path, &validated).unwrap();
+        assert!(paths_refer_to_same_directory(
+            &read_location_preference(&preference_path, PathBuf::new()).unwrap(),
+            &selected_base
+        ));
+
+        fs::write(&preference_path, b"not json").unwrap();
+        assert_eq!(
+            read_location_preference(&preference_path, PathBuf::new())
+                .unwrap_err()
+                .code,
+            "configuration_error"
+        );
+        assert_eq!(
+            validate_installation_base("relative-folder")
+                .unwrap_err()
+                .code,
+            "invalid_installation_location"
+        );
+
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

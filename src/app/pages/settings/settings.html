@@ -473,6 +473,38 @@
                 }
 
                 <div class="local-model-location">
+                    <label
+                        class="font-label text-secondary"
+                        for="local-model-installation-base"
+                    >
+                        Installation base folder
+                    </label>
+                    <div class="game-location-row">
+                        <mat-form-field
+                            class="input-field"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <input
+                                matInput
+                                id="local-model-installation-base"
+                                [value]="model.install_base_directory"
+                                [disabled]="!canChangeLocalModelInstallationLocation()"
+                                (change)="updateLocalModelInstallationBase($event)"
+                            />
+                        </mat-form-field>
+                        <button
+                            class="folder-picker-button local-model-folder-picker-button"
+                            mat-icon-button
+                            type="button"
+                            aria-label="Select local model installation folder"
+                            [disabled]="!canChangeLocalModelInstallationLocation()"
+                            title="Select local model installation folder"
+                            (click)="selectLocalModelInstallationFolder()"
+                        >
+                            <mat-icon fontSet="material-icons-outlined">folder_open</mat-icon>
+                        </button>
+                    </div>
                     <span class="font-label text-secondary">The model {{ model.status === 'not_installed' ? 'will be' : 'is' }} installed here:</span>
                     <code class="font-label" [title]="model.install_directory">
                         {{ model.install_directory }}

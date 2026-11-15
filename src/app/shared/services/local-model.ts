@@ -43,6 +43,22 @@ export class LocalModel {
         return info;
     }
 
+    selectInstallationBase(defaultPath?: string): Promise<string | null> {
+        return invoke('select_folder', {
+            defaultPath,
+            title: 'Select local LLM installation folder',
+        });
+    }
+
+    async setInstallationBase(baseDirectory: string): Promise<LocalModelInfo> {
+        const info = await invoke<LocalModelInfo>(
+            'set_local_model_installation_base',
+            { baseDirectory },
+        );
+        this.modelInfoState.set(info);
+        return info;
+    }
+
     async configureRuntime(
         hardwareAccelerationEnabled: boolean,
     ): Promise<LocalAiRuntimeInfo> {

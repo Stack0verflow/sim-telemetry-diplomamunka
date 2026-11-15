@@ -231,6 +231,68 @@ export class Settings implements OnInit {
         return `${model.creator} with ${model.parameter_count} parameters (${model.quantization})`;
     }
 
+    canChangeLocalModelInstallationLocation(): boolean {
+        return (
+            this.localModelInfo()?.status === 'not_installed' &&
+            !this.localModelRemovalInProgress()
+        );
+    }
+
+    async selectLocalModelInstallationFolder(): Promise<void> {
+        const model = this.localModelInfo();
+        if (!model || !this.canChangeLocalModelInstallationLocation()) {
+            return;
+        }
+
+        try {
+            const location =
+                await this.localModelService.selectInstallationBase(
+                    model.install_base_directory,
+                );
+            if (location) {
+                await this.persistLocalModelInstallationBase(location);
+            }
+        } catch (error) {
+            this.showModelError(
+                error,
+                'Failed to select the local model installation folder',
+            );
+        }
+    }
+
+    async updateLocalModelInstallationBase(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const model = this.localModelInfo();
+        if (!model || !this.canChangeLocalModelInstallationLocation()) {
+            if (model) {
+                input.value = model.install_base_directory;
+            }
+            return;
+        }
+
+        const updated = await this.persistLocalModelInstallationBase(
+            input.value,
+        );
+        if (!updated) {
+            input.value = model.install_base_directory;
+        }
+    }
+
+    async persistLocalModelInstallationBase(
+        location: string,
+    ): Promise<boolean> {
+        try {
+            await this.localModelService.setInstallationBase(location);
+            return true;
+        } catch (error) {
+            this.showModelError(
+                error,
+                'Failed to change the local model installation folder',
+            );
+            return false;
+        }
+    }
+
     async installLocalModel(): Promise<void> {
         this.localAiHealthCheckResult.set(null);
         this.localAiHealthCheckError.set(null);

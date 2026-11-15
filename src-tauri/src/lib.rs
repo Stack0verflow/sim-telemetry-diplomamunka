@@ -26,10 +26,10 @@ use local_ai::{
     test_local_ai_runtime, LocalAiState,
 };
 use local_model::{
-    cancel_local_model_install, get_local_model_info, install_local_model, uninstall_local_model,
-    LocalModelState,
+    cancel_local_model_install, get_local_model_info, install_local_model,
+    set_local_model_installation_base, uninstall_local_model, LocalModelState,
 };
-use query::games::select_game_folder;
+use query::games::{select_folder, select_game_folder};
 use startup::{initialize_startup_window, set_launch_on_system_startup};
 use std::sync::{Arc, Mutex};
 use structs::AppState;
@@ -403,6 +403,7 @@ pub fn run() {
             load_lap_telemetry,
             get_all_cars,
             get_all_games,
+            select_folder,
             select_game_folder,
             update_game_location,
             get_all_tracks,
@@ -431,6 +432,7 @@ pub fn run() {
             import_corner_map_record,
             export_corner_map_record,
             get_local_model_info,
+            set_local_model_installation_base,
             install_local_model,
             cancel_local_model_install,
             uninstall_local_model,

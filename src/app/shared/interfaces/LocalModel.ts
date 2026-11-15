@@ -24,6 +24,7 @@ export interface LocalModelInfo {
     installed_size_bytes: number | null;
     downloaded_bytes: number;
     available_space_bytes: number | null;
+    install_base_directory: string;
     install_directory: string;
     model_path: string;
     installed_at: string | null;

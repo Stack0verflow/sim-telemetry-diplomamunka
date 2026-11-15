@@ -1,5 +1,5 @@
-use std::path::Path;
 use rusqlite::{params, Connection};
+use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
@@ -39,7 +39,9 @@ pub fn update_game_location(
 
     // if the location folder does not exist, return an error
     if !Path::new(location).is_dir() {
-        return Err(format!("The selected game folder does not exist: {location}"));
+        return Err(format!(
+            "The selected game folder does not exist: {location}"
+        ));
     }
 
     // update the game location in the database and set is_auto_detected to false
@@ -64,8 +66,26 @@ pub async fn select_game_folder(
     app: AppHandle,
     default_path: Option<String>,
 ) -> Result<Option<String>, String> {
+    select_folder_with_title(app, default_path, "Select game folder").await
+}
+
+#[tauri::command]
+pub async fn select_folder(
+    app: AppHandle,
+    default_path: Option<String>,
+    title: String,
+) -> Result<Option<String>, String> {
+    select_folder_with_title(app, default_path, &title).await
+}
+
+/** Opens the shared native folder picker with a caller-provided title. */
+async fn select_folder_with_title(
+    app: AppHandle,
+    default_path: Option<String>,
+    title: &str,
+) -> Result<Option<String>, String> {
     // open a folder selection dialog and return the selected folder path as a string
-    let mut dialog = app.dialog().file().set_title("Select game folder");
+    let mut dialog = app.dialog().file().set_title(title);
 
     // if a default path is provided and it exists, set it as the initial directory
     if let Some(default_path) = default_path.filter(|path| Path::new(path).is_dir()) {
@@ -341,10 +361,14 @@ pub(crate) mod tests {
         assert!(get_all_games(&test_state(connection)).unwrap().is_empty());
 
         let connection = Connection::open_in_memory().unwrap();
-        connection.execute_batch("CREATE TABLE games (
+        connection
+            .execute_batch(
+                "CREATE TABLE games (
             id INTEGER, name TEXT, abbreviation TEXT, location TEXT,
             is_auto_detected INTEGER, version TEXT
-        ); INSERT INTO games VALUES (1, 'Game', 'G', NULL, 0, NULL);").unwrap();
+        ); INSERT INTO games VALUES (1, 'Game', 'G', NULL, 0, NULL);",
+            )
+            .unwrap();
 
         assert!(get_game_by_id(&connection, &"1".to_string()).is_err());
         assert!(get_game_by_state(&connection, &"G".to_string()).is_err());

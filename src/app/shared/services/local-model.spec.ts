@@ -29,8 +29,10 @@ describe('LocalModel', () => {
         installed_size_bytes: null,
         downloaded_bytes: 0,
         available_space_bytes: 1000,
-        install_directory: 'C:\\models',
-        model_path: 'C:\\models\\model.gguf',
+        install_base_directory: 'C:\\',
+        install_directory: 'C:\\ai\\models\\qwen3.5-4b-q4-k-m',
+        model_path:
+            'C:\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
         installed_at: null,
         status: 'not_installed',
     };
@@ -92,6 +94,19 @@ describe('LocalModel', () => {
                     return runtimeInfo;
                 }
 
+                if (command === 'select_folder') {
+                    return 'D:\\AI Storage';
+                }
+
+                if (command === 'set_local_model_installation_base') {
+                    return {
+                        ...modelInfo,
+                        install_base_directory: 'D:\\AI Storage',
+                        install_directory:
+                            'D:\\AI Storage\\ai\\models\\qwen3.5-4b-q4-k-m',
+                    };
+                }
+
                 return modelInfo;
             },
             { shouldMockEvents: true },
@@ -134,6 +149,29 @@ describe('LocalModel', () => {
             'get_local_ai_runtime_info',
         ]);
         expect(calls[1].payload?.['onEvent']).toBeDefined();
+    });
+
+    it('selects and persists a model installation base', async () => {
+        expect(await service.selectInstallationBase('C:\\')).toBe(
+            'D:\\AI Storage',
+        );
+        const updated = await service.setInstallationBase('D:\\AI Storage');
+
+        expect(updated.install_base_directory).toBe('D:\\AI Storage');
+        expect(service.modelInfo()).toEqual(updated);
+        expect(calls).toEqual([
+            {
+                command: 'select_folder',
+                payload: {
+                    defaultPath: 'C:\\',
+                    title: 'Select local LLM installation folder',
+                },
+            },
+            {
+                command: 'set_local_model_installation_base',
+                payload: { baseDirectory: 'D:\\AI Storage' },
+            },
+        ]);
     });
 
     it('keeps installation and runtime state independent and handles runtime events', async () => {

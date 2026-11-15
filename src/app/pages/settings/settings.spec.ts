@@ -88,8 +88,11 @@ describe('Settings', () => {
         installed_size_bytes: null,
         downloaded_bytes: 0,
         available_space_bytes: 10_000_000_000,
-        install_directory: 'C:\\AppData\\Sim Telemetry\\ai\\models',
-        model_path: 'C:\\AppData\\Sim Telemetry\\ai\\models\\model.gguf',
+        install_base_directory: 'C:\\AppData\\Sim Telemetry',
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m',
+        model_path:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
         installed_at: null,
         status: 'not_installed',
     };
@@ -227,6 +230,8 @@ describe('Settings', () => {
             [
                 'refreshModelInfo',
                 'refreshRuntimeInfo',
+                'selectInstallationBase',
+                'setInstallationBase',
                 'install',
                 'cancelInstallation',
                 'uninstall',
@@ -283,6 +288,16 @@ describe('Settings', () => {
         );
         localModelService.refreshModelInfo.and.resolveTo(notInstalledModel);
         localModelService.refreshRuntimeInfo.and.resolveTo(unloadedRuntime);
+        localModelService.selectInstallationBase.and.resolveTo(null);
+        localModelService.setInstallationBase.and.callFake(async (location) => {
+            const updated = {
+                ...notInstalledModel,
+                install_base_directory: location,
+                install_directory: `${location}\\ai\\models\\${notInstalledModel.model_id}`,
+            };
+            localModelState.set(updated);
+            return updated;
+        });
         localModelService.install.and.resolveTo({
             ...notInstalledModel,
             status: 'installed',
@@ -707,6 +722,50 @@ describe('Settings', () => {
         expect(element.textContent).toContain(
             notInstalledModel.install_directory,
         );
+        expect(
+            element.querySelector<HTMLInputElement>(
+                '#local-model-installation-base',
+            )?.value,
+        ).toBe(notInstalledModel.install_base_directory);
+    });
+
+    it('selects and persists a local model installation base', async () => {
+        localModelService.selectInstallationBase.and.resolveTo(
+            'D:\\AI Storage',
+        );
+        const component = createComponent();
+
+        await component.selectLocalModelInstallationFolder();
+
+        expect(
+            localModelService.selectInstallationBase,
+        ).toHaveBeenCalledOnceWith(notInstalledModel.install_base_directory);
+        expect(localModelService.setInstallationBase).toHaveBeenCalledOnceWith(
+            'D:\\AI Storage',
+        );
+        expect(localModelState()?.install_directory).toBe(
+            `D:\\AI Storage\\ai\\models\\${notInstalledModel.model_id}`,
+        );
+    });
+
+    it('locks model location changes while model files exist', async () => {
+        localModelState.set({ ...notInstalledModel, status: 'partial' });
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(
+            element.querySelector<HTMLInputElement>(
+                '#local-model-installation-base',
+            )?.disabled,
+        ).toBeTrue();
+        expect(
+            element.querySelector<HTMLButtonElement>(
+                '.local-model-folder-picker-button',
+            )?.disabled,
+        ).toBeTrue();
+
+        await fixture.componentInstance.selectLocalModelInstallationFolder();
+        expect(localModelService.selectInstallationBase).not.toHaveBeenCalled();
     });
 
     it('shows a retry action when model information fails to load and recovers', async () => {
