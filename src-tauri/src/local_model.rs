@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
+    future::Future,
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -343,7 +344,7 @@ pub struct LocalModelState {
     lifecycle_operation: tokio::sync::Mutex<()>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct ModelPaths {
     directory: PathBuf,
     model: PathBuf,
@@ -519,29 +520,57 @@ pub async fn uninstall_local_model(
     let selected = selected_model(&app_handle)?;
     let is_selected = selected.id == model.id;
     let paths = model_paths(&app_handle, model)?;
-    if is_selected {
-        ai_state.unload_if_idle().await.map_err(|error| {
-            ModelManagerError::new(
-                &error.code,
-                "The local AI runtime could not be unloaded. The model files were retained.",
-            )
-        })?;
-    }
-
-    if let Err(error) = remove_managed_artifacts(&paths) {
-        if is_selected {
-            let (identity, available) = model_runtime_state(&app_handle, model)?;
-            ai_state.set_selected_model(&identity.provenance(), available);
-        }
-        return Err(error);
-    }
-    if is_selected {
-        ai_state.set_selected_model(&model.provenance(), false);
-    }
+    uninstall_model_at_paths(
+        &paths,
+        is_selected,
+        || async {
+            ai_state.unload_if_idle().await.map_err(|error| {
+                ModelManagerError::new(
+                    &error.code,
+                    "The local AI runtime could not be unloaded. The model files were retained.",
+                )
+            })
+        },
+        || model_runtime_state(&app_handle, model).map(|(_, available)| available),
+        |available| ai_state.set_selected_model(&model.provenance(), available),
+    )
+    .await?;
 
     tracing::info!(model_id = model.id, "Local AI model uninstalled");
 
     build_model_catalog_info(&app_handle, state.inner())
+}
+
+/** Removes one model while coordinating the selected model's runtime lifecycle. */
+async fn uninstall_model_at_paths<Unload, UnloadFuture, ResolveAvailability, SetAvailability>(
+    paths: &ModelPaths,
+    is_selected: bool,
+    unload_if_idle: Unload,
+    resolve_selected_availability: ResolveAvailability,
+    mut set_selected_availability: SetAvailability,
+) -> Result<(), ModelManagerError>
+where
+    Unload: FnOnce() -> UnloadFuture,
+    UnloadFuture: Future<Output = Result<(), ModelManagerError>>,
+    ResolveAvailability: FnOnce() -> Result<bool, ModelManagerError>,
+    SetAvailability: FnMut(bool),
+{
+    if is_selected {
+        unload_if_idle().await?;
+    }
+
+    if let Err(error) = remove_managed_artifacts(paths) {
+        if is_selected {
+            set_selected_availability(resolve_selected_availability()?);
+        }
+        return Err(error);
+    }
+
+    if is_selected {
+        set_selected_availability(false);
+    }
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -1315,6 +1344,40 @@ fn https_redirect_policy() -> Policy {
         }
     })
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DownloadWriteMode {
+    Append,
+    Restart,
+}
+
+/** Decides whether a download response can append to an existing partial artifact. */
+fn download_write_mode(
+    downloaded_bytes: u64,
+    status: StatusCode,
+    content_range: Option<&str>,
+) -> Result<DownloadWriteMode, ModelManagerError> {
+    if downloaded_bytes > 0 && status == StatusCode::PARTIAL_CONTENT {
+        let expected_prefix = format!("bytes {downloaded_bytes}-");
+        if !content_range.is_some_and(|value| value.starts_with(&expected_prefix)) {
+            return Err(ModelManagerError::new(
+                "invalid_resume_response",
+                "The server returned an invalid resume range. Restarting the download...",
+            ));
+        }
+        return Ok(DownloadWriteMode::Append);
+    }
+
+    if !status.is_success() {
+        return Err(ModelManagerError::new(
+            "download_failed",
+            format!("The server returned HTTP {status}"),
+        ));
+    }
+
+    Ok(DownloadWriteMode::Restart)
+}
+
 /**
  * Attempts to download the model, resuming if possible.
  *
@@ -1351,29 +1414,22 @@ async fn download_attempt(
     };
 
     let status = response.status();
-    let append = downloaded_bytes > 0 && status == StatusCode::PARTIAL_CONTENT;
-
-    if append {
-        let expected_prefix = format!("bytes {downloaded_bytes}-");
-        let content_range_valid = response
-            .headers()
-            .get(CONTENT_RANGE)
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|value| value.starts_with(&expected_prefix));
-
-        if !content_range_valid {
-            remove_file_if_present(&paths.partial)?;
-            return Err(ModelManagerError::new(
-                "invalid_resume_response",
-                "The server returned an invalid resume range. Restarting the download...",
-            ));
+    let content_range = response
+        .headers()
+        .get(CONTENT_RANGE)
+        .and_then(|value| value.to_str().ok());
+    let write_mode = match download_write_mode(downloaded_bytes, status, content_range) {
+        Ok(mode) => mode,
+        Err(error) => {
+            if error.code == "invalid_resume_response" {
+                remove_file_if_present(&paths.partial)?;
+            }
+            return Err(error);
         }
-    } else if !status.is_success() {
-        return Err(ModelManagerError::new(
-            "download_failed",
-            format!("The server returned HTTP {status}"),
-        ));
-    } else if downloaded_bytes > 0 {
+    };
+    let append = write_mode == DownloadWriteMode::Append;
+
+    if write_mode == DownloadWriteMode::Restart && downloaded_bytes > 0 {
         downloaded_bytes = 0;
     }
 
@@ -1480,6 +1536,25 @@ fn sha256_file(path: &Path, cancellation: &CancellationToken) -> Result<String, 
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+/** Verifies one downloaded artifact and removes only that model's partial files on mismatch. */
+fn verify_downloaded_artifact(
+    paths: &ModelPaths,
+    model: &ModelDescriptor,
+    cancellation: &CancellationToken,
+) -> Result<(), ModelManagerError> {
+    let checksum = sha256_file(&paths.partial, cancellation)?;
+    if checksum.eq_ignore_ascii_case(model.sha256) {
+        return Ok(());
+    }
+
+    remove_file_if_present(&paths.partial)?;
+    remove_file_if_present(&paths.partial_metadata)?;
+    Err(ModelManagerError::new(
+        "checksum_mismatch",
+        "The downloaded model failed its integrity check and was removed",
+    ))
+}
+
 async fn install_model(
     model: &ModelDescriptor,
     paths: &ModelPaths,
@@ -1550,21 +1625,14 @@ async fn install_model(
     }
 
     operation.update(LocalModelStatus::Verifying, model.download_size, on_event);
-    let verification_path = paths.partial.clone();
+    let verification_paths = paths.clone();
+    let verification_model = *model;
     let cancellation = operation.cancellation.clone();
-    let checksum =
-        tokio::task::spawn_blocking(move || sha256_file(&verification_path, &cancellation))
-            .await
-            .map_err(|e| ModelManagerError::new("verification_failed", e.to_string()))??;
-
-    if !checksum.eq_ignore_ascii_case(model.sha256) {
-        remove_file_if_present(&paths.partial)?;
-        remove_file_if_present(&paths.partial_metadata)?;
-        return Err(ModelManagerError::new(
-            "checksum_mismatch",
-            "The downloaded model failed its integrity check and was removed",
-        ));
-    }
+    tokio::task::spawn_blocking(move || {
+        verify_downloaded_artifact(&verification_paths, &verification_model, &cancellation)
+    })
+    .await
+    .map_err(|e| ModelManagerError::new("verification_failed", e.to_string()))??;
 
     let installed_metadata = ArtifactMetadata::current(model, Some(Utc::now().to_rfc3339()));
     write_metadata(&paths.install_metadata_temporary, &installed_metadata)?;
@@ -1589,6 +1657,7 @@ async fn install_model(
 mod tests {
     use super::*;
     use std::collections::HashSet;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use uuid::Uuid;
 
     /** Generates temporary model paths. */
@@ -2138,6 +2207,68 @@ mod tests {
     }
 
     #[test]
+    fn valid_partial_downloads_are_retained_independently_for_every_catalogue_model() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-resume-test-{}",
+            Uuid::new_v4()
+        ));
+        let paths = model_catalog()
+            .iter()
+            .map(|model| model_paths_from_base(&root, model))
+            .collect::<Vec<_>>();
+
+        for (model, model_paths) in model_catalog().iter().zip(&paths) {
+            create_sized_file(&model_paths.partial, 128);
+            write_metadata(
+                &model_paths.partial_metadata,
+                &ArtifactMetadata::current(model, None),
+            )
+            .unwrap();
+        }
+
+        for (model, model_paths) in model_catalog().iter().zip(&paths) {
+            assert_eq!(prepare_partial_file(model_paths, model).unwrap(), 128);
+            for (other_model, other_paths) in model_catalog().iter().zip(&paths) {
+                assert_eq!(file_size(&other_paths.partial), Some(128));
+                assert!(metadata_from(&other_paths.partial_metadata)
+                    .unwrap()
+                    .matches_model(other_model));
+            }
+        }
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn download_response_handling_appends_only_a_matching_partial_range() {
+        assert_eq!(
+            download_write_mode(128, StatusCode::PARTIAL_CONTENT, Some("bytes 128-255/256"))
+                .unwrap(),
+            DownloadWriteMode::Append
+        );
+        assert_eq!(
+            download_write_mode(128, StatusCode::OK, None).unwrap(),
+            DownloadWriteMode::Restart
+        );
+        assert_eq!(
+            download_write_mode(0, StatusCode::PARTIAL_CONTENT, None).unwrap(),
+            DownloadWriteMode::Restart
+        );
+        assert_eq!(
+            download_write_mode(128, StatusCode::PARTIAL_CONTENT, Some("bytes 64-255/256"))
+                .unwrap_err()
+                .code,
+            "invalid_resume_response"
+        );
+        assert_eq!(
+            download_write_mode(128, StatusCode::RANGE_NOT_SATISFIABLE, None)
+                .unwrap_err()
+                .code,
+            "download_failed"
+        );
+    }
+
+    #[test]
     fn removal_preserves_unmanaged_files_in_the_model_directory() {
         let paths = temporary_paths();
         fs::create_dir_all(&paths.directory).unwrap();
@@ -2174,5 +2305,195 @@ mod tests {
         );
 
         remove_managed_artifacts(&paths).unwrap();
+    }
+
+    #[test]
+    fn checksum_failure_removes_only_the_failed_models_partial_artifacts() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-checksum-isolation-test-{}",
+            Uuid::new_v4()
+        ));
+        let failed_model = default_model();
+        let preserved_model = model_by_id("qwen3.5-2b-q4-k-m").unwrap();
+        let failed_paths = model_paths_from_base(&root, failed_model);
+        let preserved_paths = model_paths_from_base(&root, preserved_model);
+
+        fs::create_dir_all(&failed_paths.directory).unwrap();
+        fs::write(&failed_paths.partial, b"corrupt model").unwrap();
+        write_metadata(
+            &failed_paths.partial_metadata,
+            &ArtifactMetadata::current(failed_model, None),
+        )
+        .unwrap();
+        fs::create_dir_all(&preserved_paths.directory).unwrap();
+        fs::write(&preserved_paths.partial, b"other partial model").unwrap();
+        write_metadata(
+            &preserved_paths.partial_metadata,
+            &ArtifactMetadata::current(preserved_model, None),
+        )
+        .unwrap();
+
+        let error =
+            verify_downloaded_artifact(&failed_paths, failed_model, &CancellationToken::new())
+                .unwrap_err();
+
+        assert_eq!(error.code, "checksum_mismatch");
+        assert!(!failed_paths.partial.exists());
+        assert!(!failed_paths.partial_metadata.exists());
+        assert_eq!(
+            fs::read(&preserved_paths.partial).unwrap(),
+            b"other partial model"
+        );
+        assert!(metadata_from(&preserved_paths.partial_metadata)
+            .unwrap()
+            .matches_model(preserved_model));
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn uninstalling_a_non_selected_model_does_not_touch_the_selected_runtime_or_files() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-non-selected-uninstall-test-{}",
+            Uuid::new_v4()
+        ));
+        let target = model_by_id("qwen3.5-2b-q4-k-m").unwrap();
+        let selected = default_model();
+        let target_paths = model_paths_from_base(&root, target);
+        let selected_paths = model_paths_from_base(&root, selected);
+        fs::create_dir_all(&target_paths.directory).unwrap();
+        fs::write(&target_paths.partial, b"remove me").unwrap();
+        fs::create_dir_all(&selected_paths.directory).unwrap();
+        fs::write(&selected_paths.model, b"keep me").unwrap();
+
+        let unload_calls = Arc::new(AtomicUsize::new(0));
+        let unload_calls_for_callback = Arc::clone(&unload_calls);
+        let availability_updates = Arc::new(Mutex::new(Vec::new()));
+        let updates_for_callback = Arc::clone(&availability_updates);
+        uninstall_model_at_paths(
+            &target_paths,
+            false,
+            move || {
+                unload_calls_for_callback.fetch_add(1, Ordering::SeqCst);
+                std::future::ready(Ok(()))
+            },
+            || -> Result<bool, ModelManagerError> {
+                panic!("non-selected uninstall must not inspect selected runtime availability")
+            },
+            move |available| updates_for_callback.lock().unwrap().push(available),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(unload_calls.load(Ordering::SeqCst), 0);
+        assert!(availability_updates.lock().unwrap().is_empty());
+        assert!(!target_paths.partial.exists());
+        assert_eq!(fs::read(&selected_paths.model).unwrap(), b"keep me");
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn uninstalling_the_selected_idle_model_unloads_then_marks_it_unavailable() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-selected-uninstall-test-{}",
+            Uuid::new_v4()
+        ));
+        let paths = model_paths_from_base(&root, default_model());
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+        let preference = ModelPreference {
+            schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
+            base_directory: root.to_string_lossy().into_owned(),
+            selected_model_id: default_model().id.to_string(),
+        };
+        write_model_preference(&preference_path, &preference).unwrap();
+        fs::create_dir_all(&paths.directory).unwrap();
+        fs::write(&paths.partial, b"remove me").unwrap();
+        let unload_calls = Arc::new(AtomicUsize::new(0));
+        let unload_calls_for_callback = Arc::clone(&unload_calls);
+        let availability_updates = Arc::new(Mutex::new(Vec::new()));
+        let updates_for_callback = Arc::clone(&availability_updates);
+
+        uninstall_model_at_paths(
+            &paths,
+            true,
+            move || {
+                unload_calls_for_callback.fetch_add(1, Ordering::SeqCst);
+                std::future::ready(Ok(()))
+            },
+            || -> Result<bool, ModelManagerError> {
+                panic!("successful removal must not re-resolve runtime availability")
+            },
+            move |available| updates_for_callback.lock().unwrap().push(available),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(unload_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(*availability_updates.lock().unwrap(), [false]);
+        assert!(!paths.partial.exists());
+        assert!(!paths.directory.exists());
+        assert_eq!(
+            read_model_preference(&preference_path, root.join("default")).unwrap(),
+            preference
+        );
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn uninstalling_the_selected_busy_model_preserves_files_and_runtime_state() {
+        let paths = temporary_paths();
+        fs::create_dir_all(&paths.directory).unwrap();
+        fs::write(&paths.partial, b"keep me").unwrap();
+        let availability_updates = Arc::new(Mutex::new(Vec::new()));
+        let updates_for_callback = Arc::clone(&availability_updates);
+
+        let error = uninstall_model_at_paths(
+            &paths,
+            true,
+            || {
+                std::future::ready(Err(ModelManagerError::new(
+                    "runtime_busy",
+                    "The runtime is busy",
+                )))
+            },
+            || -> Result<bool, ModelManagerError> {
+                panic!("failed unload must not re-resolve runtime availability")
+            },
+            move |available| updates_for_callback.lock().unwrap().push(available),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.code, "runtime_busy");
+        assert_eq!(fs::read(&paths.partial).unwrap(), b"keep me");
+        assert!(availability_updates.lock().unwrap().is_empty());
+
+        fs::remove_dir_all(paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn selected_uninstall_refreshes_availability_when_removal_fails() {
+        let paths = temporary_paths();
+        fs::create_dir_all(&paths.model).unwrap();
+        let availability_updates = Arc::new(Mutex::new(Vec::new()));
+        let updates_for_callback = Arc::clone(&availability_updates);
+
+        let error = uninstall_model_at_paths(
+            &paths,
+            true,
+            || std::future::ready(Ok(())),
+            || Ok(true),
+            move |available| updates_for_callback.lock().unwrap().push(available),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.code, "filesystem_error");
+        assert_eq!(*availability_updates.lock().unwrap(), [true]);
+        assert!(paths.model.is_dir());
+
+        fs::remove_dir_all(paths.directory).unwrap();
     }
 }

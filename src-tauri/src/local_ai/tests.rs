@@ -9,6 +9,7 @@ use std::{
 use super::prompts::*;
 use super::*;
 use crate::analysis::{run_session_ai_analysis_with_dependencies, SessionAiAnalysisJob};
+use crate::local_model::model_catalog;
 use crate::query::session_ai::{get_session_ai_analysis_by_id, save_pending_session_ai_analysis};
 use crate::query::sessions::{get_session_by_id, save_session};
 use crate::query::test_support::{database_with_connection, make_session, make_training_plan};
@@ -3155,11 +3156,7 @@ fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
     assert_eq!(runtime.runtime_info().status, LocalAiRuntimeStatus::Error);
 }
 
-#[test]
-#[ignore = "requires SIM_TELEMETRY_MODEL_PATH to point to a real GGUF model"]
-fn real_model_health_check() {
-    let path = std::env::var("SIM_TELEMETRY_MODEL_PATH")
-        .expect("SIM_TELEMETRY_MODEL_PATH must be set for this ignored test");
+fn run_real_model_health_check(path: &Path) {
     let mut backend = LlamaCppBackend::new(
         true,
         BackendModulePaths {
@@ -3171,10 +3168,10 @@ fn real_model_health_check() {
     )
     .expect("llama.cpp backend should initialize");
     backend
-        .load_model(Path::new(&path))
+        .load_model(path)
         .expect("the configured GGUF model should load");
 
-    let mut request = build_health_check_request_v1();
+    let mut request = build_health_check_request_v1().bind(test_model_provenance(), None);
     request.request_id = Uuid::new_v4().to_string();
     let (event_sender, _event_receiver) = tokio_mpsc::unbounded_channel();
     let result = backend
@@ -3184,7 +3181,8 @@ fn real_model_health_check() {
     assert!(!result.text.trim().is_empty());
 
     let mut structured_request = build_analysis_request_v1(&analysis_prompt_input())
-        .expect("the analysis prompt should serialize");
+        .expect("the analysis prompt should serialize")
+        .bind(test_model_provenance(), None);
     structured_request.request_id = Uuid::new_v4().to_string();
     let structured_result = backend
         .generate(
@@ -3195,4 +3193,51 @@ fn real_model_health_check() {
         .expect("the configured GGUF model should generate structured output");
     parse_analysis_output_v1(&structured_result.text)
         .expect("the grammar-constrained response should match analysis.v1");
+}
+
+#[test]
+#[ignore = "requires SIM_TELEMETRY_MODEL_PATH to point to a real GGUF model"]
+fn real_model_health_check() {
+    let path = std::env::var("SIM_TELEMETRY_MODEL_PATH")
+        .expect("SIM_TELEMETRY_MODEL_PATH must be set for this ignored test");
+    run_real_model_health_check(Path::new(&path));
+}
+
+#[test]
+#[ignore = "requires the 2B, 4B and 9B SIM_TELEMETRY_MODEL_*_PATH variables"]
+fn real_catalogue_models_health_check() {
+    const MODEL_PATH_VARIABLES: [(&str, &str); 3] = [
+        ("qwen3.5-2b-q4-k-m", "SIM_TELEMETRY_MODEL_2B_PATH"),
+        ("qwen3.5-4b-q4-k-m", "SIM_TELEMETRY_MODEL_4B_PATH"),
+        ("qwen3.5-9b-q4-k-m", "SIM_TELEMETRY_MODEL_9B_PATH"),
+    ];
+
+    for model in model_catalog() {
+        let environment_variable = MODEL_PATH_VARIABLES
+            .iter()
+            .find_map(|(model_id, variable)| (*model_id == model.id).then_some(*variable))
+            .expect("every catalogue model must have a smoke-test path variable");
+        let path = PathBuf::from(std::env::var(environment_variable).unwrap_or_else(|_| {
+            panic!("{environment_variable} must be set for this ignored test")
+        }));
+
+        assert!(
+            path.is_file(),
+            "{} must point to an existing GGUF file",
+            environment_variable
+        );
+        assert_eq!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some(model.file_name),
+            "{} must point to the pinned {} artifact",
+            environment_variable,
+            model.display_name
+        );
+        eprintln!(
+            "Running real-model smoke test for {} ({})",
+            model.id,
+            path.display()
+        );
+        run_real_model_health_check(&path);
+    }
 }

@@ -483,10 +483,11 @@
                                     <input
                                         type="radio"
                                         name="selected-local-model"
+                                        [attr.data-model-id]="model.model_id"
                                         [attr.aria-label]="'Select ' + model.display_name"
                                         [checked]="isLocalModelSelected(model)"
                                         [disabled]="isLocalModelSelectionDisabled(model)"
-                                        (change)="selectLocalModel(model)"
+                                        (change)="selectLocalModel(model, $any($event.target))"
                                     />
                                     <span>
                                         <strong class="font-main">{{ model.display_name }}</strong>

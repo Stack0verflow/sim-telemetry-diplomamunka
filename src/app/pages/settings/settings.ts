@@ -352,7 +352,10 @@ export class Settings implements OnInit {
         }
     }
 
-    async selectLocalModel(model: LocalModelInfo): Promise<void> {
+    async selectLocalModel(
+        model: LocalModelInfo,
+        selectionInput?: HTMLInputElement,
+    ): Promise<void> {
         if (this.isLocalModelSelectionDisabled(model)) {
             return;
         }
@@ -367,6 +370,7 @@ export class Settings implements OnInit {
                 'success',
             );
         } catch (error) {
+            this.restoreLocalModelSelection(selectionInput);
             this.showModelError(
                 error,
                 `Failed to select ${model.display_name}`,
@@ -374,6 +378,21 @@ export class Settings implements OnInit {
         } finally {
             this.localModelSelectionInProgress.set(null);
         }
+    }
+
+    /** Restores the native radio group after a model selection request is rejected. */
+    private restoreLocalModelSelection(
+        selectionInput?: HTMLInputElement,
+    ): void {
+        const selectedModelId = this.localModelCatalog()?.selected_model_id;
+        const catalogue = selectionInput?.closest('.local-model-catalog');
+        catalogue
+            ?.querySelectorAll<HTMLInputElement>(
+                'input[name="selected-local-model"]',
+            )
+            .forEach((radio) => {
+                radio.checked = radio.dataset['modelId'] === selectedModelId;
+            });
     }
 
     async confirmLocalModelRemoval(

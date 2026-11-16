@@ -151,13 +151,25 @@ Run one test by name:
 pnpm cargo test --manifest-path src-tauri/Cargo.toml analysis::tests::training_headers_filter_order_and_limit_sessions
 ```
 
-An ignored smoke test can verify that a real GGUF artifact loads and generates a health-check response. Set `SIM_TELEMETRY_MODEL_PATH` to the Qwen3.5-4B Q4_K_M file and run:
+An ignored smoke test can verify that one real GGUF artifact loads, generates a health-check response and produces valid structured analysis output. Set `SIM_TELEMETRY_MODEL_PATH` to the artifact and run:
 
 ```bash
 pnpm cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_model_health_check -- --ignored
 ```
 
-Before a release, run this real-model health check on Windows x64, Linux x64 and Apple Silicon macOS with networking disabled.
+The release smoke test covers every pinned catalogue artifact. Each path must point to the original, correctly named Q4_K_M file:
+
+- `SIM_TELEMETRY_MODEL_2B_PATH`: `Qwen3.5-2B-Q4_K_M.gguf`
+- `SIM_TELEMETRY_MODEL_4B_PATH`: `Qwen3.5-4B-Q4_K_M.gguf`
+- `SIM_TELEMETRY_MODEL_9B_PATH`: `Qwen3.5-9B-Q4_K_M.gguf`
+
+With all three variables set, disable networking and run:
+
+```bash
+pnpm cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_catalogue_models_health_check -- --ignored --nocapture
+```
+
+The test creates a fresh backend for each model, so models are released between checks and no download is attempted.
 
 To perform a complete local test pass, run the one-shot Angular command, the Python analyzer command and the Cargo command separately. There is currently no combined test script.
 

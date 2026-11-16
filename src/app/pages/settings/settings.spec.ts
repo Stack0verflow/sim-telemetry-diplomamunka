@@ -865,6 +865,102 @@ describe('Settings', () => {
         ).toBeTrue();
     });
 
+    it('keeps the selected installed model checked while idle and locks every selection while busy', async () => {
+        const installedBalancedModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        };
+        localModelState.set(installedBalancedModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, installedBalancedModel, largeModel],
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const selectedRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${installedBalancedModel.display_name}"]`,
+        );
+        const idleRadios = Array.from(
+            element.querySelectorAll<HTMLInputElement>(
+                'input[name="selected-local-model"]',
+            ),
+        );
+
+        expect(selectedRadio?.checked).toBeTrue();
+        expect(idleRadios.every((radio) => !radio.disabled)).toBeTrue();
+
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            queuedRequestCount: 1,
+        });
+        fixture.detectChanges();
+
+        expect(idleRadios.every((radio) => radio.disabled)).toBeTrue();
+    });
+
+    it('shows selection errors and restores the previously selected radio', async () => {
+        const installedBalancedModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        };
+        localModelState.set(installedBalancedModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, installedBalancedModel, largeModel],
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+        localModelService.selectModel.and.rejectWith({
+            code: 'runtime_busy',
+            message: 'The local AI runtime is busy',
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const previousRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${installedBalancedModel.display_name}"]`,
+        )!;
+        const targetRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${largeModel.display_name}"]`,
+        )!;
+        targetRadio.checked = true;
+
+        await fixture.componentInstance.selectLocalModel(
+            largeModel,
+            targetRadio,
+        );
+        fixture.detectChanges();
+
+        expect(localModelService.selectModel).toHaveBeenCalledOnceWith(
+            largeModel.model_id,
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'The local AI runtime is busy',
+            'error',
+        );
+        expect(fixture.componentInstance.localModelSelectionInProgress()).toBe(
+            null,
+        );
+        expect(localModelState()?.model_id).toBe(
+            installedBalancedModel.model_id,
+        );
+        expect(previousRadio.checked).toBeTrue();
+        expect(targetRadio.checked).toBeFalse();
+        expect(
+            element.querySelector(
+                `[data-model-id="${installedBalancedModel.model_id}"] .local-model-selected-badge`,
+            ),
+        ).not.toBeNull();
+        expect(
+            element.querySelector(
+                `[data-model-id="${largeModel.model_id}"] .local-model-selected-badge`,
+            ),
+        ).toBeNull();
+    });
+
     it('shows download progress only on the affected model card', async () => {
         const downloadingLargeModel: LocalModelInfo = {
             ...largeModel,
@@ -1115,6 +1211,22 @@ describe('Settings', () => {
             'Qwen3.5-4B uninstalled',
             'success',
         );
+    });
+
+    it('leaves model files untouched when uninstall confirmation is dismissed', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        dialogRef.afterClosed.and.returnValue(of(false));
+        const component = createComponent();
+
+        await component.confirmLocalModelRemoval();
+
+        expect(dialog.open).toHaveBeenCalled();
+        expect(localModelService.uninstall).not.toHaveBeenCalled();
+        expect(commonService.openSnackBar).not.toHaveBeenCalled();
     });
 
     it('derives model status, progress and readable sizes', () => {
