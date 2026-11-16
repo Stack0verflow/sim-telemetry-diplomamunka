@@ -84,7 +84,13 @@ export interface LocalAiHealthCheckResult {
     runtimeInfo: LocalAiRuntimeInfo;
     totalDurationMs: number;
     loadDurationMs: number;
+    promptEvaluationDurationMs: number;
     generationDurationMs: number;
     promptTokens: number;
     completionTokens: number;
+    tokensPerSecond: number;
+    computeBackend: 'cpu' | 'vulkan' | 'metal';
+    computeDevice: string | null;
+    samplingSeed: number | null;
+    coldStart: boolean;
 }

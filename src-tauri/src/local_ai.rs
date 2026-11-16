@@ -119,6 +119,16 @@ pub enum LocalAiComputeBackend {
     Metal,
 }
 
+impl LocalAiComputeBackend {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::Vulkan => "vulkan",
+            Self::Metal => "metal",
+        }
+    }
+}
+
 /** Represents an error encountered by the local AI engine. */
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -218,9 +228,15 @@ pub struct LocalAiHealthCheckResult {
     pub runtime_info: LocalAiRuntimeInfo,
     pub total_duration_ms: u64,
     pub load_duration_ms: u64,
+    pub prompt_evaluation_duration_ms: u64,
     pub generation_duration_ms: u64,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
+    pub tokens_per_second: f64,
+    pub compute_backend: LocalAiComputeBackend,
+    pub compute_device: Option<String>,
+    pub sampling_seed: Option<u32>,
+    pub cold_start: bool,
 }
 
 /**
@@ -239,6 +255,17 @@ pub(crate) enum AiPurpose {
     Chat,
     Analysis,
     TrainingPlan,
+}
+
+impl AiPurpose {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::HealthCheck => "health_check",
+            Self::Chat => "chat",
+            Self::Analysis => "analysis",
+            Self::TrainingPlan => "training_plan",
+        }
+    }
 }
 
 /**
@@ -362,10 +389,16 @@ pub(crate) struct AiGenerationResult {
     pub prompt_version: String,
     pub reasoning_mode: AiReasoningMode,
     pub sampling_seed: Option<u32>,
+    pub total_duration_ms: u64,
+    pub load_duration_ms: u64,
+    pub prompt_evaluation_duration_ms: u64,
+    pub generation_duration_ms: u64,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
-    pub load_duration_ms: u64,
-    pub generation_duration_ms: u64,
+    pub tokens_per_second: f64,
+    pub compute_backend: LocalAiComputeBackend,
+    pub compute_device: Option<String>,
+    pub cold_start: bool,
 }
 
 type ModelIdentityResolver =
@@ -832,9 +865,19 @@ pub(crate) enum AiGenerationEvent {
 struct QueuedRequest {
     request: AiGenerationRequest,
     model_provenance: ModelProvenance,
+    accepted_at: Instant,
     cancellation: CancellationToken,
     event_sender: tokio_mpsc::UnboundedSender<AiGenerationEvent>,
     result_sender: oneshot::Sender<Result<AiGenerationResult, AiEngineError>>,
+}
+
+/** Measurements that are available even when a request does not complete successfully. */
+#[derive(Default)]
+struct AiRequestAttemptMetrics {
+    load_duration_ms: Option<u64>,
+    compute_backend: Option<LocalAiComputeBackend>,
+    compute_device: Option<String>,
+    cold_start: Option<bool>,
 }
 
 /**
@@ -1075,51 +1118,64 @@ impl LocalAiState {
     ) -> Result<AiRequestHandle, AiEngineError> {
         // ensure that only one request is submitted at a time
         let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
+        request.request_id = Uuid::new_v4().to_string();
 
         if !self.shared.accepting_requests.load(Ordering::Acquire) {
-            return Err(AiEngineError::new(
+            let error = AiEngineError::new(
                 "runtime_busy",
                 "The local AI runtime is temporarily unavailable.",
                 true,
-            ));
+            );
+            trace_request_rejected(&request, &error);
+            return Err(error);
         }
 
         if !self.shared.model_available.load(Ordering::Acquire) {
-            return Err(AiEngineError::model_not_installed());
+            let error = AiEngineError::model_not_installed();
+            trace_request_rejected(&request, &error);
+            return Err(error);
         }
 
-        let execution = request.execution.clone().ok_or_else(|| {
-            AiEngineError::new(
-                "invalid_request",
-                "The local AI request is not bound to a model selection.",
-                false,
-            )
-        })?;
+        let execution = match request.execution.clone() {
+            Some(execution) => execution,
+            None => {
+                let error = AiEngineError::new(
+                    "invalid_request",
+                    "The local AI request is not bound to a model selection.",
+                    false,
+                );
+                trace_request_rejected(&request, &error);
+                return Err(error);
+            }
+        };
         let selected_model = lock_unpoisoned(&self.shared.current_model).clone();
         if execution.expected_model != selected_model {
-            return Err(model_selection_changed_error());
+            let error = model_selection_changed_error();
+            trace_request_rejected(&request, &error);
+            return Err(error);
         }
 
         if request.maximum_output_tokens == 0 || request.maximum_output_tokens > MAX_OUTPUT_TOKENS {
-            return Err(AiEngineError::new(
+            let error = AiEngineError::new(
                 "invalid_request",
                 "The requested output length is invalid.",
                 false,
-            ));
+            );
+            trace_request_rejected(&request, &error);
+            return Err(error);
         }
 
         if request.reasoning_mode == AiReasoningMode::Thinking
             && matches!(request.response_format, AiResponseFormat::JsonSchema { .. })
         {
-            return Err(AiEngineError::new(
+            let error = AiEngineError::new(
                 "invalid_schema",
                 "Structured output cannot be combined with thinking mode.",
                 false,
-            ));
+            );
+            trace_request_rejected(&request, &error);
+            return Err(error);
         }
-
-        // assign a unique ID to the request
-        request.request_id = Uuid::new_v4().to_string();
 
         let request_id = request.request_id.clone();
         let cancellation = CancellationToken::new();
@@ -1128,6 +1184,7 @@ impl LocalAiState {
         let queued = QueuedRequest {
             request,
             model_provenance: selected_model.clone(),
+            accepted_at: Instant::now(),
             cancellation: cancellation.clone(),
             event_sender: event_sender.clone(),
             result_sender,
@@ -1154,26 +1211,33 @@ impl LocalAiState {
                 })
             }
             // if the request queue is full
-            Err(TrySendError::Full(_)) => {
+            Err(TrySendError::Full(message)) => {
+                let WorkerMessage::Generate(rejected) = message else {
+                    unreachable!("submit only sends generation messages")
+                };
                 // remove the cancellation token and decrement the queued request count
                 lock_unpoisoned(&self.shared.cancellations).remove(&request_id);
                 self.shared.update(|info| {
                     info.queued_request_count = info.queued_request_count.saturating_sub(1);
                 });
-                Err(AiEngineError::new(
-                    "queue_full",
-                    "The local AI request queue is full.",
-                    true,
-                ))
+                let error =
+                    AiEngineError::new("queue_full", "The local AI request queue is full.", true);
+                trace_request_rejected(&rejected.request, &error);
+                Err(error)
             }
             // if the worker thread has disconnected
-            Err(TrySendError::Disconnected(_)) => {
+            Err(TrySendError::Disconnected(message)) => {
+                let WorkerMessage::Generate(rejected) = message else {
+                    unreachable!("submit only sends generation messages")
+                };
                 // remove the cancellation token and decrement the queued request count
                 lock_unpoisoned(&self.shared.cancellations).remove(&request_id);
                 self.shared.update(|info| {
                     info.queued_request_count = info.queued_request_count.saturating_sub(1);
                 });
-                Err(AiEngineError::engine_unavailable())
+                let error = AiEngineError::engine_unavailable();
+                trace_request_rejected(&rejected.request, &error);
+                Err(error)
             }
         }
     }
@@ -1374,7 +1438,6 @@ pub fn configure_local_ai_runtime(
 pub async fn test_local_ai_runtime(
     state: State<'_, LocalAiState>,
 ) -> Result<LocalAiHealthCheckResult, AiEngineError> {
-    let started_at = Instant::now();
     let expected_model = state.model_provenance_snapshot()?;
     let handle = state.submit(build_health_check_request_v1().bind(expected_model, None))?;
     let request_id = handle.request_id.clone();
@@ -1399,11 +1462,17 @@ pub async fn test_local_ai_runtime(
 
     Ok(LocalAiHealthCheckResult {
         runtime_info: state.runtime_info(),
-        total_duration_ms: duration_millis(started_at.elapsed()),
+        total_duration_ms: result.total_duration_ms,
         load_duration_ms: result.load_duration_ms,
+        prompt_evaluation_duration_ms: result.prompt_evaluation_duration_ms,
         generation_duration_ms: result.generation_duration_ms,
         prompt_tokens: result.prompt_tokens,
         completion_tokens: result.completion_tokens,
+        tokens_per_second: result.tokens_per_second,
+        compute_backend: result.compute_backend,
+        compute_device: result.compute_device,
+        sampling_seed: result.sampling_seed,
+        cold_start: result.cold_start,
     })
 }
 
@@ -1518,8 +1587,9 @@ fn process_request(
     queued: QueuedRequest,
 ) {
     let request_id = queued.request.request_id.clone();
+    let mut attempt_metrics = AiRequestAttemptMetrics::default();
     if queued.cancellation.is_cancelled() {
-        finish_cancelled(shared, queued);
+        finish_cancelled(shared, queued, &attempt_metrics);
         return;
     }
 
@@ -1530,22 +1600,32 @@ fn process_request(
             backend_initialization_error
                 .cloned()
                 .unwrap_or_else(AiEngineError::model_load_failed),
+            &attempt_metrics,
         );
         return;
     };
 
-    let load_started_at = Instant::now();
-    let mut load_duration_ms = 0;
+    let model_was_loaded = backend.is_model_loaded();
+    attempt_metrics.cold_start = Some(!model_was_loaded);
+    if model_was_loaded {
+        let (compute_backend, compute_device) = backend.compute_selection();
+        attempt_metrics.load_duration_ms = Some(0);
+        attempt_metrics.compute_backend = Some(compute_backend);
+        attempt_metrics.compute_device = compute_device;
+    }
 
-    if backend.is_model_loaded()
-        && loaded_model_provenance.as_ref() != Some(&queued.model_provenance)
-    {
-        finish_error(shared, queued, model_selection_changed_error());
+    if model_was_loaded && loaded_model_provenance.as_ref() != Some(&queued.model_provenance) {
+        finish_error(
+            shared,
+            queued,
+            model_selection_changed_error(),
+            &attempt_metrics,
+        );
         return;
     }
 
     // load the model if it is not already loaded
-    if !backend.is_model_loaded() {
+    if !model_was_loaded {
         shared.update(|info| {
             info.status = LocalAiRuntimeStatus::Loading;
             info.active_request_id = Some(request_id.clone());
@@ -1558,21 +1638,30 @@ fn process_request(
         let selected_model = match resolve_model_identity(shared) {
             Ok(identity) => identity,
             Err(error) => {
-                finish_error(shared, queued, error);
+                finish_error(shared, queued, error, &attempt_metrics);
                 return;
             }
         };
 
         if selected_model.provenance() != queued.model_provenance {
-            finish_error(shared, queued, model_selection_changed_error());
+            finish_error(
+                shared,
+                queued,
+                model_selection_changed_error(),
+                &attempt_metrics,
+            );
             return;
         }
 
+        let load_started_at = Instant::now();
         match backend.load_model(&selected_model.model_path) {
             Ok(()) => {
                 *loaded_model_provenance = Some(selected_model.provenance());
-                load_duration_ms = duration_millis(load_started_at.elapsed());
+                let load_duration_ms = duration_millis(load_started_at.elapsed());
                 let (compute_backend, compute_device) = backend.compute_selection();
+                attempt_metrics.load_duration_ms = Some(load_duration_ms);
+                attempt_metrics.compute_backend = Some(compute_backend);
+                attempt_metrics.compute_device = compute_device.clone();
                 tracing::info!(
                     backend = ?compute_backend,
                     device = compute_device.as_deref().unwrap_or("default"),
@@ -1586,14 +1675,15 @@ fn process_request(
                 });
             }
             Err(error) => {
-                finish_error(shared, queued, error);
+                attempt_metrics.load_duration_ms = Some(duration_millis(load_started_at.elapsed()));
+                finish_error(shared, queued, error, &attempt_metrics);
                 return;
             }
         }
     }
 
     if queued.cancellation.is_cancelled() {
-        finish_cancelled(shared, queued);
+        finish_cancelled(shared, queued, &attempt_metrics);
         return;
     }
 
@@ -1606,19 +1696,24 @@ fn process_request(
         request_id: request_id.clone(),
     });
 
-    let generation_started_at = Instant::now();
     let result = backend
         .generate(&queued.request, &queued.cancellation, &queued.event_sender)
         .map(|mut result| {
-            result.load_duration_ms = load_duration_ms;
-            result.generation_duration_ms = duration_millis(generation_started_at.elapsed());
+            result.load_duration_ms = attempt_metrics.load_duration_ms.unwrap_or(0);
+            result.compute_backend = attempt_metrics
+                .compute_backend
+                .unwrap_or(LocalAiComputeBackend::Cpu);
+            result.compute_device = attempt_metrics.compute_device.clone();
+            result.cold_start = attempt_metrics.cold_start.unwrap_or(false);
             result
         });
 
     match result {
         Ok(result) => finish_success(shared, queued, result),
-        Err(error) if error.code == "cancelled" => finish_cancelled(shared, queued),
-        Err(error) => finish_error(shared, queued, error),
+        Err(error) if error.code == "cancelled" => {
+            finish_cancelled(shared, queued, &attempt_metrics)
+        }
+        Err(error) => finish_error(shared, queued, error, &attempt_metrics),
     }
 }
 
@@ -1692,13 +1787,16 @@ fn generate(
             AiEngineError::generation_failed("The local AI context could not be created.")
         })?;
 
+    let prompt_evaluation_started_at = Instant::now();
     decode_prompt(&mut context, &prompt_tokens, cancellation)?;
+    let prompt_evaluation_duration = prompt_evaluation_started_at.elapsed();
     let mut sampler = create_sampler(model, request)?;
     let mut batch = LlamaBatch::new(BATCH_SIZE as usize, 1);
     let mut utf8 = Utf8Accumulator::default();
     let mut answer = AnswerAccumulator::new(request.reasoning_mode);
     let mut final_text = String::new();
     let mut completion_tokens = 0_u32;
+    let generation_started_at = Instant::now();
 
     while completion_tokens < request.maximum_output_tokens {
         if cancellation.is_cancelled() {
@@ -1746,6 +1844,7 @@ fn generate(
             AiEngineError::generation_failed("The local AI response could not be generated.")
         })?;
     }
+    let generation_duration = generation_started_at.elapsed();
 
     // emit any remaining UTF-8 sequences after generation is complete
     if let Some(text) = utf8.finish() {
@@ -1774,13 +1873,17 @@ fn generate(
         model_provenance: execution.expected_model.clone(),
         prompt_version: request.contract.version.to_string(),
         reasoning_mode: request.reasoning_mode,
-        sampling_seed: (!uses_greedy_structured_sampling(request))
-            .then_some(execution.sampling_seed)
-            .flatten(),
+        sampling_seed: effective_sampling_seed(request),
+        total_duration_ms: 0,
+        load_duration_ms: 0,
+        prompt_evaluation_duration_ms: duration_millis(prompt_evaluation_duration),
+        generation_duration_ms: duration_millis(generation_duration),
         prompt_tokens: prompt_tokens.len() as u32,
         completion_tokens,
-        load_duration_ms: 0,
-        generation_duration_ms: 0,
+        tokens_per_second: calculate_tokens_per_second(completion_tokens, generation_duration),
+        compute_backend: LocalAiComputeBackend::Cpu,
+        compute_device: None,
+        cold_start: false,
     })
 }
 
@@ -1921,6 +2024,18 @@ fn uses_greedy_structured_sampling(request: &AiGenerationRequest) -> bool {
     ) && matches!(request.response_format, AiResponseFormat::JsonSchema { .. })
 }
 
+/** Returns the seed that actually influences sampling for this request. */
+fn effective_sampling_seed(request: &AiGenerationRequest) -> Option<u32> {
+    (!uses_greedy_structured_sampling(request))
+        .then(|| {
+            request
+                .execution
+                .as_ref()
+                .and_then(|execution| execution.sampling_seed)
+        })
+        .flatten()
+}
+
 /**
  * Renders a chat prompt in the Qwen ChatML format based on the provided messages and reasoning mode.
  *
@@ -2004,8 +2119,9 @@ fn emit_answer_text(
  * - `queued` - The queued request being processed.
  * - `result` - The result of the AI generation.
  */
-fn finish_success(shared: &RuntimeShared, queued: QueuedRequest, result: AiGenerationResult) {
+fn finish_success(shared: &RuntimeShared, queued: QueuedRequest, mut result: AiGenerationResult) {
     let request_id = queued.request.request_id.clone();
+    result.total_duration_ms = duration_millis(queued.accepted_at.elapsed());
     lock_unpoisoned(&shared.cancellations).remove(&request_id);
     shared.update(|info| {
         info.status = LocalAiRuntimeStatus::Ready;
@@ -2013,6 +2129,7 @@ fn finish_success(shared: &RuntimeShared, queued: QueuedRequest, result: AiGener
         info.last_used_at = Some(timestamp_now());
         info.error = None;
     });
+    trace_request_completed(&queued.request, &result);
 
     let _ = queued.event_sender.send(AiGenerationEvent::Completed {
         request_id,
@@ -2030,8 +2147,13 @@ fn finish_success(shared: &RuntimeShared, queued: QueuedRequest, result: AiGener
  * - `shared` - The shared runtime state.
  * - `queued` - The queued request being processed.
  */
-fn finish_cancelled(shared: &RuntimeShared, queued: QueuedRequest) {
+fn finish_cancelled(
+    shared: &RuntimeShared,
+    queued: QueuedRequest,
+    metrics: &AiRequestAttemptMetrics,
+) {
     let request_id = queued.request.request_id.clone();
+    let error = AiEngineError::request_cancelled();
     lock_unpoisoned(&shared.cancellations).remove(&request_id);
     shared.update(|info| {
         info.status = if info.loaded_at.is_some() {
@@ -2045,13 +2167,12 @@ fn finish_cancelled(shared: &RuntimeShared, queued: QueuedRequest) {
         info.last_used_at = Some(timestamp_now());
         info.error = None;
     });
+    trace_request_failed(&queued, &error, "cancelled", metrics);
 
     let _ = queued
         .event_sender
         .send(AiGenerationEvent::Cancelled { request_id });
-    let _ = queued
-        .result_sender
-        .send(Err(AiEngineError::request_cancelled()));
+    let _ = queued.result_sender.send(Err(error));
 }
 
 /**
@@ -2064,7 +2185,12 @@ fn finish_cancelled(shared: &RuntimeShared, queued: QueuedRequest) {
  * - `queued` - The queued request being processed.
  * - `error` - The error that occurred during AI generation.
  */
-fn finish_error(shared: &RuntimeShared, queued: QueuedRequest, error: AiEngineError) {
+fn finish_error(
+    shared: &RuntimeShared,
+    queued: QueuedRequest,
+    error: AiEngineError,
+    metrics: &AiRequestAttemptMetrics,
+) {
     let request_id = queued.request.request_id.clone();
     lock_unpoisoned(&shared.cancellations).remove(&request_id);
     shared.update(|info| {
@@ -2073,12 +2199,120 @@ fn finish_error(shared: &RuntimeShared, queued: QueuedRequest, error: AiEngineEr
         info.last_used_at = Some(timestamp_now());
         info.error = Some(error.clone());
     });
+    trace_request_failed(&queued, &error, "failed", metrics);
 
     let _ = queued.event_sender.send(AiGenerationEvent::Error {
         request_id,
         error: error.clone(),
     });
     let _ = queued.result_sender.send(Err(error));
+}
+
+/** Emits one privacy-safe structured event for a completed request. */
+fn trace_request_completed(request: &AiGenerationRequest, result: &AiGenerationResult) {
+    tracing::info!(
+        event = "local_ai_request_finished",
+        outcome = "completed",
+        error_code = "",
+        request_id = %request.request_id,
+        purpose = request.contract.purpose.as_str(),
+        model_id = %result.model_provenance.model_id,
+        model_revision = %result.model_provenance.model_revision,
+        model_sha256 = %result.model_provenance.model_sha256,
+        quantization = %result.model_provenance.quantization,
+        prompt_version = %result.prompt_version,
+        reasoning_mode = result.reasoning_mode.as_str(),
+        sampling_seed = ?result.sampling_seed,
+        total_duration_ms = result.total_duration_ms,
+        load_duration_ms = result.load_duration_ms,
+        prompt_evaluation_duration_ms = result.prompt_evaluation_duration_ms,
+        generation_duration_ms = result.generation_duration_ms,
+        prompt_tokens = result.prompt_tokens,
+        completion_tokens = result.completion_tokens,
+        tokens_per_second = result.tokens_per_second,
+        compute_backend = result.compute_backend.as_str(),
+        compute_device = result.compute_device.as_deref().unwrap_or(""),
+        run_kind = if result.cold_start { "cold" } else { "warm" },
+        "Local AI request finished"
+    );
+}
+
+/** Emits one privacy-safe structured event for an accepted request that did not complete. */
+fn trace_request_failed(
+    queued: &QueuedRequest,
+    error: &AiEngineError,
+    outcome: &'static str,
+    metrics: &AiRequestAttemptMetrics,
+) {
+    let sampling_seed = effective_sampling_seed(&queued.request);
+    tracing::warn!(
+        event = "local_ai_request_finished",
+        outcome,
+        error_code = %error.code,
+        request_id = %queued.request.request_id,
+        purpose = queued.request.contract.purpose.as_str(),
+        model_id = %queued.model_provenance.model_id,
+        model_revision = %queued.model_provenance.model_revision,
+        model_sha256 = %queued.model_provenance.model_sha256,
+        quantization = %queued.model_provenance.quantization,
+        prompt_version = queued.request.contract.version,
+        reasoning_mode = queued.request.reasoning_mode.as_str(),
+        sampling_seed = ?sampling_seed,
+        total_duration_ms = duration_millis(queued.accepted_at.elapsed()),
+        load_duration_ms = ?metrics.load_duration_ms,
+        prompt_evaluation_duration_ms = ?Option::<u64>::None,
+        generation_duration_ms = ?Option::<u64>::None,
+        prompt_tokens = ?Option::<u32>::None,
+        completion_tokens = ?Option::<u32>::None,
+        tokens_per_second = ?Option::<f64>::None,
+        compute_backend = metrics
+            .compute_backend
+            .map(LocalAiComputeBackend::as_str)
+            .unwrap_or(""),
+        compute_device = metrics.compute_device.as_deref().unwrap_or(""),
+        run_kind = metrics
+            .cold_start
+            .map(|cold| if cold { "cold" } else { "warm" })
+            .unwrap_or(""),
+        "Local AI request finished"
+    );
+}
+
+/** Emits a terminal event for a request rejected before it entered the queue. */
+fn trace_request_rejected(request: &AiGenerationRequest, error: &AiEngineError) {
+    let execution = request.execution.as_ref();
+    let model = execution.map(|execution| &execution.expected_model);
+    tracing::warn!(
+        event = "local_ai_request_finished",
+        outcome = "rejected",
+        error_code = %error.code,
+        request_id = %request.request_id,
+        purpose = request.contract.purpose.as_str(),
+        model_id = model.map(|model| model.model_id.as_str()).unwrap_or(""),
+        model_revision = model
+            .map(|model| model.model_revision.as_str())
+            .unwrap_or(""),
+        model_sha256 = model
+            .map(|model| model.model_sha256.as_str())
+            .unwrap_or(""),
+        quantization = model
+            .map(|model| model.quantization.as_str())
+            .unwrap_or(""),
+        prompt_version = request.contract.version,
+        reasoning_mode = request.reasoning_mode.as_str(),
+        sampling_seed = ?effective_sampling_seed(request),
+        total_duration_ms = 0_u64,
+        load_duration_ms = ?Option::<u64>::None,
+        prompt_evaluation_duration_ms = ?Option::<u64>::None,
+        generation_duration_ms = ?Option::<u64>::None,
+        prompt_tokens = ?Option::<u32>::None,
+        completion_tokens = ?Option::<u32>::None,
+        tokens_per_second = ?Option::<f64>::None,
+        compute_backend = "",
+        compute_device = "",
+        run_kind = "",
+        "Local AI request finished"
+    );
 }
 
 /**
@@ -2198,6 +2432,16 @@ fn timestamp_now() -> String {
 /** Returns the given duration in milliseconds. */
 fn duration_millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
+/** Calculates completion-token throughput without producing non-finite values. */
+fn calculate_tokens_per_second(completion_tokens: u32, duration: Duration) -> f64 {
+    let seconds = duration.as_secs_f64();
+    if completion_tokens == 0 || seconds <= f64::EPSILON {
+        0.0
+    } else {
+        f64::from(completion_tokens) / seconds
+    }
 }
 
 /**

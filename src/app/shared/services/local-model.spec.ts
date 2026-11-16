@@ -69,9 +69,15 @@ describe('LocalModel', () => {
         runtimeInfo: { ...runtimeInfo, status: 'ready' },
         totalDurationMs: 1250,
         loadDurationMs: 1000,
+        promptEvaluationDurationMs: 50,
         generationDurationMs: 250,
         promptTokens: 12,
         completionTokens: 1,
+        tokensPerSecond: 4,
+        computeBackend: 'cpu',
+        computeDevice: null,
+        samplingSeed: null,
+        coldStart: true,
     };
 
     beforeEach(() => {

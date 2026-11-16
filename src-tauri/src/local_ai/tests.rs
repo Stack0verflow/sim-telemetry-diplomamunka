@@ -211,9 +211,10 @@ impl MockInferenceBackend {
                 text: delta,
             });
         }
+        let completion_tokens = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
 
         AiGenerationResult {
-            completion_tokens: u32::try_from(text.chars().count()).unwrap_or(u32::MAX),
+            completion_tokens,
             text,
             model_provenance: request
                 .execution
@@ -227,9 +228,15 @@ impl MockInferenceBackend {
                 .execution
                 .as_ref()
                 .and_then(|execution| execution.sampling_seed),
-            prompt_tokens: 1,
+            total_duration_ms: 0,
             load_duration_ms: 0,
-            generation_duration_ms: 0,
+            prompt_evaluation_duration_ms: 1,
+            generation_duration_ms: 1,
+            prompt_tokens: 1,
+            tokens_per_second: f64::from(completion_tokens) * 1_000.0,
+            compute_backend: LocalAiComputeBackend::Cpu,
+            compute_device: None,
+            cold_start: false,
         }
     }
 }
@@ -2006,6 +2013,16 @@ fn context_window_reserves_the_requested_output_tokens() {
 }
 
 #[test]
+fn token_throughput_is_finite_and_uses_generation_time() {
+    assert_eq!(
+        calculate_tokens_per_second(10, Duration::from_millis(500)),
+        20.0
+    );
+    assert_eq!(calculate_tokens_per_second(0, Duration::ZERO), 0.0);
+    assert_eq!(calculate_tokens_per_second(10, Duration::ZERO), 0.0);
+}
+
+#[test]
 fn rejects_reserved_chatml_tokens() {
     let error = render_qwen_chatml(
         &[AiMessage {
@@ -2588,9 +2605,21 @@ async fn lazy_loading_reuses_one_model_and_processes_requests_fifo() {
     let third = test.runtime.submit(request("third")).unwrap();
     control.release_one();
 
-    assert_eq!(result(first).await.unwrap().text, "first-result");
-    assert_eq!(result(second).await.unwrap().text, "second-result");
-    assert_eq!(result(third).await.unwrap().text, "third-result");
+    let first = result(first).await.unwrap();
+    let second = result(second).await.unwrap();
+    let third = result(third).await.unwrap();
+    assert_eq!(first.text, "first-result");
+    assert_eq!(second.text, "second-result");
+    assert_eq!(third.text, "third-result");
+    assert!(first.cold_start);
+    assert!(!second.cold_start);
+    assert!(!third.cold_start);
+    assert_eq!(first.compute_backend, LocalAiComputeBackend::Cpu);
+    assert_eq!(first.compute_device, None);
+    assert_eq!(first.prompt_evaluation_duration_ms, 1);
+    assert_eq!(first.generation_duration_ms, 1);
+    assert!(first.tokens_per_second.is_finite());
+    assert!(first.tokens_per_second > 0.0);
 
     let snapshot = control.snapshot();
     assert_eq!(snapshot.load_calls, 1);
@@ -2646,6 +2675,15 @@ async fn streaming_events_are_ordered_and_include_the_completed_result() {
             assert_eq!(result.prompt_version, HEALTH_CHECK_PROMPT_VERSION);
             assert_eq!(result.reasoning_mode, AiReasoningMode::NonThinking);
             assert_eq!(result.sampling_seed, None);
+            assert!(result.cold_start);
+            assert_eq!(result.compute_backend, LocalAiComputeBackend::Cpu);
+            assert_eq!(result.compute_device, None);
+            assert_eq!(result.prompt_evaluation_duration_ms, 1);
+            assert_eq!(result.generation_duration_ms, 1);
+            assert_eq!(result.prompt_tokens, 1);
+            assert_eq!(result.completion_tokens, 5);
+            assert!(result.tokens_per_second.is_finite());
+            assert!(result.tokens_per_second > 0.0);
         }
         event => panic!("expected completed event, got {event:?}"),
     }
