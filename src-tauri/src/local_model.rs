@@ -322,11 +322,12 @@ struct ArtifactMetadata {
     installed_at: Option<String>,
 }
 
-/** Represents the preferred location for the local AI model installation. */
-#[derive(Debug, Deserialize, Serialize)]
-struct ModelLocationPreference {
+/** Represents the local AI model installation and selection preferences. */
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+struct ModelPreference {
     schema_version: u32,
     base_directory: String,
+    selected_model_id: String,
 }
 
 impl ArtifactMetadata {
@@ -418,7 +419,13 @@ pub async fn set_local_model_installation_base(
         ));
     }
 
-    write_location_preference(&location_preference_path(&app_handle)?, &selected_base)?;
+    update_model_preference(
+        &location_preference_path(&app_handle)?,
+        default_installation_base(&app_handle)?,
+        |preference| {
+            preference.base_directory = selected_base.to_string_lossy().into_owned();
+        },
+    )?;
 
     let info = build_model_info(&app_handle, state.inner(), default_model())?;
     ai_state.set_model_available(info.status == LocalModelStatus::Installed);
@@ -591,37 +598,49 @@ fn location_preference_path(app_handle: &AppHandle) -> Result<PathBuf, ModelMana
         .join(LOCATION_PREFERENCE_FILE_NAME))
 }
 
-/** Returns the installation base directory for the local AI model. */
-fn installation_base_directory(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
-    read_location_preference(
-        &location_preference_path(app_handle)?,
-        default_installation_base(app_handle)?,
-    )
+/** Returns the complete default model preference without persisting it. */
+fn default_model_preference(default_base: &Path) -> ModelPreference {
+    ModelPreference {
+        schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
+        base_directory: default_base.to_string_lossy().into_owned(),
+        selected_model_id: default_model().id.to_string(),
+    }
 }
 
-/** Returns the user's preferred installation base directory for the local AI model, or the default if not set. */
-fn read_location_preference(
+/** Returns the installation base directory for the local AI model. */
+fn installation_base_directory(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
+    let preference = read_model_preference(
+        &location_preference_path(app_handle)?,
+        default_installation_base(app_handle)?,
+    )?;
+
+    Ok(PathBuf::from(preference.base_directory))
+}
+
+/** Returns the persisted model preference, or the in-memory defaults if no file exists. */
+fn read_model_preference(
     preference_path: &Path,
     default_base: PathBuf,
-) -> Result<PathBuf, ModelManagerError> {
+) -> Result<ModelPreference, ModelManagerError> {
     let content = match fs::read(preference_path) {
         Ok(content) => content,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(default_base),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(default_model_preference(&default_base));
+        }
         Err(error) => {
             return Err(ModelManagerError::io(
-                "Failed to read the model location preference",
+                "Failed to read the model preference",
                 error,
             ))
         }
     };
 
-    let preference: ModelLocationPreference =
-        serde_json::from_slice(&content).map_err(|error| {
-            ModelManagerError::new(
-                "configuration_error",
-                format!("The model location preference is invalid: {error}"),
-            )
-        })?;
+    let mut preference: ModelPreference = serde_json::from_slice(&content).map_err(|error| {
+        ModelManagerError::new(
+            "configuration_error",
+            format!("The model preference is invalid: {error}"),
+        )
+    })?;
 
     let base_directory = PathBuf::from(preference.base_directory.trim());
     if preference.schema_version != LOCATION_PREFERENCE_SCHEMA_VERSION
@@ -629,26 +648,42 @@ fn read_location_preference(
     {
         return Err(ModelManagerError::new(
             "configuration_error",
-            "The model location preference is invalid",
+            "The model preference is invalid",
         ));
     }
 
-    Ok(base_directory)
+    preference.base_directory = base_directory.to_string_lossy().into_owned();
+    let selected_model_id = preference.selected_model_id.trim();
+    if let Some(model) = model_by_id(selected_model_id) {
+        preference.selected_model_id = model.id.to_string();
+    } else {
+        tracing::warn!(
+            selected_model_id,
+            fallback_model_id = default_model().id,
+            "Persisted local AI model is no longer in the catalogue. Using the default model."
+        );
+        preference.selected_model_id = default_model().id.to_string();
+    }
+
+    Ok(preference)
 }
 
-/**
- * Writes the user's preferred installation location metadata for the local AI model to the
- * specified location. Creates the necessary directories and files if they do not exist,
- * then writes the preference data to the file.
- */
-fn write_location_preference(
+/** Writes the complete model preference with an atomic same-directory replacement. */
+fn write_model_preference(
     preference_path: &Path,
-    base_directory: &Path,
+    preference: &ModelPreference,
 ) -> Result<(), ModelManagerError> {
-    let preference = ModelLocationPreference {
-        schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
-        base_directory: base_directory.to_string_lossy().into_owned(),
-    };
+    let base_directory = PathBuf::from(preference.base_directory.trim());
+    if preference.schema_version != LOCATION_PREFERENCE_SCHEMA_VERSION
+        || !base_directory.is_absolute()
+        || model_by_id(preference.selected_model_id.trim()).is_none()
+    {
+        return Err(ModelManagerError::new(
+            "configuration_error",
+            "The model preference is invalid",
+        ));
+    }
+
     let serialized = serde_json::to_vec_pretty(&preference)
         .map_err(|error| ModelManagerError::new("configuration_error", error.to_string()))?;
     let parent = preference_path.parent().ok_or_else(|| {
@@ -660,15 +695,33 @@ fn write_location_preference(
     fs::create_dir_all(parent).map_err(|error| {
         ModelManagerError::io("Failed to create the model preference directory", error)
     })?;
-    let mut file = fs::File::create(preference_path).map_err(|error| {
-        ModelManagerError::io("Failed to save the model location preference", error)
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|error| {
+        ModelManagerError::io("Failed to create the temporary model preference", error)
     })?;
-    file.write_all(&serialized).map_err(|error| {
-        ModelManagerError::io("Failed to save the model location preference", error)
+    temporary.write_all(&serialized).map_err(|error| {
+        ModelManagerError::io("Failed to save the temporary model preference", error)
     })?;
-    file.sync_all().map_err(|error| {
-        ModelManagerError::io("Failed to save the model location preference", error)
-    })
+    temporary.as_file().sync_all().map_err(|error| {
+        ModelManagerError::io("Failed to flush the temporary model preference", error)
+    })?;
+    temporary
+        .persist(preference_path)
+        .map_err(|error| ModelManagerError::io("Failed to replace the model preference", error))?;
+
+    Ok(())
+}
+
+/** Reads, updates and atomically persists the complete model preference. */
+fn update_model_preference(
+    preference_path: &Path,
+    default_base: PathBuf,
+    update: impl FnOnce(&mut ModelPreference),
+) -> Result<ModelPreference, ModelManagerError> {
+    let mut preference = read_model_preference(preference_path, default_base)?;
+    update(&mut preference);
+    write_model_preference(preference_path, &preference)?;
+
+    Ok(preference)
 }
 
 /** Validates the provided installation base directory for the local AI model. */
@@ -1575,31 +1628,170 @@ mod tests {
     }
 
     #[test]
-    fn persists_and_validates_model_location_preferences() {
+    fn missing_model_preference_uses_defaults_without_writing_a_file() {
         let root = std::env::temp_dir().join(format!(
-            "sim-telemetry-model-location-test-{}",
+            "sim-telemetry-model-preference-default-test-{}",
             Uuid::new_v4()
         ));
         let default_base = root.join("default");
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+
+        let preference = read_model_preference(&preference_path, default_base.clone()).unwrap();
+
+        assert_eq!(preference.schema_version, 1);
+        assert_eq!(PathBuf::from(preference.base_directory), default_base);
+        assert_eq!(preference.selected_model_id, default_model().id);
+        assert!(!preference_path.exists());
+    }
+
+    #[test]
+    fn model_preferences_round_trip_every_catalogue_selection_and_replace_atomically() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-preference-round-trip-test-{}",
+            Uuid::new_v4()
+        ));
+        let base_directory = root.join("models");
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+
+        for model in model_catalog() {
+            let expected = ModelPreference {
+                schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
+                base_directory: base_directory.to_string_lossy().into_owned(),
+                selected_model_id: model.id.to_string(),
+            };
+            write_model_preference(&preference_path, &expected).unwrap();
+
+            assert_eq!(
+                read_model_preference(&preference_path, PathBuf::new()).unwrap(),
+                expected
+            );
+        }
+
+        assert_eq!(fs::read_dir(root.join("config")).unwrap().count(), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn updating_one_model_preference_field_preserves_the_other() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-preference-update-test-{}",
+            Uuid::new_v4()
+        ));
+        let default_base = root.join("default");
+        let first_base = root.join("first");
+        let second_base = root.join("second");
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+        let lightweight = model_by_id("qwen3.5-2b-q4-k-m").unwrap();
+        let large = model_by_id("qwen3.5-9b-q4-k-m").unwrap();
+        write_model_preference(
+            &preference_path,
+            &ModelPreference {
+                schema_version: LOCATION_PREFERENCE_SCHEMA_VERSION,
+                base_directory: first_base.to_string_lossy().into_owned(),
+                selected_model_id: lightweight.id.to_string(),
+            },
+        )
+        .unwrap();
+
+        let location_update =
+            update_model_preference(&preference_path, default_base.clone(), |preference| {
+                preference.base_directory = second_base.to_string_lossy().into_owned();
+            })
+            .unwrap();
+        assert_eq!(location_update.selected_model_id, lightweight.id);
+        assert_eq!(PathBuf::from(&location_update.base_directory), second_base);
+
+        let selection_update =
+            update_model_preference(&preference_path, default_base, |preference| {
+                preference.selected_model_id = large.id.to_string();
+            })
+            .unwrap();
+        assert_eq!(selection_update.selected_model_id, large.id);
+        assert_eq!(PathBuf::from(selection_update.base_directory), second_base);
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn unknown_persisted_model_falls_back_to_4b_and_preserves_the_base() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-preference-fallback-test-{}",
+            Uuid::new_v4()
+        ));
         let selected_base = root.join("selected");
         let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
-        fs::create_dir_all(&selected_base).unwrap();
+        fs::create_dir_all(preference_path.parent().unwrap()).unwrap();
+        fs::write(
+            &preference_path,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "schema_version": 1,
+                "base_directory": selected_base,
+                "selected_model_id": "removed-from-catalogue"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
 
-        assert_eq!(
-            read_location_preference(&preference_path, default_base.clone()).unwrap(),
-            default_base
-        );
+        let preference = read_model_preference(&preference_path, root.join("default")).unwrap();
+        assert_eq!(preference.selected_model_id, default_model().id);
+        assert_eq!(PathBuf::from(preference.base_directory), selected_base);
 
-        let validated = validate_installation_base(selected_base.to_str().unwrap()).unwrap();
-        write_location_preference(&preference_path, &validated).unwrap();
-        assert!(paths_refer_to_same_directory(
-            &read_location_preference(&preference_path, PathBuf::new()).unwrap(),
-            &selected_base
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn invalid_model_preferences_and_installation_locations_are_rejected() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-preference-invalid-test-{}",
+            Uuid::new_v4()
         ));
+        let preference_path = root.join("config").join(LOCATION_PREFERENCE_FILE_NAME);
+        fs::create_dir_all(preference_path.parent().unwrap()).unwrap();
 
         fs::write(&preference_path, b"not json").unwrap();
         assert_eq!(
-            read_location_preference(&preference_path, PathBuf::new())
+            read_model_preference(&preference_path, root.join("default"))
+                .unwrap_err()
+                .code,
+            "configuration_error"
+        );
+
+        for invalid in [
+            serde_json::json!({
+                "schema_version": 1,
+                "base_directory": root.join("models")
+            }),
+            serde_json::json!({
+                "schema_version": 2,
+                "base_directory": root.join("models"),
+                "selected_model_id": default_model().id
+            }),
+            serde_json::json!({
+                "schema_version": 1,
+                "base_directory": "relative-folder",
+                "selected_model_id": default_model().id
+            }),
+        ] {
+            fs::write(
+                &preference_path,
+                serde_json::to_vec_pretty(&invalid).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                read_model_preference(&preference_path, root.join("default"))
+                    .unwrap_err()
+                    .code,
+                "configuration_error"
+            );
+        }
+
+        let invalid_selection = ModelPreference {
+            schema_version: 1,
+            base_directory: root.join("models").to_string_lossy().into_owned(),
+            selected_model_id: "not-in-the-catalogue".to_string(),
+        };
+        assert_eq!(
+            write_model_preference(&preference_path, &invalid_selection)
                 .unwrap_err()
                 .code,
             "configuration_error"
@@ -1609,6 +1801,45 @@ mod tests {
                 .unwrap_err()
                 .code,
             "invalid_installation_location"
+        );
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_interrupted_temporary_write_cannot_replace_the_valid_preference() {
+        let root = std::env::temp_dir().join(format!(
+            "sim-telemetry-model-preference-interruption-test-{}",
+            Uuid::new_v4()
+        ));
+        let preference_directory = root.join("config");
+        let preference_path = preference_directory.join(LOCATION_PREFERENCE_FILE_NAME);
+        let original = ModelPreference {
+            schema_version: 1,
+            base_directory: root.join("original").to_string_lossy().into_owned(),
+            selected_model_id: default_model().id.to_string(),
+        };
+        write_model_preference(&preference_path, &original).unwrap();
+
+        let replacement = ModelPreference {
+            schema_version: 1,
+            base_directory: root.join("replacement").to_string_lossy().into_owned(),
+            selected_model_id: "qwen3.5-9b-q4-k-m".to_string(),
+        };
+        let mut interrupted = tempfile::NamedTempFile::new_in(&preference_directory).unwrap();
+        interrupted
+            .write_all(&serde_json::to_vec_pretty(&replacement).unwrap())
+            .unwrap();
+        interrupted.as_file().sync_all().unwrap();
+
+        assert_eq!(
+            read_model_preference(&preference_path, root.join("default")).unwrap(),
+            original
+        );
+        drop(interrupted);
+        assert_eq!(
+            read_model_preference(&preference_path, root.join("default")).unwrap(),
+            original
         );
 
         fs::remove_dir_all(root).unwrap();
