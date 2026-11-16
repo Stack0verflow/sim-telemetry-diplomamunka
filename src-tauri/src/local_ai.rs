@@ -28,7 +28,10 @@ use tokio::sync::{mpsc as tokio_mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::local_model::{installed_model_path, selected_model};
+use crate::local_model::{
+    installed_selected_model_identity, selected_model_runtime_state, LocalModelIdentity,
+    SelectedModelIdentity,
+};
 
 // the unused version 1 prompts would produce dead code warnings, kept for reference
 #[allow(dead_code)]
@@ -198,6 +201,7 @@ impl std::error::Error for AiEngineError {}
 pub struct LocalAiRuntimeInfo {
     pub status: LocalAiRuntimeStatus,
     pub model_id: String,
+    pub model_revision: String,
     pub active_request_id: Option<String>,
     pub queued_request_count: usize,
     pub loaded_at: Option<String>,
@@ -329,7 +333,8 @@ pub(crate) struct AiGenerationResult {
     pub generation_duration_ms: u64,
 }
 
-type ModelPathResolver = Arc<dyn Fn() -> Result<PathBuf, AiEngineError> + Send + Sync>;
+type ModelIdentityResolver =
+    Arc<dyn Fn() -> Result<SelectedModelIdentity, AiEngineError> + Send + Sync>;
 type RuntimeStatusEmitter = Arc<dyn Fn(&LocalAiRuntimeInfo) + Send + Sync>;
 type InferenceBackendFactory =
     Box<dyn FnOnce(bool) -> Result<Box<dyn InferenceBackend>, AiEngineError> + Send>;
@@ -791,6 +796,7 @@ pub(crate) enum AiGenerationEvent {
 
 struct QueuedRequest {
     request: AiGenerationRequest,
+    model_identity: LocalModelIdentity,
     cancellation: CancellationToken,
     event_sender: tokio_mpsc::UnboundedSender<AiGenerationEvent>,
     result_sender: oneshot::Sender<Result<AiGenerationResult, AiEngineError>>,
@@ -826,7 +832,7 @@ struct RuntimeShared {
     model_available: AtomicBool,
     runtime_started: AtomicBool,
     hardware_acceleration_enabled: AtomicBool,
-    model_path_resolver: ModelPathResolver,
+    model_identity_resolver: ModelIdentityResolver,
     status_emitter: RuntimeStatusEmitter,
 }
 
@@ -862,12 +868,11 @@ impl LocalAiState {
      * The created `LocalAiState` instance, or an error if the worker thread could not be started.
      */
     pub fn new(app_handle: AppHandle) -> Result<Self, String> {
-        let initial_model_id = selected_model(&app_handle)
-            .map(|model| model.id.to_string())
-            .map_err(|error| error.message)?;
-        let model_path_app_handle = app_handle.clone();
-        let model_path_resolver: ModelPathResolver = Arc::new(move || {
-            installed_model_path(&model_path_app_handle)
+        let (initial_selected_model, _) =
+            selected_model_runtime_state(&app_handle).map_err(|error| error.message)?;
+        let model_identity_app_handle = app_handle.clone();
+        let model_identity_resolver: ModelIdentityResolver = Arc::new(move || {
+            installed_selected_model_identity(&model_identity_app_handle)
                 .map_err(|_| AiEngineError::model_not_installed())
         });
         let module_paths = BackendModulePaths::resolve(&app_handle);
@@ -881,34 +886,34 @@ impl LocalAiState {
             });
 
         Self::new_with_dependencies_for_model(
-            model_path_resolver,
+            model_identity_resolver,
             status_emitter,
             backend_factory,
             LocalAiRuntimeConfig::default(),
-            initial_model_id,
+            initial_selected_model.identity(),
         )
     }
 
     /** Creates a new instance of the local AI state with the specified dependencies.
      *
      * # Parameters
-     * - `model_path_resolver`: A resolver for the model path.
+     * - `model_identity_resolver`: A resolver for the selected installed model identity.
      * - `status_emitter`: A callback for emitting runtime status updates.
      * - `backend_factory`: A factory for creating the inference backend.
      * - `config`: The runtime configuration for the local AI.
-     * - `initial_model_id`: The ID of the initial LLM to use.
+     * - `initial_model_identity`: The identity of the initial LLM to use.
      *
      * # Returns
      * The created `LocalAiState` instance, or an error if the worker thread could not be started.
      */
     fn new_with_dependencies_for_model(
-        model_path_resolver: ModelPathResolver,
+        model_identity_resolver: ModelIdentityResolver,
         status_emitter: RuntimeStatusEmitter,
         backend_factory: InferenceBackendFactory,
         config: LocalAiRuntimeConfig,
-        initial_model_id: String,
+        initial_model_identity: LocalModelIdentity,
     ) -> Result<Self, String> {
-        let model_available = model_path_resolver().is_ok();
+        let model_available = model_identity_resolver().is_ok();
         let shared = Arc::new(RuntimeShared {
             info: Mutex::new(LocalAiRuntimeInfo {
                 status: if model_available {
@@ -916,7 +921,8 @@ impl LocalAiState {
                 } else {
                     LocalAiRuntimeStatus::Unavailable
                 },
-                model_id: initial_model_id,
+                model_id: initial_model_identity.model_id,
+                model_revision: initial_model_identity.model_revision,
                 active_request_id: None,
                 queued_request_count: 0,
                 loaded_at: None,
@@ -932,7 +938,7 @@ impl LocalAiState {
             model_available: AtomicBool::new(model_available),
             runtime_started: AtomicBool::new(false),
             hardware_acceleration_enabled: AtomicBool::new(true),
-            model_path_resolver,
+            model_identity_resolver,
             status_emitter,
         });
 
@@ -1028,6 +1034,12 @@ impl LocalAiState {
             return Err(AiEngineError::model_not_installed());
         }
 
+        let runtime_info = self.shared.snapshot();
+        let model_identity = LocalModelIdentity {
+            model_id: runtime_info.model_id,
+            model_revision: runtime_info.model_revision,
+        };
+
         if request.maximum_output_tokens == 0 || request.maximum_output_tokens > MAX_OUTPUT_TOKENS {
             return Err(AiEngineError::new(
                 "invalid_request",
@@ -1055,6 +1067,7 @@ impl LocalAiState {
         let (result_sender, result_receiver) = oneshot::channel();
         let queued = QueuedRequest {
             request,
+            model_identity: model_identity.clone(),
             cancellation: cancellation.clone(),
             event_sender: event_sender.clone(),
             result_sender,
@@ -1075,6 +1088,7 @@ impl LocalAiState {
                 self.shared.runtime_started.store(true, Ordering::Release);
                 Ok(AiRequestHandle {
                     request_id,
+                    model_identity,
                     event_receiver,
                     result_receiver,
                 })
@@ -1204,7 +1218,7 @@ impl LocalAiState {
     }
 
     /** Updates the selected model identity and its runtime availability. */
-    pub(crate) fn set_selected_model(&self, model_id: &str, available: bool) {
+    pub(crate) fn set_selected_model(&self, model_identity: &LocalModelIdentity, available: bool) {
         let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
         self.shared
             .model_available
@@ -1213,7 +1227,8 @@ impl LocalAiState {
             .accepting_requests
             .store(true, Ordering::Release);
         self.shared.update(|info| {
-            info.model_id = model_id.to_string();
+            info.model_id = model_identity.model_id.clone();
+            info.model_revision = model_identity.model_revision.clone();
             info.status = if available {
                 LocalAiRuntimeStatus::Unloaded
             } else {
@@ -1262,6 +1277,7 @@ impl Drop for LocalAiState {
 
 pub(crate) struct AiRequestHandle {
     pub request_id: String,
+    pub model_identity: LocalModelIdentity,
     #[allow(dead_code)]
     pub event_receiver: tokio_mpsc::UnboundedReceiver<AiGenerationEvent>,
     result_receiver: oneshot::Receiver<Result<AiGenerationResult, AiEngineError>>,
@@ -1361,6 +1377,7 @@ fn run_worker(
     idle_unload_timeout: Duration,
 ) {
     let mut backend: Option<Box<dyn InferenceBackend>> = None;
+    let mut loaded_model_identity: Option<LocalModelIdentity> = None;
     let mut backend_factory = Some(backend_factory);
     let mut backend_initialization_error: Option<AiEngineError> = None;
 
@@ -1373,7 +1390,7 @@ fn run_worker(
             match receiver.recv_timeout(idle_unload_timeout) {
                 Ok(message) => message,
                 Err(RecvTimeoutError::Timeout) => {
-                    unload_model(&shared, &mut backend);
+                    unload_model(&shared, &mut backend, &mut loaded_model_identity);
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -1404,16 +1421,17 @@ fn run_worker(
                 process_request(
                     &shared,
                     &mut backend,
+                    &mut loaded_model_identity,
                     backend_initialization_error.as_ref(),
                     queued,
                 );
             }
             WorkerMessage::Unload { acknowledgement } => {
-                unload_model(&shared, &mut backend);
+                unload_model(&shared, &mut backend, &mut loaded_model_identity);
                 let _ = acknowledgement.send(Ok(()));
             }
             WorkerMessage::Shutdown => {
-                unload_model(&shared, &mut backend);
+                unload_model(&shared, &mut backend, &mut loaded_model_identity);
                 break;
             }
         }
@@ -1432,6 +1450,7 @@ fn run_worker(
 fn process_request(
     shared: &RuntimeShared,
     backend: &mut Option<Box<dyn InferenceBackend>>,
+    loaded_model_identity: &mut Option<LocalModelIdentity>,
     backend_initialization_error: Option<&AiEngineError>,
     queued: QueuedRequest,
 ) {
@@ -1455,6 +1474,11 @@ fn process_request(
     let load_started_at = Instant::now();
     let mut load_duration_ms = 0;
 
+    if backend.is_model_loaded() && loaded_model_identity.as_ref() != Some(&queued.model_identity) {
+        finish_error(shared, queued, model_selection_changed_error());
+        return;
+    }
+
     // load the model if it is not already loaded
     if !backend.is_model_loaded() {
         shared.update(|info| {
@@ -1466,16 +1490,22 @@ fn process_request(
             request_id: request_id.clone(),
         });
 
-        let model_path = match resolve_model_path(shared) {
-            Ok(model_path) => model_path,
+        let selected_model = match resolve_model_identity(shared) {
+            Ok(identity) => identity,
             Err(error) => {
                 finish_error(shared, queued, error);
                 return;
             }
         };
 
-        match backend.load_model(&model_path) {
+        if selected_model.identity() != queued.model_identity {
+            finish_error(shared, queued, model_selection_changed_error());
+            return;
+        }
+
+        match backend.load_model(&selected_model.model_path) {
             Ok(()) => {
+                *loaded_model_identity = Some(selected_model.identity());
                 load_duration_ms = duration_millis(load_started_at.elapsed());
                 let (compute_backend, compute_device) = backend.compute_selection();
                 tracing::info!(
@@ -1528,23 +1558,31 @@ fn process_request(
 }
 
 /**
- * Resolves the path of the installed local AI model.
+ * Resolves the complete identity of the installed selected local AI model.
  *
  * # Arguments
  * - `shared` - The shared runtime state.
  *
  * # Returns
- * The installed model path, or an `AiEngineError` when the model is unavailable.
+ * The selected model identity, or an `AiEngineError` when the model is unavailable.
  */
-fn resolve_model_path(shared: &RuntimeShared) -> Result<PathBuf, AiEngineError> {
+fn resolve_model_identity(shared: &RuntimeShared) -> Result<SelectedModelIdentity, AiEngineError> {
     if !shared.model_available.load(Ordering::Acquire) {
         return Err(AiEngineError::model_not_installed());
     }
 
-    (shared.model_path_resolver)().map_err(|_| {
+    (shared.model_identity_resolver)().map_err(|_| {
         shared.model_available.store(false, Ordering::Release);
         AiEngineError::model_not_installed()
     })
+}
+
+fn model_selection_changed_error() -> AiEngineError {
+    AiEngineError::new(
+        "model_selection_changed",
+        "The selected local AI model changed before the request could start.",
+        true,
+    )
 }
 
 /**
@@ -1969,11 +2007,16 @@ fn finish_error(shared: &RuntimeShared, queued: QueuedRequest, error: AiEngineEr
  * - `shared` - The shared runtime state.
  * - `backend` - The backend that owns the model to be unloaded.
  */
-fn unload_model(shared: &RuntimeShared, backend: &mut Option<Box<dyn InferenceBackend>>) {
+fn unload_model(
+    shared: &RuntimeShared,
+    backend: &mut Option<Box<dyn InferenceBackend>>,
+    loaded_model_identity: &mut Option<LocalModelIdentity>,
+) {
     if !backend
         .as_ref()
         .is_some_and(|backend| backend.is_model_loaded())
     {
+        *loaded_model_identity = None;
         shared.update(|info| {
             info.status = if shared.model_available.load(Ordering::Acquire) {
                 LocalAiRuntimeStatus::Unloaded
@@ -1994,6 +2037,7 @@ fn unload_model(shared: &RuntimeShared, backend: &mut Option<Box<dyn InferenceBa
     if let Some(backend) = backend.as_deref_mut() {
         backend.unload_model();
     }
+    *loaded_model_identity = None;
 
     shared.update(|info| {
         info.status = if shared.model_available.load(Ordering::Acquire) {

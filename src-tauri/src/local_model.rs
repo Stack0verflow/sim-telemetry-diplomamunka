@@ -56,17 +56,33 @@ pub(crate) struct ModelDescriptor {
     pub notice_text: &'static str,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalModelIdentity {
-    pub model_id: &'static str,
-    pub source_revision: &'static str,
+    pub model_id: String,
+    pub model_revision: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SelectedModelIdentity {
+    pub model_id: String,
+    pub model_revision: String,
+    pub model_path: PathBuf,
+}
+
+impl SelectedModelIdentity {
+    pub(crate) fn identity(&self) -> LocalModelIdentity {
+        LocalModelIdentity {
+            model_id: self.model_id.clone(),
+            model_revision: self.model_revision.clone(),
+        }
+    }
 }
 
 impl ModelDescriptor {
     pub(crate) fn identity(&self) -> LocalModelIdentity {
         LocalModelIdentity {
-            model_id: self.id,
-            source_revision: self.source_revision,
+            model_id: self.id.to_string(),
+            model_revision: self.source_revision.to_string(),
         }
     }
 }
@@ -463,10 +479,8 @@ pub async fn set_local_model_installation_base(
     )?;
 
     let catalog = build_model_catalog_info(&app_handle, state.inner())?;
-    let selected_installed = catalog.models.iter().any(|model| {
-        model.model_id == catalog.selected_model_id && model.status == LocalModelStatus::Installed
-    });
-    ai_state.set_selected_model(&catalog.selected_model_id, selected_installed);
+    let (selected_identity, selected_installed) = selected_model_runtime_state(&app_handle)?;
+    ai_state.set_selected_model(&selected_identity.identity(), selected_installed);
 
     Ok(catalog)
 }
@@ -507,12 +521,13 @@ pub async fn uninstall_local_model(
 
     if let Err(error) = remove_managed_artifacts(&paths) {
         if is_selected {
-            ai_state.set_selected_model(model.id, installed_model_path(&app_handle).is_ok());
+            let (identity, available) = model_runtime_state(&app_handle, model)?;
+            ai_state.set_selected_model(&identity.identity(), available);
         }
         return Err(error);
     }
     if is_selected {
-        ai_state.set_selected_model(model.id, false);
+        ai_state.set_selected_model(&model.identity(), false);
     }
 
     tracing::info!(model_id = model.id, "Local AI model uninstalled");
@@ -599,7 +614,10 @@ pub async fn install_local_model(
 
     let info = build_model_info(&app_handle, state.inner(), model)?;
     if selected_model(&app_handle)?.id == model.id {
-        ai_state.set_selected_model(model.id, info.status == LocalModelStatus::Installed);
+        ai_state.set_selected_model(
+            &model.identity(),
+            info.status == LocalModelStatus::Installed,
+        );
     }
 
     tracing::info!(
@@ -630,15 +648,14 @@ pub async fn select_local_model(
         return build_model_catalog_info(&app_handle, state.inner());
     }
 
-    let target_info = build_model_info(&app_handle, state.inner(), model)?;
-    if target_info.status != LocalModelStatus::Installed {
+    let (target_identity, target_available) = model_runtime_state(&app_handle, model)?;
+    if !target_available {
         return Err(ModelManagerError::new(
             "model_not_installed",
             "Install the local AI model before selecting it",
         ));
     }
-    let previous_available = build_model_info(&app_handle, state.inner(), previous_model)?.status
-        == LocalModelStatus::Installed;
+    let (previous_identity, previous_available) = model_runtime_state(&app_handle, previous_model)?;
 
     ai_state
         .unload_if_idle()
@@ -651,29 +668,61 @@ pub async fn select_local_model(
         |preference| preference.selected_model_id = model.id.to_string(),
     );
     if let Err(error) = preference_result {
-        ai_state.set_selected_model(previous_model.id, previous_available);
+        ai_state.set_selected_model(&previous_identity.identity(), previous_available);
         return Err(error);
     }
 
-    ai_state.set_selected_model(model.id, true);
+    let (persisted_identity, persisted_available) = match selected_model_runtime_state(&app_handle)
+    {
+        Ok(state) => state,
+        Err(error) => {
+            ai_state.set_selected_model(&target_identity.identity(), false);
+            return Err(error);
+        }
+    };
+    ai_state.set_selected_model(&persisted_identity.identity(), persisted_available);
     tracing::info!(model_id = model.id, "Local AI model selected");
 
     build_model_catalog_info(&app_handle, state.inner())
 }
 
-/** Returns the path to the installed local AI model. */
-pub(crate) fn installed_model_path(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
+/** Returns one catalogue model's runtime identity and current availability. */
+fn model_runtime_state(
+    app_handle: &AppHandle,
+    model: &'static ModelDescriptor,
+) -> Result<(SelectedModelIdentity, bool), ModelManagerError> {
     let state = app_handle.state::<LocalModelState>();
-    let model = selected_model(app_handle)?;
     let info = build_model_info(app_handle, state.inner(), model)?;
-    if info.status != LocalModelStatus::Installed {
+    Ok((
+        SelectedModelIdentity {
+            model_id: model.id.to_string(),
+            model_revision: model.source_revision.to_string(),
+            model_path: PathBuf::from(info.model_path),
+        },
+        info.status == LocalModelStatus::Installed,
+    ))
+}
+
+/** Returns the selected model's runtime identity and current availability. */
+pub(crate) fn selected_model_runtime_state(
+    app_handle: &AppHandle,
+) -> Result<(SelectedModelIdentity, bool), ModelManagerError> {
+    model_runtime_state(app_handle, selected_model(app_handle)?)
+}
+
+/** Resolves the complete identity of the currently selected installed model. */
+pub(crate) fn installed_selected_model_identity(
+    app_handle: &AppHandle,
+) -> Result<SelectedModelIdentity, ModelManagerError> {
+    let (identity, available) = selected_model_runtime_state(app_handle)?;
+    if !available {
         return Err(ModelManagerError::new(
             "model_not_installed",
             "The local AI model is not installed",
         ));
     }
 
-    Ok(PathBuf::from(info.model_path))
+    Ok(identity)
 }
 
 /** Returns the default installation base directory for the local AI model. */

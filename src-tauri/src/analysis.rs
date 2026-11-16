@@ -498,6 +498,8 @@ where
             &job.session_id,
             &job.generation_id,
             &runtime_request_id,
+            &request_handle.model_identity.model_id,
+            &request_handle.model_identity.model_revision,
         )?
     };
 
@@ -1334,7 +1336,15 @@ mod tests {
             "2026-01-04",
         )
         .unwrap();
-        set_session_ai_runtime_request(&conn, "session-1", "generation-1", "request-1").unwrap();
+        set_session_ai_runtime_request(
+            &conn,
+            "session-1",
+            "generation-1",
+            "request-1",
+            "model-1",
+            "revision-1",
+        )
+        .unwrap();
 
         let (session, request_id) = queue_session_reanalysis(&mut conn, "session-1").unwrap();
         assert_eq!(session.analysis_status, "queued");
@@ -1369,8 +1379,8 @@ mod tests {
         assert!(prepare_retry_session_ai_analysis_job(
             &conn,
             "session-1",
-            default_model.model_id,
-            default_model.source_revision,
+            &default_model.model_id,
+            &default_model.model_revision,
         )
         .is_err());
 
@@ -1382,8 +1392,8 @@ mod tests {
         let job = prepare_retry_session_ai_analysis_job(
             &conn,
             "session-1",
-            default_model.model_id,
-            default_model.source_revision,
+            &default_model.model_id,
+            &default_model.model_revision,
         )
         .unwrap();
         assert_eq!(job.session_id, "session-1");
@@ -1416,8 +1426,8 @@ mod tests {
         let unavailable_job = prepare_retry_session_ai_analysis_job(
             &conn,
             "session-2",
-            default_model.model_id,
-            default_model.source_revision,
+            &default_model.model_id,
+            &default_model.model_revision,
         )
         .unwrap();
         assert_eq!(unavailable_job.session_id, "session-2");
@@ -1451,16 +1461,16 @@ mod tests {
         assert!(prepare_retry_session_ai_analysis_job(
             &conn,
             "session-3",
-            default_model.model_id,
-            default_model.source_revision,
+            &default_model.model_id,
+            &default_model.model_revision,
         )
         .unwrap_err()
         .contains("must have completed deterministic analysis"));
         assert!(prepare_retry_session_ai_analysis_job(
             &conn,
             "missing",
-            default_model.model_id,
-            default_model.source_revision,
+            &default_model.model_id,
+            &default_model.model_revision,
         )
         .is_err());
     }

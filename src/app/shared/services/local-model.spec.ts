@@ -55,6 +55,7 @@ describe('LocalModel', () => {
     const runtimeInfo: LocalAiRuntimeInfo = {
         status: 'unloaded',
         modelId: modelInfo.model_id,
+        modelRevision: modelInfo.source_revision,
         activeRequestId: null,
         queuedRequestCount: 0,
         loadedAt: null,

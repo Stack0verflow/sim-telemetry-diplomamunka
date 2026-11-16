@@ -69,6 +69,7 @@ export interface AiEngineError {
 export interface LocalAiRuntimeInfo {
     status: LocalAiRuntimeStatus;
     modelId: string;
+    modelRevision: string;
     activeRequestId: string | null;
     queuedRequestCount: number;
     loadedAt: string | null;

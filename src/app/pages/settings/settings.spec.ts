@@ -106,6 +106,7 @@ describe('Settings', () => {
     const unloadedRuntime: LocalAiRuntimeInfo = {
         status: 'unloaded',
         modelId: notInstalledModel.model_id,
+        modelRevision: notInstalledModel.source_revision,
         activeRequestId: null,
         queuedRequestCount: 0,
         loadedAt: null,

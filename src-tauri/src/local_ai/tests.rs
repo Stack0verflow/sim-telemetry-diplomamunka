@@ -27,6 +27,22 @@ use crate::training::{
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 const TEST_MODEL_ID: &str = "test-model";
+const TEST_MODEL_REVISION: &str = "test-revision";
+
+fn test_model_identity() -> LocalModelIdentity {
+    LocalModelIdentity {
+        model_id: TEST_MODEL_ID.to_string(),
+        model_revision: TEST_MODEL_REVISION.to_string(),
+    }
+}
+
+fn selected_test_model() -> SelectedModelIdentity {
+    SelectedModelIdentity {
+        model_id: TEST_MODEL_ID.to_string(),
+        model_revision: TEST_MODEL_REVISION.to_string(),
+        model_path: PathBuf::from("mock-model.gguf"),
+    }
+}
 
 #[derive(Clone)]
 pub(crate) enum MockAction {
@@ -41,6 +57,10 @@ struct MockBackendState {
     load_results: VecDeque<Result<(), AiEngineError>>,
     actions: VecDeque<MockAction>,
     load_calls: usize,
+    loaded_model_paths: Vec<PathBuf>,
+    lifecycle_events: Vec<String>,
+    loaded_model_count: usize,
+    maximum_loaded_model_count: usize,
     generation_order: Vec<String>,
     unload_calls: usize,
     active_generations: usize,
@@ -62,6 +82,9 @@ pub(crate) struct MockRequestSnapshot {
 #[derive(Debug, Clone)]
 struct MockBackendSnapshot {
     load_calls: usize,
+    loaded_model_paths: Vec<PathBuf>,
+    lifecycle_events: Vec<String>,
+    maximum_loaded_model_count: usize,
     generation_order: Vec<String>,
     unload_calls: usize,
     maximum_active_generations: usize,
@@ -95,6 +118,9 @@ impl MockBackendControl {
         let state = lock_unpoisoned(&self.state);
         MockBackendSnapshot {
             load_calls: state.load_calls,
+            loaded_model_paths: state.loaded_model_paths.clone(),
+            lifecycle_events: state.lifecycle_events.clone(),
+            maximum_loaded_model_count: state.maximum_loaded_model_count,
             generation_order: state.generation_order.clone(),
             unload_calls: state.unload_calls,
             maximum_active_generations: state.maximum_active_generations,
@@ -196,11 +222,21 @@ impl InferenceBackend for MockInferenceBackend {
     }
 
     /** Loads the model from the specified path. */
-    fn load_model(&mut self, _model_path: &Path) -> Result<(), AiEngineError> {
+    fn load_model(&mut self, model_path: &Path) -> Result<(), AiEngineError> {
         let result = {
             let mut state = lock_unpoisoned(&self.control.state);
             state.load_calls += 1;
             let result = state.load_results.pop_front().unwrap_or(Ok(()));
+            if result.is_ok() {
+                state.loaded_model_paths.push(model_path.to_path_buf());
+                state
+                    .lifecycle_events
+                    .push(format!("load:{}", model_path.display()));
+                state.loaded_model_count += 1;
+                state.maximum_loaded_model_count = state
+                    .maximum_loaded_model_count
+                    .max(state.loaded_model_count);
+            }
             self.control.changed.notify_all();
             result
         };
@@ -309,6 +345,8 @@ impl InferenceBackend for MockInferenceBackend {
         let mut state = lock_unpoisoned(&self.control.state);
         state.unloaded_while_generating |= state.active_generations > 0;
         state.unload_calls += 1;
+        state.lifecycle_events.push("unload".to_string());
+        state.loaded_model_count = state.loaded_model_count.saturating_sub(1);
         self.model_loaded = false;
         self.control.changed.notify_all();
     }
@@ -325,12 +363,27 @@ fn test_runtime(
     model_available: bool,
     config: LocalAiRuntimeConfig,
 ) -> TestRuntime {
-    let model_path_resolver: ModelPathResolver = if model_available {
-        Arc::new(|| Ok(PathBuf::from("mock-model.gguf")))
+    let model_identity_resolver: ModelIdentityResolver = if model_available {
+        Arc::new(|| Ok(selected_test_model()))
     } else {
         Arc::new(|| Err(AiEngineError::model_not_installed()))
     };
 
+    test_runtime_with_resolver(
+        control,
+        model_identity_resolver,
+        test_model_identity(),
+        config,
+    )
+}
+
+/** Creates a new test runtime with the specified given initial model identity. */
+fn test_runtime_with_resolver(
+    control: Arc<MockBackendControl>,
+    model_identity_resolver: ModelIdentityResolver,
+    initial_model_identity: LocalModelIdentity,
+    config: LocalAiRuntimeConfig,
+) -> TestRuntime {
     let statuses = Arc::new(Mutex::new(Vec::new()));
     let emitted_statuses = Arc::clone(&statuses);
     let status_emitter: RuntimeStatusEmitter = Arc::new(move |status| {
@@ -342,11 +395,11 @@ fn test_runtime(
     });
 
     let runtime = LocalAiState::new_with_dependencies_for_model(
-        model_path_resolver,
+        model_identity_resolver,
         status_emitter,
         backend_factory,
         config,
-        TEST_MODEL_ID.to_string(),
+        initial_model_identity,
     )
     .expect("test runtime should start");
 
@@ -628,7 +681,7 @@ async fn hardware_acceleration_cannot_change_after_a_request_is_accepted() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() {
-    let model_path_resolver: ModelPathResolver = Arc::new(|| Ok(PathBuf::from("mock-model.gguf")));
+    let model_identity_resolver: ModelIdentityResolver = Arc::new(|| Ok(selected_test_model()));
     let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
     let control =
         MockBackendControl::scripted([Ok(())], [MockAction::Succeed(vec!["done".to_string()])]);
@@ -639,11 +692,11 @@ async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() 
         Ok(Box::new(MockInferenceBackend::new(control)) as Box<dyn InferenceBackend>)
     });
     let runtime = LocalAiState::new_with_dependencies_for_model(
-        model_path_resolver,
+        model_identity_resolver,
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
-        TEST_MODEL_ID.to_string(),
+        test_model_identity(),
     )
     .unwrap();
 
@@ -1998,6 +2051,8 @@ async fn training_personalization_completes_without_holding_the_database_mutex()
         .unwrap()
         .unwrap();
     assert_eq!(enhancement.status, TrainingPlanAiStatus::Completed);
+    assert_eq!(enhancement.provenance.model_id, TEST_MODEL_ID);
+    assert_eq!(enhancement.provenance.model_revision, TEST_MODEL_REVISION);
     assert_eq!(
         enhancement.output.unwrap().plan_name,
         "Personalized braking plan"
@@ -2157,6 +2212,8 @@ async fn session_interpretation_completes_without_holding_the_database_mutex() {
         .unwrap()
         .unwrap();
     assert_eq!(analysis.status, SessionAiAnalysisStatus::Completed);
+    assert_eq!(analysis.provenance.model_id, TEST_MODEL_ID);
+    assert_eq!(analysis.provenance.model_revision, TEST_MODEL_REVISION);
 
     let output = analysis.output.unwrap();
     assert_eq!(output.main_strengths, ["Stable exits"]);
@@ -2694,7 +2751,8 @@ async fn cancel_all_finishes_requests_before_unloading_and_blocks_submissions() 
     );
     assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
 
-    test.runtime.set_selected_model(TEST_MODEL_ID, false);
+    test.runtime
+        .set_selected_model(&test_model_identity(), false);
     assert_eq!(
         test.runtime.runtime_info().status,
         LocalAiRuntimeStatus::Unavailable
@@ -2708,34 +2766,121 @@ async fn cancel_all_finishes_requests_before_unloading_and_blocks_submissions() 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn idle_model_handoff_unloads_updates_identity_and_reenables_requests() {
     let control = MockBackendControl::scripted(
-        [Ok(()), Ok(())],
+        [Ok(()), Ok(()), Ok(())],
         [
-            MockAction::Succeed(vec!["first".to_string()]),
-            MockAction::Succeed(vec!["second".to_string()]),
+            MockAction::Succeed(vec!["4b".to_string()]),
+            MockAction::Succeed(vec!["2b".to_string()]),
+            MockAction::Succeed(vec!["9b".to_string()]),
         ],
     );
-    let test = test_runtime(
+    let model_4b = SelectedModelIdentity {
+        model_id: "qwen3.5-4b-q4-k-m".to_string(),
+        model_revision: "4b-revision".to_string(),
+        model_path: PathBuf::from("qwen-4b.gguf"),
+    };
+    let model_2b = SelectedModelIdentity {
+        model_id: "qwen3.5-2b-q4-k-m".to_string(),
+        model_revision: "2b-revision".to_string(),
+        model_path: PathBuf::from("qwen-2b.gguf"),
+    };
+    let model_9b = SelectedModelIdentity {
+        model_id: "qwen3.5-9b-q4-k-m".to_string(),
+        model_revision: "9b-revision".to_string(),
+        model_path: PathBuf::from("qwen-9b.gguf"),
+    };
+    let selected_model = Arc::new(Mutex::new(model_4b.clone()));
+    let resolver_model = Arc::clone(&selected_model);
+    let model_identity_resolver: ModelIdentityResolver =
+        Arc::new(move || Ok(lock_unpoisoned(&resolver_model).clone()));
+    let test = test_runtime_with_resolver(
         Arc::clone(&control),
-        true,
+        model_identity_resolver,
+        model_4b.identity(),
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
     );
 
-    assert!(result(test.runtime.submit(request("first")).unwrap())
-        .await
-        .is_ok());
+    let request_4b = test.runtime.submit(request("4b")).unwrap();
+    assert_eq!(request_4b.model_identity, model_4b.identity());
+    assert!(result(request_4b).await.is_ok());
     test.runtime.unload_if_idle().await.unwrap();
     assert_eq!(control.snapshot().unload_calls, 1);
     assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
 
-    test.runtime.set_selected_model("qwen3.5-9b-q4-k-m", true);
-    assert_eq!(test.runtime.runtime_info().model_id, "qwen3.5-9b-q4-k-m");
+    *lock_unpoisoned(&selected_model) = model_2b.clone();
+    test.runtime.set_selected_model(&model_2b.identity(), true);
+    let request_2b = test.runtime.submit(request("2b")).unwrap();
+    assert_eq!(request_2b.model_identity, model_2b.identity());
+    assert!(result(request_2b).await.is_ok());
+
+    test.runtime.unload_if_idle().await.unwrap();
+    *lock_unpoisoned(&selected_model) = model_9b.clone();
+    test.runtime.set_selected_model(&model_9b.identity(), true);
+    let request_9b = test.runtime.submit(request("9b")).unwrap();
+    assert_eq!(request_9b.model_identity, model_9b.identity());
+    assert!(result(request_9b).await.is_ok());
+
+    let runtime_info = test.runtime.runtime_info();
+    assert_eq!(runtime_info.model_id, model_9b.model_id);
+    assert_eq!(runtime_info.model_revision, model_9b.model_revision);
+    assert_eq!(runtime_info.status, LocalAiRuntimeStatus::Ready);
+
+    let snapshot = control.snapshot();
     assert_eq!(
-        test.runtime.runtime_info().status,
-        LocalAiRuntimeStatus::Unloaded
+        snapshot.loaded_model_paths,
+        [
+            model_4b.model_path.clone(),
+            model_2b.model_path.clone(),
+            model_9b.model_path.clone(),
+        ]
     );
-    assert!(result(test.runtime.submit(request("second")).unwrap())
-        .await
-        .is_ok());
+    assert_eq!(
+        snapshot.lifecycle_events,
+        [
+            format!("load:{}", model_4b.model_path.display()),
+            "unload".to_string(),
+            format!("load:{}", model_2b.model_path.display()),
+            "unload".to_string(),
+            format!("load:{}", model_9b.model_path.display()),
+        ]
+    );
+    assert_eq!(snapshot.maximum_loaded_model_count, 1);
+    let statuses = lock_unpoisoned(&test.statuses);
+    assert!(statuses.iter().any(|status| {
+        status.model_id == model_2b.model_id && status.model_revision == model_2b.model_revision
+    }));
+    assert!(statuses.iter().any(|status| {
+        status.model_id == model_9b.model_id && status.model_revision == model_9b.model_revision
+    }));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn request_identity_mismatch_fails_before_loading_a_model() {
+    let control = MockBackendControl::scripted([], []);
+    let resolved_model = SelectedModelIdentity {
+        model_id: "resolved-model".to_string(),
+        model_revision: "resolved-revision".to_string(),
+        model_path: PathBuf::from("resolved.gguf"),
+    };
+    let model_identity_resolver: ModelIdentityResolver =
+        Arc::new(move || Ok(resolved_model.clone()));
+    let accepted_model = LocalModelIdentity {
+        model_id: "accepted-model".to_string(),
+        model_revision: "accepted-revision".to_string(),
+    };
+    let test = test_runtime_with_resolver(
+        Arc::clone(&control),
+        model_identity_resolver,
+        accepted_model.clone(),
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    let handle = test.runtime.submit(request("mismatch")).unwrap();
+    assert_eq!(handle.model_identity, accepted_model);
+    assert_eq!(
+        result(handle).await.unwrap_err().code,
+        "model_selection_changed"
+    );
+    assert_eq!(control.snapshot().load_calls, 0);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2835,16 +2980,16 @@ async fn dropping_the_runtime_unloads_the_loaded_model_once() {
 
 #[test]
 fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
-    let model_path_resolver: ModelPathResolver = Arc::new(|| Ok(PathBuf::from("mock-model.gguf")));
+    let model_identity_resolver: ModelIdentityResolver = Arc::new(|| Ok(selected_test_model()));
     let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
     let backend_factory: InferenceBackendFactory =
         Box::new(|_| Err(AiEngineError::model_load_failed()));
     let runtime = LocalAiState::new_with_dependencies_for_model(
-        model_path_resolver,
+        model_identity_resolver,
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
-        TEST_MODEL_ID.to_string(),
+        test_model_identity(),
     )
     .unwrap();
     let tokio_runtime = tokio::runtime::Runtime::new().unwrap();

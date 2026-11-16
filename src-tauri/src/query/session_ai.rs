@@ -13,7 +13,9 @@ pub fn get_session_ai_analysis(
     state: &AppState,
     session_id: String,
 ) -> Result<Option<SessionAiAnalysis>, String> {
-    let conn = state.db_connection.lock()
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
     get_session_ai_analysis_by_id(&conn, &session_id)
 }
@@ -126,11 +128,20 @@ pub(crate) fn set_session_ai_runtime_request(
     session_id: &str,
     generation_id: &str,
     runtime_request_id: &str,
+    model_id: &str,
+    model_revision: &str,
 ) -> Result<bool, String> {
     conn.execute(
-        "UPDATE session_ai_analyses SET runtime_request_id = ?3
+        "UPDATE session_ai_analyses
+         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5
          WHERE session_id = ?1 AND generation_id = ?2 AND status = 'pending'",
-        params![session_id, generation_id, runtime_request_id],
+        params![
+            session_id,
+            generation_id,
+            runtime_request_id,
+            model_id,
+            model_revision
+        ],
     )
     .map(|updated| updated == 1)
     .map_err(|e| e.to_string())
@@ -157,8 +168,7 @@ pub(crate) fn complete_session_ai_analysis(
     generation_id: &str,
     completion: SessionAiCompletion<'_>,
 ) -> Result<bool, String> {
-    let output_json = serde_json::to_string(completion.output)
-        .map_err(|e| e.to_string())?;
+    let output_json = serde_json::to_string(completion.output).map_err(|e| e.to_string())?;
     let latency_ms = sql_i64(completion.latency_ms);
     let load_duration_ms = sql_i64(completion.load_duration_ms);
     let generation_duration_ms = sql_i64(completion.generation_duration_ms);
@@ -197,7 +207,10 @@ pub(crate) fn fail_session_ai_analysis(
     completed_at: &str,
     latency_ms: Option<u64>,
 ) -> Result<bool, String> {
-    if !matches!(status, SessionAiAnalysisStatus::Failed | SessionAiAnalysisStatus::NotAvailable) {
+    if !matches!(
+        status,
+        SessionAiAnalysisStatus::Failed | SessionAiAnalysisStatus::NotAvailable
+    ) {
         return Err("Session AI analysis failures must use a failure status".to_string());
     }
 
@@ -261,8 +274,7 @@ fn invalid_stored_ai_value(index: usize, message: String) -> rusqlite::Error {
 fn optional_u64(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u64>> {
     row.get::<_, Option<i64>>(index)?
         .map(|value| {
-            u64::try_from(value)
-                .map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+            u64::try_from(value).map_err(|e| invalid_stored_ai_value(index, e.to_string()))
         })
         .transpose()
 }
@@ -271,8 +283,7 @@ fn optional_u64(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u64>> {
 fn optional_u32(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u32>> {
     row.get::<_, Option<i64>>(index)?
         .map(|value| {
-            u32::try_from(value)
-                .map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+            u32::try_from(value).map_err(|e| invalid_stored_ai_value(index, e.to_string()))
         })
         .transpose()
 }
@@ -323,14 +334,18 @@ mod tests {
             &connection,
             "session-1",
             "stale",
-            "request-stale"
+            "request-stale",
+            "stale-model",
+            "stale-revision",
         )
         .unwrap());
         assert!(set_session_ai_runtime_request(
             &connection,
             "session-1",
             "generation-1",
-            "request-1"
+            "request-1",
+            "accepted-model",
+            "accepted-revision",
         )
         .unwrap());
         let stale_error = AiErrorDetails {
@@ -390,8 +405,8 @@ mod tests {
         assert_eq!(
             stored.provenance,
             AiProvenance {
-                model_id: "model-1".into(),
-                model_revision: "revision-1".into(),
+                model_id: "accepted-model".into(),
+                model_revision: "accepted-revision".into(),
                 prompt_version: "analysis.v1".into(),
                 requested_at: "2026-01-04".into(),
                 completed_at: Some("2026-01-05".into()),
@@ -418,8 +433,15 @@ mod tests {
             "2026-01-04",
         )
         .unwrap();
-        set_session_ai_runtime_request(&connection, "session-1", "generation-1", "request-1")
-            .unwrap();
+        set_session_ai_runtime_request(
+            &connection,
+            "session-1",
+            "generation-1",
+            "request-1",
+            "model-1",
+            "revision-1",
+        )
+        .unwrap();
 
         assert_eq!(
             clear_session_ai_analysis(&connection, "session-1").unwrap(),

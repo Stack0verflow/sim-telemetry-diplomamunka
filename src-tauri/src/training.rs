@@ -162,6 +162,8 @@ where
             &job.training_plan_id,
             &job.generation_id,
             &runtime_request_id,
+            &request_handle.model_identity.model_id,
+            &request_handle.model_identity.model_revision,
         )?
     };
 
@@ -850,8 +852,8 @@ fn generate_and_save_training_plan(
         &transaction,
         &plan_id,
         &generation_id,
-        model_identity.model_id,
-        model_identity.source_revision,
+        &model_identity.model_id,
+        &model_identity.model_revision,
         TRAINING_PLAN_PROMPT_VERSION,
         &current_time,
     )?;
