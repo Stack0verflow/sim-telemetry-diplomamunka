@@ -29,7 +29,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::local_model::{
-    installed_selected_model_identity, selected_model_runtime_state, LocalModelIdentity,
+    installed_selected_model_identity, selected_model_runtime_state, ModelProvenance,
     SelectedModelIdentity,
 };
 
@@ -286,6 +286,15 @@ pub(crate) enum AiReasoningMode {
     NonThinking,
 }
 
+impl AiReasoningMode {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Thinking => "thinking",
+            Self::NonThinking => "non_thinking",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 /**
  * Represents the response format of an AI generation request.
@@ -311,10 +320,32 @@ pub(crate) struct AiGenerationRequest {
     request_id: String,
     #[allow(dead_code)]
     contract: AiPromptContract,
+    execution: Option<AiExecutionContext>,
     messages: Vec<AiMessage>,
     reasoning_mode: AiReasoningMode,
     response_format: AiResponseFormat,
     maximum_output_tokens: u32,
+}
+
+/** Binds a generation request to one immutable model selection and sampling seed. */
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AiExecutionContext {
+    pub expected_model: ModelProvenance,
+    pub sampling_seed: Option<u32>,
+}
+
+impl AiGenerationRequest {
+    pub(crate) fn bind(
+        mut self,
+        expected_model: ModelProvenance,
+        sampling_seed: Option<u32>,
+    ) -> Self {
+        self.execution = Some(AiExecutionContext {
+            expected_model,
+            sampling_seed,
+        });
+        self
+    }
 }
 
 /** Identifies the purpose and version of a prompt contract. */
@@ -327,6 +358,10 @@ pub(crate) struct AiPromptContract {
 #[derive(Debug, Clone)]
 pub(crate) struct AiGenerationResult {
     pub text: String,
+    pub model_provenance: ModelProvenance,
+    pub prompt_version: String,
+    pub reasoning_mode: AiReasoningMode,
+    pub sampling_seed: Option<u32>,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
     pub load_duration_ms: u64,
@@ -796,7 +831,7 @@ pub(crate) enum AiGenerationEvent {
 
 struct QueuedRequest {
     request: AiGenerationRequest,
-    model_identity: LocalModelIdentity,
+    model_provenance: ModelProvenance,
     cancellation: CancellationToken,
     event_sender: tokio_mpsc::UnboundedSender<AiGenerationEvent>,
     result_sender: oneshot::Sender<Result<AiGenerationResult, AiEngineError>>,
@@ -826,6 +861,7 @@ enum WorkerMessage {
  */
 struct RuntimeShared {
     info: Mutex<LocalAiRuntimeInfo>,
+    current_model: Mutex<ModelProvenance>,
     cancellations: Mutex<HashMap<String, CancellationToken>>,
     submission_gate: Mutex<()>,
     accepting_requests: AtomicBool,
@@ -890,7 +926,7 @@ impl LocalAiState {
             status_emitter,
             backend_factory,
             LocalAiRuntimeConfig::default(),
-            initial_selected_model.identity(),
+            initial_selected_model.provenance(),
         )
     }
 
@@ -911,7 +947,7 @@ impl LocalAiState {
         status_emitter: RuntimeStatusEmitter,
         backend_factory: InferenceBackendFactory,
         config: LocalAiRuntimeConfig,
-        initial_model_identity: LocalModelIdentity,
+        initial_model_provenance: ModelProvenance,
     ) -> Result<Self, String> {
         let model_available = model_identity_resolver().is_ok();
         let shared = Arc::new(RuntimeShared {
@@ -921,8 +957,8 @@ impl LocalAiState {
                 } else {
                     LocalAiRuntimeStatus::Unavailable
                 },
-                model_id: initial_model_identity.model_id,
-                model_revision: initial_model_identity.model_revision,
+                model_id: initial_model_provenance.model_id.clone(),
+                model_revision: initial_model_provenance.model_revision.clone(),
                 active_request_id: None,
                 queued_request_count: 0,
                 loaded_at: None,
@@ -932,6 +968,7 @@ impl LocalAiState {
                 compute_device: None,
                 error: None,
             }),
+            current_model: Mutex::new(initial_model_provenance),
             cancellations: Mutex::new(HashMap::new()),
             submission_gate: Mutex::new(()),
             accepting_requests: AtomicBool::new(true),
@@ -966,6 +1003,23 @@ impl LocalAiState {
     /** Returns a snapshot of the current runtime information. */
     pub(crate) fn runtime_info(&self) -> LocalAiRuntimeInfo {
         self.shared.snapshot()
+    }
+
+    /** Returns the immutable model provenance to bind to a complete feature workflow. */
+    pub(crate) fn model_provenance_snapshot(&self) -> Result<ModelProvenance, AiEngineError> {
+        let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
+        if !self.shared.accepting_requests.load(Ordering::Acquire) {
+            return Err(AiEngineError::new(
+                "runtime_busy",
+                "The local AI runtime is temporarily unavailable.",
+                true,
+            ));
+        }
+        if !self.shared.model_available.load(Ordering::Acquire) {
+            return Err(AiEngineError::model_not_installed());
+        }
+
+        Ok(lock_unpoisoned(&self.shared.current_model).clone())
     }
 
     /**
@@ -1034,11 +1088,17 @@ impl LocalAiState {
             return Err(AiEngineError::model_not_installed());
         }
 
-        let runtime_info = self.shared.snapshot();
-        let model_identity = LocalModelIdentity {
-            model_id: runtime_info.model_id,
-            model_revision: runtime_info.model_revision,
-        };
+        let execution = request.execution.clone().ok_or_else(|| {
+            AiEngineError::new(
+                "invalid_request",
+                "The local AI request is not bound to a model selection.",
+                false,
+            )
+        })?;
+        let selected_model = lock_unpoisoned(&self.shared.current_model).clone();
+        if execution.expected_model != selected_model {
+            return Err(model_selection_changed_error());
+        }
 
         if request.maximum_output_tokens == 0 || request.maximum_output_tokens > MAX_OUTPUT_TOKENS {
             return Err(AiEngineError::new(
@@ -1067,7 +1127,7 @@ impl LocalAiState {
         let (result_sender, result_receiver) = oneshot::channel();
         let queued = QueuedRequest {
             request,
-            model_identity: model_identity.clone(),
+            model_provenance: selected_model.clone(),
             cancellation: cancellation.clone(),
             event_sender: event_sender.clone(),
             result_sender,
@@ -1088,7 +1148,7 @@ impl LocalAiState {
                 self.shared.runtime_started.store(true, Ordering::Release);
                 Ok(AiRequestHandle {
                     request_id,
-                    model_identity,
+                    model_provenance: selected_model,
                     event_receiver,
                     result_receiver,
                 })
@@ -1150,6 +1210,7 @@ impl LocalAiState {
      * `Ok(())` if all requests were successfully cancelled and the model was unloaded,
      * or an error if the operation failed.
      */
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) async fn cancel_all_and_unload(&self) -> Result<(), AiEngineError> {
         {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
@@ -1218,8 +1279,9 @@ impl LocalAiState {
     }
 
     /** Updates the selected model identity and its runtime availability. */
-    pub(crate) fn set_selected_model(&self, model_identity: &LocalModelIdentity, available: bool) {
+    pub(crate) fn set_selected_model(&self, provenance: &ModelProvenance, available: bool) {
         let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
+        *lock_unpoisoned(&self.shared.current_model) = provenance.clone();
         self.shared
             .model_available
             .store(available, Ordering::Release);
@@ -1227,8 +1289,8 @@ impl LocalAiState {
             .accepting_requests
             .store(true, Ordering::Release);
         self.shared.update(|info| {
-            info.model_id = model_identity.model_id.clone();
-            info.model_revision = model_identity.model_revision.clone();
+            info.model_id = provenance.model_id.clone();
+            info.model_revision = provenance.model_revision.clone();
             info.status = if available {
                 LocalAiRuntimeStatus::Unloaded
             } else {
@@ -1277,7 +1339,7 @@ impl Drop for LocalAiState {
 
 pub(crate) struct AiRequestHandle {
     pub request_id: String,
-    pub model_identity: LocalModelIdentity,
+    pub model_provenance: ModelProvenance,
     #[allow(dead_code)]
     pub event_receiver: tokio_mpsc::UnboundedReceiver<AiGenerationEvent>,
     result_receiver: oneshot::Receiver<Result<AiGenerationResult, AiEngineError>>,
@@ -1313,7 +1375,8 @@ pub async fn test_local_ai_runtime(
     state: State<'_, LocalAiState>,
 ) -> Result<LocalAiHealthCheckResult, AiEngineError> {
     let started_at = Instant::now();
-    let handle = state.submit(build_health_check_request_v1())?;
+    let expected_model = state.model_provenance_snapshot()?;
+    let handle = state.submit(build_health_check_request_v1().bind(expected_model, None))?;
     let request_id = handle.request_id.clone();
 
     let result = match tokio::time::timeout(HEALTH_CHECK_TIMEOUT, handle.result()).await {
@@ -1377,7 +1440,7 @@ fn run_worker(
     idle_unload_timeout: Duration,
 ) {
     let mut backend: Option<Box<dyn InferenceBackend>> = None;
-    let mut loaded_model_identity: Option<LocalModelIdentity> = None;
+    let mut loaded_model_provenance: Option<ModelProvenance> = None;
     let mut backend_factory = Some(backend_factory);
     let mut backend_initialization_error: Option<AiEngineError> = None;
 
@@ -1390,7 +1453,7 @@ fn run_worker(
             match receiver.recv_timeout(idle_unload_timeout) {
                 Ok(message) => message,
                 Err(RecvTimeoutError::Timeout) => {
-                    unload_model(&shared, &mut backend, &mut loaded_model_identity);
+                    unload_model(&shared, &mut backend, &mut loaded_model_provenance);
                     continue;
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -1421,17 +1484,17 @@ fn run_worker(
                 process_request(
                     &shared,
                     &mut backend,
-                    &mut loaded_model_identity,
+                    &mut loaded_model_provenance,
                     backend_initialization_error.as_ref(),
                     queued,
                 );
             }
             WorkerMessage::Unload { acknowledgement } => {
-                unload_model(&shared, &mut backend, &mut loaded_model_identity);
+                unload_model(&shared, &mut backend, &mut loaded_model_provenance);
                 let _ = acknowledgement.send(Ok(()));
             }
             WorkerMessage::Shutdown => {
-                unload_model(&shared, &mut backend, &mut loaded_model_identity);
+                unload_model(&shared, &mut backend, &mut loaded_model_provenance);
                 break;
             }
         }
@@ -1450,7 +1513,7 @@ fn run_worker(
 fn process_request(
     shared: &RuntimeShared,
     backend: &mut Option<Box<dyn InferenceBackend>>,
-    loaded_model_identity: &mut Option<LocalModelIdentity>,
+    loaded_model_provenance: &mut Option<ModelProvenance>,
     backend_initialization_error: Option<&AiEngineError>,
     queued: QueuedRequest,
 ) {
@@ -1474,7 +1537,9 @@ fn process_request(
     let load_started_at = Instant::now();
     let mut load_duration_ms = 0;
 
-    if backend.is_model_loaded() && loaded_model_identity.as_ref() != Some(&queued.model_identity) {
+    if backend.is_model_loaded()
+        && loaded_model_provenance.as_ref() != Some(&queued.model_provenance)
+    {
         finish_error(shared, queued, model_selection_changed_error());
         return;
     }
@@ -1498,14 +1563,14 @@ fn process_request(
             }
         };
 
-        if selected_model.identity() != queued.model_identity {
+        if selected_model.provenance() != queued.model_provenance {
             finish_error(shared, queued, model_selection_changed_error());
             return;
         }
 
         match backend.load_model(&selected_model.model_path) {
             Ok(()) => {
-                *loaded_model_identity = Some(selected_model.identity());
+                *loaded_model_provenance = Some(selected_model.provenance());
                 load_duration_ms = duration_millis(load_started_at.elapsed());
                 let (compute_backend, compute_device) = backend.compute_selection();
                 tracing::info!(
@@ -1605,6 +1670,13 @@ fn generate(
     cancellation: &CancellationToken,
     event_sender: &tokio_mpsc::UnboundedSender<AiGenerationEvent>,
 ) -> Result<AiGenerationResult, AiEngineError> {
+    let execution = request.execution.as_ref().ok_or_else(|| {
+        AiEngineError::new(
+            "invalid_request",
+            "The local AI request is not bound to a model selection.",
+            false,
+        )
+    })?;
     let prompt = render_qwen_chatml(&request.messages, request.reasoning_mode)?;
     let prompt_tokens = model.vocab().tokenize(prompt.as_bytes(), true, true);
     // validate that the prompt fits within the model's context window
@@ -1699,6 +1771,12 @@ fn generate(
 
     Ok(AiGenerationResult {
         text: final_text,
+        model_provenance: execution.expected_model.clone(),
+        prompt_version: request.contract.version.to_string(),
+        reasoning_mode: request.reasoning_mode,
+        sampling_seed: (!uses_greedy_structured_sampling(request))
+            .then_some(execution.sampling_seed)
+            .flatten(),
         prompt_tokens: prompt_tokens.len() as u32,
         completion_tokens,
         load_duration_ms: 0,
@@ -1825,7 +1903,12 @@ fn create_sampler(
     samplers.push(LlamaSampler::top_k(20));
     samplers.push(LlamaSampler::top_p(top_p, 1));
     samplers.push(LlamaSampler::temp(temperature));
-    samplers.push(LlamaSampler::dist(u32::MAX));
+    let sampling_seed = request
+        .execution
+        .as_ref()
+        .and_then(|execution| execution.sampling_seed)
+        .unwrap_or(u32::MAX);
+    samplers.push(LlamaSampler::dist(sampling_seed));
 
     Ok(LlamaSampler::chain(samplers, false))
 }
@@ -2010,13 +2093,13 @@ fn finish_error(shared: &RuntimeShared, queued: QueuedRequest, error: AiEngineEr
 fn unload_model(
     shared: &RuntimeShared,
     backend: &mut Option<Box<dyn InferenceBackend>>,
-    loaded_model_identity: &mut Option<LocalModelIdentity>,
+    loaded_model_provenance: &mut Option<ModelProvenance>,
 ) {
     if !backend
         .as_ref()
         .is_some_and(|backend| backend.is_model_loaded())
     {
-        *loaded_model_identity = None;
+        *loaded_model_provenance = None;
         shared.update(|info| {
             info.status = if shared.model_available.load(Ordering::Acquire) {
                 LocalAiRuntimeStatus::Unloaded
@@ -2037,7 +2120,7 @@ fn unload_model(
     if let Some(backend) = backend.as_deref_mut() {
         backend.unload_model();
     }
-    *loaded_model_identity = None;
+    *loaded_model_provenance = None;
 
     shared.update(|info| {
         info.status = if shared.model_available.load(Ordering::Acquire) {

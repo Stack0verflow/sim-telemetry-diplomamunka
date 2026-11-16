@@ -213,7 +213,11 @@ describe('SessionAnalysis', () => {
             provenance: {
                 model_id: 'model-a',
                 model_revision: 'revision-a',
+                model_sha256: 'sha256-a',
+                quantization: 'Q4_K_M',
                 prompt_version: 'analysis.v1',
+                reasoning_mode: 'non_thinking',
+                sampling_seed: null,
                 requested_at: '2026-09-12T12:00:00Z',
                 completed_at:
                     status === 'pending' ? null : '2026-09-12T12:01:00Z',

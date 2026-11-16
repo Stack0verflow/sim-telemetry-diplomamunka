@@ -10,6 +10,7 @@ use structs::{
     TrainingPlanAiStatus, TrainingWeek, Workout,
 };
 
+use crate::local_model::ModelProvenance;
 use crate::training;
 use training::validate_car_class;
 
@@ -27,7 +28,7 @@ const CONSISTENCY_METRICS: [&str; 3] = [
 ];
 
 /** Columns for the training plan AI enhancements table */
-const TRAINING_PLAN_AI_COLUMNS: &str = "training_plan_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, prompt_version, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
+const TRAINING_PLAN_AI_COLUMNS: &str = "training_plan_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, model_sha256, quantization, prompt_version, reasoning_mode, sampling_seed, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -243,14 +244,18 @@ fn training_plan_ai_enhancement_from_row(
         provenance: AiProvenance {
             model_id: row.get(6)?,
             model_revision: row.get(7)?,
-            prompt_version: row.get(8)?,
-            requested_at: row.get(9)?,
-            completed_at: row.get(10)?,
-            latency_ms: optional_u64(row, 11)?,
-            load_duration_ms: optional_u64(row, 12)?,
-            generation_duration_ms: optional_u64(row, 13)?,
-            prompt_tokens: optional_u32(row, 14)?,
-            completion_tokens: optional_u32(row, 15)?,
+            model_sha256: row.get(8)?,
+            quantization: row.get(9)?,
+            prompt_version: row.get(10)?,
+            reasoning_mode: row.get(11)?,
+            sampling_seed: optional_u32(row, 12)?,
+            requested_at: row.get(13)?,
+            completed_at: row.get(14)?,
+            latency_ms: optional_u64(row, 15)?,
+            load_duration_ms: optional_u64(row, 16)?,
+            generation_duration_ms: optional_u64(row, 17)?,
+            prompt_tokens: optional_u32(row, 18)?,
+            completion_tokens: optional_u32(row, 19)?,
         },
     })
 }
@@ -289,22 +294,28 @@ pub(crate) fn save_pending_training_plan_ai_enhancement(
     conn: &Connection,
     training_plan_id: &str,
     generation_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
     prompt_version: &str,
+    reasoning_mode: &str,
+    sampling_seed: Option<u32>,
     requested_at: &str,
 ) -> Result<(), String> {
     conn.execute(
         "INSERT INTO training_plan_ai_enhancements (
             training_plan_id, status, generation_id, model_id, model_revision,
-            prompt_version, requested_at
-         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6)",
+            model_sha256, quantization, prompt_version, reasoning_mode,
+            sampling_seed, requested_at
+         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             training_plan_id,
             generation_id,
-            model_id,
-            model_revision,
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
             prompt_version,
+            reasoning_mode,
+            sampling_seed,
             requested_at,
         ],
     )
@@ -322,19 +333,21 @@ pub(crate) fn set_training_plan_ai_runtime_request(
     training_plan_id: &str,
     generation_id: &str,
     runtime_request_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
 ) -> Result<bool, String> {
     conn.execute(
         "UPDATE training_plan_ai_enhancements
-         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5
+         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5,
+             model_sha256 = ?6, quantization = ?7
          WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
         params![
             training_plan_id,
             generation_id,
             runtime_request_id,
-            model_id,
-            model_revision
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
         ],
     )
     .map(|updated| updated == 1)
@@ -344,6 +357,10 @@ pub(crate) fn set_training_plan_ai_runtime_request(
 /** Represents the completion details of a training plan AI enhancement. */
 pub(crate) struct TrainingPlanAiCompletion<'a> {
     pub output: &'a TrainingPlanAiOutput,
+    pub model: &'a ModelProvenance,
+    pub prompt_version: &'a str,
+    pub reasoning_mode: &'a str,
+    pub sampling_seed: Option<u32>,
     pub completed_at: &'a str,
     pub latency_ms: u64,
     pub load_duration_ms: u64,
@@ -369,13 +386,22 @@ pub(crate) fn complete_training_plan_ai_enhancement(
     conn.execute(
         "UPDATE training_plan_ai_enhancements
          SET status = 'completed', output_json = ?3, error_json = NULL,
-             completed_at = ?4, latency_ms = ?5, load_duration_ms = ?6,
-             generation_duration_ms = ?7, prompt_tokens = ?8, completion_tokens = ?9
+             model_id = ?4, model_revision = ?5, model_sha256 = ?6, quantization = ?7,
+             prompt_version = ?8, reasoning_mode = ?9, sampling_seed = ?10,
+             completed_at = ?11, latency_ms = ?12, load_duration_ms = ?13,
+             generation_duration_ms = ?14, prompt_tokens = ?15, completion_tokens = ?16
          WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
         params![
             training_plan_id,
             generation_id,
             output_json,
+            completion.model.model_id,
+            completion.model.model_revision,
+            completion.model.model_sha256,
+            completion.model.quantization,
+            completion.prompt_version,
+            completion.reasoning_mode,
+            completion.sampling_seed,
             completion.completed_at,
             latency_ms,
             load_duration_ms,
@@ -1361,6 +1387,16 @@ mod tests {
     };
     use crate::structs::AnalysisMetrics;
 
+    /** Creates a sample `ModelProvenance` instance. */
+    fn test_model_provenance() -> ModelProvenance {
+        ModelProvenance {
+            model_id: "model-1".into(),
+            model_revision: "revision-1".into(),
+            model_sha256: "model-1-sha256".into(),
+            quantization: "Q4_K_M".into(),
+        }
+    }
+
     /**
      * Creates an `AnalysisMetrics` instance with the specified parameters.
      *
@@ -1478,15 +1514,17 @@ mod tests {
     fn training_plan_ai_records_round_trip_and_reject_malformed_json() {
         let connection = database_with_connection();
         let plan = make_training_plan("plan-ai");
+        let model = test_model_provenance();
 
         save_generated_training_plan(&connection, &plan, &[], &[]).unwrap();
         save_pending_training_plan_ai_enhancement(
             &connection,
             "plan-ai",
             "generation-1",
-            "model-1",
-            "revision-1",
+            &model,
             "training_plan.v1",
+            "non_thinking",
+            None,
             "2026-01-01T00:00:00Z",
         )
         .unwrap();
@@ -1515,6 +1553,10 @@ mod tests {
             "stale-generation",
             TrainingPlanAiCompletion {
                 output: &stale_output,
+                model: &model,
+                prompt_version: "training_plan.v1",
+                reasoning_mode: "non_thinking",
+                sampling_seed: None,
                 completed_at: "2026-01-01T00:00:01Z",
                 latency_ms: 1,
                 load_duration_ms: 0,

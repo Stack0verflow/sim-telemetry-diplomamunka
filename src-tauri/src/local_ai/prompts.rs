@@ -832,6 +832,7 @@ pub(crate) fn build_health_check_request_v1() -> AiGenerationRequest {
     AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::HealthCheck, HEALTH_CHECK_PROMPT_VERSION),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -875,6 +876,7 @@ pub(crate) fn build_chat_request_v1(input: ChatPromptInputV1) -> AiGenerationReq
     AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, CHAT_PROMPT_VERSION),
+        execution: None,
         messages,
         reasoning_mode: AiReasoningMode::NonThinking,
         response_format: AiResponseFormat::Text,
@@ -901,6 +903,7 @@ pub(crate) fn build_chat_tool_selection_request_v1(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, CHAT_TOOL_SELECTION_PROMPT_VERSION),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -927,6 +930,7 @@ pub(crate) fn build_chat_router_request_v2(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, CHAT_TOOL_ROUTER_PROMPT_VERSION_V2),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -956,6 +960,7 @@ pub(crate) fn build_chat_query_planner_request_v2(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, CHAT_QUERY_PLANNER_PROMPT_VERSION_V2),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -1184,6 +1189,7 @@ pub(crate) fn build_chat_grounded_request_v1(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, version),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -1223,6 +1229,7 @@ pub(crate) fn build_chat_grounded_request_v2(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, version),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -1278,6 +1285,7 @@ fn build_text_chat_request(
     AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Chat, version),
+        execution: None,
         messages,
         reasoning_mode,
         response_format: AiResponseFormat::Text,
@@ -1299,6 +1307,7 @@ pub(crate) fn build_analysis_request_v1(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::Analysis, ANALYSIS_PROMPT_VERSION),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,
@@ -1331,6 +1340,7 @@ pub(crate) fn build_training_plan_request_v1(
     Ok(AiGenerationRequest {
         request_id: String::new(),
         contract: contract(AiPurpose::TrainingPlan, TRAINING_PLAN_PROMPT_VERSION),
+        execution: None,
         messages: vec![
             AiMessage {
                 role: AiRole::System,

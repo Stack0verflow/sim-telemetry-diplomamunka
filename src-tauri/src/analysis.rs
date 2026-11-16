@@ -39,10 +39,10 @@ use crate::local_ai::prompts::{
     build_analysis_request_v1, parse_analysis_output_v1, AnalysisPromptInputV1,
     AnalysisPromptOutputV1, AnalysisSessionSummaryV1, ANALYSIS_PROMPT_VERSION,
 };
-use crate::local_ai::{AiEngineError, LocalAiState};
+use crate::local_ai::{AiEngineError, AiReasoningMode, LocalAiState};
 #[cfg(test)]
-use crate::local_model::default_model_identity;
-use crate::local_model::selected_model;
+use crate::local_model::default_model_provenance;
+use crate::local_model::{selected_model, ModelProvenance};
 
 use crate::telemetry;
 use telemetry::find_timed_lap_telemetry_path;
@@ -62,6 +62,7 @@ pub(crate) struct SessionAiAnalysisJob {
     pub(crate) session_id: String,
     pub(crate) generation_id: String,
     pub(crate) prompt_input: AnalysisPromptInputV1,
+    pub(crate) model_provenance: ModelProvenance,
 }
 
 #[tauri::command]
@@ -136,8 +137,7 @@ pub fn spawn_session_analysis(
                         let ai_job = match prepare_session_ai_analysis_job(
                             &conn,
                             &session_id,
-                            selected.id,
-                            selected.source_revision,
+                            &selected.provenance(),
                         ) {
                             Ok(job) => Some(job),
                             Err(error) => {
@@ -271,12 +271,7 @@ pub fn retry_session_ai_analysis(
             .db_connection
             .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
-        prepare_retry_session_ai_analysis_job(
-            &conn,
-            &session_id,
-            selected.id,
-            selected.source_revision,
-        )?
+        prepare_retry_session_ai_analysis_job(&conn, &session_id, &selected.provenance())?
     };
 
     spawn_session_ai_analysis(app_handle, job);
@@ -288,8 +283,7 @@ pub fn retry_session_ai_analysis(
 fn prepare_retry_session_ai_analysis_job(
     conn: &Connection,
     session_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
 ) -> Result<SessionAiAnalysisJob, String> {
     let analysis = get_session_ai_analysis_by_id(conn, session_id)?
         .ok_or_else(|| format!("No AI interpretation exists for session '{session_id}'"))?;
@@ -303,7 +297,7 @@ fn prepare_retry_session_ai_analysis_job(
         ));
     }
 
-    prepare_session_ai_analysis_job(conn, session_id, model_id, model_revision)
+    prepare_session_ai_analysis_job(conn, session_id, model)
 }
 
 /**
@@ -315,8 +309,7 @@ fn prepare_retry_session_ai_analysis_job(
 fn prepare_session_ai_analysis_job(
     conn: &Connection,
     session_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
 ) -> Result<SessionAiAnalysisJob, String> {
     let session = get_session_by_id(conn, session_id)?;
     if session.analysis_status != "completed" {
@@ -333,9 +326,10 @@ fn prepare_session_ai_analysis_job(
         conn,
         session_id,
         &generation_id,
-        model_id,
-        model_revision,
+        model,
         ANALYSIS_PROMPT_VERSION,
+        AiReasoningMode::NonThinking.as_str(),
+        None,
         &requested_at,
     )?;
 
@@ -343,6 +337,7 @@ fn prepare_session_ai_analysis_job(
         session_id: session_id.to_string(),
         generation_id,
         prompt_input,
+        model_provenance: model.clone(),
     })
 }
 
@@ -456,7 +451,7 @@ where
     F: Fn(&str, SessionAiAnalysisStatus),
 {
     let request = match build_analysis_request_v1(&job.prompt_input) {
-        Ok(request) => request,
+        Ok(request) => request.bind(job.model_provenance.clone(), None),
         Err(error) => {
             persist_session_ai_failure(
                 db_connection,
@@ -498,8 +493,7 @@ where
             &job.session_id,
             &job.generation_id,
             &runtime_request_id,
-            &request_handle.model_identity.model_id,
-            &request_handle.model_identity.model_revision,
+            &request_handle.model_provenance,
         )?
     };
 
@@ -555,6 +549,10 @@ where
             &job.generation_id,
             SessionAiCompletion {
                 output: &output,
+                model: &generation_result.model_provenance,
+                prompt_version: &generation_result.prompt_version,
+                reasoning_mode: generation_result.reasoning_mode.as_str(),
+                sampling_seed: generation_result.sampling_seed,
                 completed_at: &completed_at,
                 latency_ms: elapsed_millis(started),
                 load_duration_ms: generation_result.load_duration_ms,
@@ -1324,27 +1322,22 @@ mod tests {
     #[test]
     fn reanalysis_clears_interpretation_and_returns_pending_request() {
         let mut conn = crate::query::test_support::database_with_connection();
+        let model = default_model_provenance();
         crate::query::sessions::save_session(&mut conn, make_session("session-1", "2026-01-03"))
             .unwrap();
         save_pending_session_ai_analysis(
             &conn,
             "session-1",
             "generation-1",
-            "model-1",
-            "revision-1",
+            &model,
             ANALYSIS_PROMPT_VERSION,
+            AiReasoningMode::NonThinking.as_str(),
+            None,
             "2026-01-04",
         )
         .unwrap();
-        set_session_ai_runtime_request(
-            &conn,
-            "session-1",
-            "generation-1",
-            "request-1",
-            "model-1",
-            "revision-1",
-        )
-        .unwrap();
+        set_session_ai_runtime_request(&conn, "session-1", "generation-1", "request-1", &model)
+            .unwrap();
 
         let (session, request_id) = queue_session_reanalysis(&mut conn, "session-1").unwrap();
         assert_eq!(session.analysis_status, "queued");
@@ -1363,39 +1356,31 @@ mod tests {
     #[test]
     fn retry_replaces_only_failed_or_unavailable_interpretations() {
         let mut conn = crate::query::test_support::database_with_connection();
-        let default_model = default_model_identity();
+        let default_model = default_model_provenance();
         crate::query::sessions::save_session(&mut conn, make_session("session-1", "2026-01-03"))
             .unwrap();
         save_pending_session_ai_analysis(
             &conn,
             "session-1",
             "generation-1",
-            "model-1",
-            "revision-1",
+            &default_model,
             ANALYSIS_PROMPT_VERSION,
+            AiReasoningMode::NonThinking.as_str(),
+            None,
             "2026-01-04",
         )
         .unwrap();
-        assert!(prepare_retry_session_ai_analysis_job(
-            &conn,
-            "session-1",
-            &default_model.model_id,
-            &default_model.model_revision,
-        )
-        .is_err());
+        assert!(
+            prepare_retry_session_ai_analysis_job(&conn, "session-1", &default_model,).is_err()
+        );
 
         conn.execute(
             "UPDATE session_ai_analyses SET status = 'failed' WHERE session_id = 'session-1'",
             [],
         )
         .unwrap();
-        let job = prepare_retry_session_ai_analysis_job(
-            &conn,
-            "session-1",
-            &default_model.model_id,
-            &default_model.model_revision,
-        )
-        .unwrap();
+        let job =
+            prepare_retry_session_ai_analysis_job(&conn, "session-1", &default_model).unwrap();
         assert_eq!(job.session_id, "session-1");
         assert_ne!(job.generation_id, "generation-1");
         assert_eq!(
@@ -1412,9 +1397,10 @@ mod tests {
             &conn,
             "session-2",
             "generation-2",
-            "model-1",
-            "revision-1",
+            &default_model,
             ANALYSIS_PROMPT_VERSION,
+            AiReasoningMode::NonThinking.as_str(),
+            None,
             "2026-01-05",
         )
         .unwrap();
@@ -1423,13 +1409,8 @@ mod tests {
             [],
         )
         .unwrap();
-        let unavailable_job = prepare_retry_session_ai_analysis_job(
-            &conn,
-            "session-2",
-            &default_model.model_id,
-            &default_model.model_revision,
-        )
-        .unwrap();
+        let unavailable_job =
+            prepare_retry_session_ai_analysis_job(&conn, "session-2", &default_model).unwrap();
         assert_eq!(unavailable_job.session_id, "session-2");
         assert_ne!(unavailable_job.generation_id, "generation-2");
         assert_eq!(
@@ -1447,9 +1428,10 @@ mod tests {
             &conn,
             "session-3",
             "generation-3",
-            "model-1",
-            "revision-1",
+            &default_model,
             ANALYSIS_PROMPT_VERSION,
+            AiReasoningMode::NonThinking.as_str(),
+            None,
             "2026-01-06",
         )
         .unwrap();
@@ -1458,21 +1440,12 @@ mod tests {
             [],
         )
         .unwrap();
-        assert!(prepare_retry_session_ai_analysis_job(
-            &conn,
-            "session-3",
-            &default_model.model_id,
-            &default_model.model_revision,
-        )
-        .unwrap_err()
-        .contains("must have completed deterministic analysis"));
-        assert!(prepare_retry_session_ai_analysis_job(
-            &conn,
-            "missing",
-            &default_model.model_id,
-            &default_model.model_revision,
-        )
-        .is_err());
+        assert!(
+            prepare_retry_session_ai_analysis_job(&conn, "session-3", &default_model,)
+                .unwrap_err()
+                .contains("must have completed deterministic analysis")
+        );
+        assert!(prepare_retry_session_ai_analysis_job(&conn, "missing", &default_model,).is_err());
     }
 
     #[test]

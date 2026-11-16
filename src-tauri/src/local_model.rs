@@ -56,33 +56,42 @@ pub(crate) struct ModelDescriptor {
     pub notice_text: &'static str,
 }
 
+/** Immutable provenance for one catalogue model artifact. */
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct LocalModelIdentity {
+pub(crate) struct ModelProvenance {
     pub model_id: String,
     pub model_revision: String,
+    pub model_sha256: String,
+    pub quantization: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SelectedModelIdentity {
     pub model_id: String,
     pub model_revision: String,
+    pub model_sha256: String,
+    pub quantization: String,
     pub model_path: PathBuf,
 }
 
 impl SelectedModelIdentity {
-    pub(crate) fn identity(&self) -> LocalModelIdentity {
-        LocalModelIdentity {
+    pub(crate) fn provenance(&self) -> ModelProvenance {
+        ModelProvenance {
             model_id: self.model_id.clone(),
             model_revision: self.model_revision.clone(),
+            model_sha256: self.model_sha256.clone(),
+            quantization: self.quantization.clone(),
         }
     }
 }
 
 impl ModelDescriptor {
-    pub(crate) fn identity(&self) -> LocalModelIdentity {
-        LocalModelIdentity {
+    pub(crate) fn provenance(&self) -> ModelProvenance {
+        ModelProvenance {
             model_id: self.id.to_string(),
             model_revision: self.source_revision.to_string(),
+            model_sha256: self.sha256.to_string(),
+            quantization: self.quantization.to_string(),
         }
     }
 }
@@ -480,7 +489,7 @@ pub async fn set_local_model_installation_base(
 
     let catalog = build_model_catalog_info(&app_handle, state.inner())?;
     let (selected_identity, selected_installed) = selected_model_runtime_state(&app_handle)?;
-    ai_state.set_selected_model(&selected_identity.identity(), selected_installed);
+    ai_state.set_selected_model(&selected_identity.provenance(), selected_installed);
 
     Ok(catalog)
 }
@@ -511,7 +520,7 @@ pub async fn uninstall_local_model(
     let is_selected = selected.id == model.id;
     let paths = model_paths(&app_handle, model)?;
     if is_selected {
-        ai_state.cancel_all_and_unload().await.map_err(|error| {
+        ai_state.unload_if_idle().await.map_err(|error| {
             ModelManagerError::new(
                 &error.code,
                 "The local AI runtime could not be unloaded. The model files were retained.",
@@ -522,12 +531,12 @@ pub async fn uninstall_local_model(
     if let Err(error) = remove_managed_artifacts(&paths) {
         if is_selected {
             let (identity, available) = model_runtime_state(&app_handle, model)?;
-            ai_state.set_selected_model(&identity.identity(), available);
+            ai_state.set_selected_model(&identity.provenance(), available);
         }
         return Err(error);
     }
     if is_selected {
-        ai_state.set_selected_model(&model.identity(), false);
+        ai_state.set_selected_model(&model.provenance(), false);
     }
 
     tracing::info!(model_id = model.id, "Local AI model uninstalled");
@@ -615,7 +624,7 @@ pub async fn install_local_model(
     let info = build_model_info(&app_handle, state.inner(), model)?;
     if selected_model(&app_handle)?.id == model.id {
         ai_state.set_selected_model(
-            &model.identity(),
+            &model.provenance(),
             info.status == LocalModelStatus::Installed,
         );
     }
@@ -668,7 +677,7 @@ pub async fn select_local_model(
         |preference| preference.selected_model_id = model.id.to_string(),
     );
     if let Err(error) = preference_result {
-        ai_state.set_selected_model(&previous_identity.identity(), previous_available);
+        ai_state.set_selected_model(&previous_identity.provenance(), previous_available);
         return Err(error);
     }
 
@@ -676,11 +685,11 @@ pub async fn select_local_model(
     {
         Ok(state) => state,
         Err(error) => {
-            ai_state.set_selected_model(&target_identity.identity(), false);
+            ai_state.set_selected_model(&target_identity.provenance(), false);
             return Err(error);
         }
     };
-    ai_state.set_selected_model(&persisted_identity.identity(), persisted_available);
+    ai_state.set_selected_model(&persisted_identity.provenance(), persisted_available);
     tracing::info!(model_id = model.id, "Local AI model selected");
 
     build_model_catalog_info(&app_handle, state.inner())
@@ -697,6 +706,8 @@ fn model_runtime_state(
         SelectedModelIdentity {
             model_id: model.id.to_string(),
             model_revision: model.source_revision.to_string(),
+            model_sha256: model.sha256.to_string(),
+            quantization: model.quantization.to_string(),
             model_path: PathBuf::from(info.model_path),
         },
         info.status == LocalModelStatus::Installed,
@@ -775,8 +786,8 @@ pub(crate) fn selected_model(
 }
 
 /** Returns the default model's identity. */
-pub(crate) fn default_model_identity() -> LocalModelIdentity {
-    default_model().identity()
+pub(crate) fn default_model_provenance() -> ModelProvenance {
+    default_model().provenance()
 }
 
 /** Returns the persisted model preference, or the in-memory defaults if no file exists. */
@@ -1686,7 +1697,7 @@ mod tests {
             model.repository_url,
             "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF"
         );
-        assert_eq!(default_model_identity(), model.identity());
+        assert_eq!(default_model_provenance(), model.provenance());
         assert_eq!(
             model_download_url(model),
             "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf"

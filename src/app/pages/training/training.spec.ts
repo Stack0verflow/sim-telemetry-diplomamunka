@@ -176,7 +176,11 @@ describe('Training', () => {
         provenance: {
             model_id: 'model-a',
             model_revision: 'revision-a',
+            model_sha256: 'sha256-a',
+            quantization: 'Q4_K_M',
             prompt_version: 'training_plan.v1',
+            reasoning_mode: 'non_thinking',
+            sampling_seed: null,
             requested_at: '2026-08-31T12:00:00Z',
             completed_at: '2026-08-31T12:00:02Z',
             latency_ms: 2000,

@@ -1,12 +1,13 @@
 use rusqlite::{params, types::Type, Connection, OptionalExtension, Row};
 
+use crate::local_model::ModelProvenance;
 use crate::structs::{
     AiErrorDetails, AiProvenance, AppState, SessionAiAnalysis, SessionAiAnalysisOutput,
     SessionAiAnalysisStatus,
 };
 
 /** Columns for the session analysis AI enhancement table */
-const SESSION_AI_COLUMNS: &str = "session_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, prompt_version, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
+const SESSION_AI_COLUMNS: &str = "session_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, model_sha256, quantization, prompt_version, reasoning_mode, sampling_seed, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
 
 /** Retrieves the session AI analysis by the given session ID. */
 pub fn get_session_ai_analysis(
@@ -67,14 +68,18 @@ fn session_ai_analysis_from_row(row: &Row<'_>) -> rusqlite::Result<SessionAiAnal
         provenance: AiProvenance {
             model_id: row.get(6)?,
             model_revision: row.get(7)?,
-            prompt_version: row.get(8)?,
-            requested_at: row.get(9)?,
-            completed_at: row.get(10)?,
-            latency_ms: optional_u64(row, 11)?,
-            load_duration_ms: optional_u64(row, 12)?,
-            generation_duration_ms: optional_u64(row, 13)?,
-            prompt_tokens: optional_u32(row, 14)?,
-            completion_tokens: optional_u32(row, 15)?,
+            model_sha256: row.get(8)?,
+            quantization: row.get(9)?,
+            prompt_version: row.get(10)?,
+            reasoning_mode: row.get(11)?,
+            sampling_seed: optional_u32(row, 12)?,
+            requested_at: row.get(13)?,
+            completed_at: row.get(14)?,
+            latency_ms: optional_u64(row, 15)?,
+            load_duration_ms: optional_u64(row, 16)?,
+            generation_duration_ms: optional_u64(row, 17)?,
+            prompt_tokens: optional_u32(row, 18)?,
+            completion_tokens: optional_u32(row, 19)?,
         },
     })
 }
@@ -88,29 +93,37 @@ pub(crate) fn save_pending_session_ai_analysis(
     conn: &Connection,
     session_id: &str,
     generation_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
     prompt_version: &str,
+    reasoning_mode: &str,
+    sampling_seed: Option<u32>,
     requested_at: &str,
 ) -> Result<(), String> {
     conn.execute(
         "INSERT INTO session_ai_analyses (
             session_id, status, generation_id, model_id, model_revision,
-            prompt_version, requested_at
-         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6)
+            model_sha256, quantization, prompt_version, reasoning_mode,
+            sampling_seed, requested_at
+         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
          ON CONFLICT(session_id) DO UPDATE SET
             status = 'pending', generation_id = excluded.generation_id,
             runtime_request_id = NULL, output_json = NULL, error_json = NULL,
             model_id = excluded.model_id, model_revision = excluded.model_revision,
-            prompt_version = excluded.prompt_version, requested_at = excluded.requested_at,
+            model_sha256 = excluded.model_sha256, quantization = excluded.quantization,
+            prompt_version = excluded.prompt_version, reasoning_mode = excluded.reasoning_mode,
+            sampling_seed = excluded.sampling_seed, requested_at = excluded.requested_at,
             completed_at = NULL, latency_ms = NULL, load_duration_ms = NULL,
             generation_duration_ms = NULL, prompt_tokens = NULL, completion_tokens = NULL",
         params![
             session_id,
             generation_id,
-            model_id,
-            model_revision,
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
             prompt_version,
+            reasoning_mode,
+            sampling_seed,
             requested_at,
         ],
     )
@@ -128,19 +141,21 @@ pub(crate) fn set_session_ai_runtime_request(
     session_id: &str,
     generation_id: &str,
     runtime_request_id: &str,
-    model_id: &str,
-    model_revision: &str,
+    model: &ModelProvenance,
 ) -> Result<bool, String> {
     conn.execute(
         "UPDATE session_ai_analyses
-         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5
+         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5,
+             model_sha256 = ?6, quantization = ?7
          WHERE session_id = ?1 AND generation_id = ?2 AND status = 'pending'",
         params![
             session_id,
             generation_id,
             runtime_request_id,
-            model_id,
-            model_revision
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
         ],
     )
     .map(|updated| updated == 1)
@@ -150,6 +165,10 @@ pub(crate) fn set_session_ai_runtime_request(
 /** Represents the completion details of a session AI analysis. */
 pub(crate) struct SessionAiCompletion<'a> {
     pub output: &'a SessionAiAnalysisOutput,
+    pub model: &'a ModelProvenance,
+    pub prompt_version: &'a str,
+    pub reasoning_mode: &'a str,
+    pub sampling_seed: Option<u32>,
     pub completed_at: &'a str,
     pub latency_ms: u64,
     pub load_duration_ms: u64,
@@ -175,13 +194,22 @@ pub(crate) fn complete_session_ai_analysis(
     conn.execute(
         "UPDATE session_ai_analyses
          SET status = 'completed', output_json = ?3, error_json = NULL,
-             completed_at = ?4, latency_ms = ?5, load_duration_ms = ?6,
-             generation_duration_ms = ?7, prompt_tokens = ?8, completion_tokens = ?9
+             model_id = ?4, model_revision = ?5, model_sha256 = ?6, quantization = ?7,
+             prompt_version = ?8, reasoning_mode = ?9, sampling_seed = ?10,
+             completed_at = ?11, latency_ms = ?12, load_duration_ms = ?13,
+             generation_duration_ms = ?14, prompt_tokens = ?15, completion_tokens = ?16
          WHERE session_id = ?1 AND generation_id = ?2 AND status = 'pending'",
         params![
             session_id,
             generation_id,
             output_json,
+            completion.model.model_id,
+            completion.model.model_revision,
+            completion.model.model_sha256,
+            completion.model.quantization,
+            completion.prompt_version,
+            completion.reasoning_mode,
+            completion.sampling_seed,
             completion.completed_at,
             latency_ms,
             load_duration_ms,
@@ -301,6 +329,16 @@ mod tests {
     };
     use crate::structs::SessionAiCoachingAction;
 
+    /** Creates a sample `ModelProvenance` instance. */
+    fn model(model_id: &str, revision: &str) -> ModelProvenance {
+        ModelProvenance {
+            model_id: model_id.to_string(),
+            model_revision: revision.to_string(),
+            model_sha256: format!("{model_id}-sha256"),
+            quantization: "Q4_K_M".to_string(),
+        }
+    }
+
     /** Creates a sample `SessionAiAnalysisOutput` instance. */
     fn output() -> SessionAiAnalysisOutput {
         SessionAiAnalysisOutput {
@@ -318,14 +356,18 @@ mod tests {
     #[test]
     fn session_ai_records_round_trip_and_generation_guards_updates() {
         let mut connection = database_with_connection();
+        let pending_model = model("model-1", "revision-1");
+        let stale_model = model("stale-model", "stale-revision");
+        let accepted_model = model("accepted-model", "accepted-revision");
         save_session(&mut connection, make_session("session-1", "2026-01-03")).unwrap();
         save_pending_session_ai_analysis(
             &connection,
             "session-1",
             "generation-1",
-            "model-1",
-            "revision-1",
+            &pending_model,
             "analysis.v1",
+            "non_thinking",
+            None,
             "2026-01-04",
         )
         .unwrap();
@@ -335,8 +377,7 @@ mod tests {
             "session-1",
             "stale",
             "request-stale",
-            "stale-model",
-            "stale-revision",
+            &stale_model,
         )
         .unwrap());
         assert!(set_session_ai_runtime_request(
@@ -344,8 +385,7 @@ mod tests {
             "session-1",
             "generation-1",
             "request-1",
-            "accepted-model",
-            "accepted-revision",
+            &accepted_model,
         )
         .unwrap());
         let stale_error = AiErrorDetails {
@@ -369,6 +409,10 @@ mod tests {
             "stale",
             SessionAiCompletion {
                 output: &output(),
+                model: &accepted_model,
+                prompt_version: "analysis.v1",
+                reasoning_mode: "non_thinking",
+                sampling_seed: None,
                 completed_at: "2026-01-05",
                 latency_ms: 1,
                 load_duration_ms: 2,
@@ -384,6 +428,10 @@ mod tests {
             "generation-1",
             SessionAiCompletion {
                 output: &output(),
+                model: &accepted_model,
+                prompt_version: "analysis.v1",
+                reasoning_mode: "non_thinking",
+                sampling_seed: None,
                 completed_at: "2026-01-05",
                 latency_ms: 1,
                 load_duration_ms: 2,
@@ -407,7 +455,11 @@ mod tests {
             AiProvenance {
                 model_id: "accepted-model".into(),
                 model_revision: "accepted-revision".into(),
+                model_sha256: Some("accepted-model-sha256".into()),
+                quantization: Some("Q4_K_M".into()),
                 prompt_version: "analysis.v1".into(),
+                reasoning_mode: Some("non_thinking".into()),
+                sampling_seed: None,
                 requested_at: "2026-01-04".into(),
                 completed_at: Some("2026-01-05".into()),
                 latency_ms: Some(1),
@@ -422,14 +474,16 @@ mod tests {
     #[test]
     fn session_ai_queries_reject_malformed_json_and_clear_pending_requests() {
         let mut connection = database_with_connection();
+        let model = model("model-1", "revision-1");
         save_session(&mut connection, make_session("session-1", "2026-01-03")).unwrap();
         save_pending_session_ai_analysis(
             &connection,
             "session-1",
             "generation-1",
-            "model-1",
-            "revision-1",
+            &model,
             "analysis.v1",
+            "non_thinking",
+            None,
             "2026-01-04",
         )
         .unwrap();
@@ -438,8 +492,7 @@ mod tests {
             "session-1",
             "generation-1",
             "request-1",
-            "model-1",
-            "revision-1",
+            &model,
         )
         .unwrap();
 
@@ -455,9 +508,10 @@ mod tests {
             &connection,
             "session-1",
             "generation-2",
-            "model-1",
-            "revision-1",
+            &model,
             "analysis.v1",
+            "non_thinking",
+            None,
             "2026-01-04",
         )
         .unwrap();

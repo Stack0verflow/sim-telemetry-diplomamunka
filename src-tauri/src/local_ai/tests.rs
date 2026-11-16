@@ -28,11 +28,15 @@ use crate::training::{
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
 const TEST_MODEL_ID: &str = "test-model";
 const TEST_MODEL_REVISION: &str = "test-revision";
+const TEST_MODEL_SHA256: &str = "test-sha256";
+const TEST_MODEL_QUANTIZATION: &str = "Q4_K_M";
 
-fn test_model_identity() -> LocalModelIdentity {
-    LocalModelIdentity {
+fn test_model_provenance() -> ModelProvenance {
+    ModelProvenance {
         model_id: TEST_MODEL_ID.to_string(),
         model_revision: TEST_MODEL_REVISION.to_string(),
+        model_sha256: TEST_MODEL_SHA256.to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
     }
 }
 
@@ -40,6 +44,8 @@ fn selected_test_model() -> SelectedModelIdentity {
     SelectedModelIdentity {
         model_id: TEST_MODEL_ID.to_string(),
         model_revision: TEST_MODEL_REVISION.to_string(),
+        model_sha256: TEST_MODEL_SHA256.to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
         model_path: PathBuf::from("mock-model.gguf"),
     }
 }
@@ -209,6 +215,18 @@ impl MockInferenceBackend {
         AiGenerationResult {
             completion_tokens: u32::try_from(text.chars().count()).unwrap_or(u32::MAX),
             text,
+            model_provenance: request
+                .execution
+                .as_ref()
+                .expect("test request should be bound")
+                .expected_model
+                .clone(),
+            prompt_version: request.contract.version.to_string(),
+            reasoning_mode: request.reasoning_mode,
+            sampling_seed: request
+                .execution
+                .as_ref()
+                .and_then(|execution| execution.sampling_seed),
             prompt_tokens: 1,
             load_duration_ms: 0,
             generation_duration_ms: 0,
@@ -372,7 +390,7 @@ fn test_runtime(
     test_runtime_with_resolver(
         control,
         model_identity_resolver,
-        test_model_identity(),
+        test_model_provenance(),
         config,
     )
 }
@@ -381,7 +399,7 @@ fn test_runtime(
 fn test_runtime_with_resolver(
     control: Arc<MockBackendControl>,
     model_identity_resolver: ModelIdentityResolver,
-    initial_model_identity: LocalModelIdentity,
+    initial_model_provenance: ModelProvenance,
     config: LocalAiRuntimeConfig,
 ) -> TestRuntime {
     let statuses = Arc::new(Mutex::new(Vec::new()));
@@ -399,7 +417,7 @@ fn test_runtime_with_resolver(
         status_emitter,
         backend_factory,
         config,
-        initial_model_identity,
+        initial_model_provenance,
     )
     .expect("test runtime should start");
 
@@ -439,6 +457,7 @@ fn request(label: &str) -> AiGenerationRequest {
             purpose: AiPurpose::HealthCheck,
             version: HEALTH_CHECK_PROMPT_VERSION,
         },
+        execution: None,
         messages: vec![AiMessage {
             role: AiRole::User,
             content: label.to_string(),
@@ -447,6 +466,7 @@ fn request(label: &str) -> AiGenerationRequest {
         response_format: AiResponseFormat::Text,
         maximum_output_tokens: 32,
     }
+    .bind(test_model_provenance(), None)
 }
 
 /** Creates a new backend device with the specified properties. */
@@ -696,7 +716,7 @@ async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() 
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
-        test_model_identity(),
+        test_model_provenance(),
     )
     .unwrap();
 
@@ -802,14 +822,16 @@ fn training_plan_prompt_input() -> TrainingPlanPromptInputV1 {
 fn training_plan_ai_job() -> (Arc<Mutex<Connection>>, TrainingPlanAiJob) {
     let connection = database_with_connection();
     let plan = make_training_plan("plan-1");
+    let model = test_model_provenance();
     save_generated_training_plan(&connection, &plan, &[], &[]).unwrap();
     save_pending_training_plan_ai_enhancement(
         &connection,
         "plan-1",
         "generation-1",
-        "model-1",
-        "revision-1",
+        &model,
         TRAINING_PLAN_PROMPT_VERSION,
+        AiReasoningMode::NonThinking.as_str(),
+        None,
         "2026-10-30T12:00:00Z",
     )
     .unwrap();
@@ -820,6 +842,7 @@ fn training_plan_ai_job() -> (Arc<Mutex<Connection>>, TrainingPlanAiJob) {
             training_plan_id: "plan-1".to_string(),
             generation_id: "generation-1".to_string(),
             prompt_input: training_plan_prompt_input(),
+            model_provenance: model,
         },
     )
 }
@@ -849,6 +872,7 @@ fn valid_training_plan_ai_output() -> String {
  */
 fn session_ai_job() -> (Arc<Mutex<Connection>>, SessionAiAnalysisJob) {
     let mut connection = database_with_connection();
+    let model = test_model_provenance();
     save_session(
         &mut connection,
         make_session("session-1", "2026-10-30T12:00:00Z"),
@@ -858,9 +882,10 @@ fn session_ai_job() -> (Arc<Mutex<Connection>>, SessionAiAnalysisJob) {
         &connection,
         "session-1",
         "generation-1",
-        "model-1",
-        "revision-1",
+        &model,
         ANALYSIS_PROMPT_VERSION,
+        AiReasoningMode::NonThinking.as_str(),
+        None,
         "2026-10-30T12:00:00Z",
     )
     .unwrap();
@@ -871,6 +896,7 @@ fn session_ai_job() -> (Arc<Mutex<Connection>>, SessionAiAnalysisJob) {
             session_id: "session-1".into(),
             generation_id: "generation-1".into(),
             prompt_input: analysis_prompt_input(),
+            model_provenance: model,
         },
     )
 }
@@ -2054,6 +2080,19 @@ async fn training_personalization_completes_without_holding_the_database_mutex()
     assert_eq!(enhancement.provenance.model_id, TEST_MODEL_ID);
     assert_eq!(enhancement.provenance.model_revision, TEST_MODEL_REVISION);
     assert_eq!(
+        enhancement.provenance.model_sha256.as_deref(),
+        Some(TEST_MODEL_SHA256)
+    );
+    assert_eq!(
+        enhancement.provenance.quantization.as_deref(),
+        Some(TEST_MODEL_QUANTIZATION)
+    );
+    assert_eq!(
+        enhancement.provenance.reasoning_mode.as_deref(),
+        Some("non_thinking")
+    );
+    assert_eq!(enhancement.provenance.sampling_seed, None);
+    assert_eq!(
         enhancement.output.unwrap().plan_name,
         "Personalized braking plan"
     );
@@ -2214,6 +2253,19 @@ async fn session_interpretation_completes_without_holding_the_database_mutex() {
     assert_eq!(analysis.status, SessionAiAnalysisStatus::Completed);
     assert_eq!(analysis.provenance.model_id, TEST_MODEL_ID);
     assert_eq!(analysis.provenance.model_revision, TEST_MODEL_REVISION);
+    assert_eq!(
+        analysis.provenance.model_sha256.as_deref(),
+        Some(TEST_MODEL_SHA256)
+    );
+    assert_eq!(
+        analysis.provenance.quantization.as_deref(),
+        Some(TEST_MODEL_QUANTIZATION)
+    );
+    assert_eq!(
+        analysis.provenance.reasoning_mode.as_deref(),
+        Some("non_thinking")
+    );
+    assert_eq!(analysis.provenance.sampling_seed, None);
 
     let output = analysis.output.unwrap();
     assert_eq!(output.main_strengths, ["Stable exits"]);
@@ -2343,9 +2395,10 @@ async fn session_interpretation_failure_unavailable_and_stale_results_preserve_b
             &lock_unpoisoned(&stale_db),
             "session-1",
             "generation-2",
-            "model-1",
-            "revision-1",
+            &test_model_provenance(),
             ANALYSIS_PROMPT_VERSION,
+            AiReasoningMode::NonThinking.as_str(),
+            None,
             "2026-10-31T12:00:00Z",
         )
         .unwrap();
@@ -2586,10 +2639,16 @@ async fn streaming_events_are_ordered_and_include_the_completed_result() {
         next_event(&mut handle).await,
         AiGenerationEvent::TextDelta { text, .. } if text == "lo"
     ));
-    assert!(matches!(
-        next_event(&mut handle).await,
-        AiGenerationEvent::Completed { result, .. } if result.text == "hello"
-    ));
+    match next_event(&mut handle).await {
+        AiGenerationEvent::Completed { result, .. } => {
+            assert_eq!(result.text, "hello");
+            assert_eq!(result.model_provenance, test_model_provenance());
+            assert_eq!(result.prompt_version, HEALTH_CHECK_PROMPT_VERSION);
+            assert_eq!(result.reasoning_mode, AiReasoningMode::NonThinking);
+            assert_eq!(result.sampling_seed, None);
+        }
+        event => panic!("expected completed event, got {event:?}"),
+    }
     let statuses: Vec<LocalAiRuntimeStatus> = lock_unpoisoned(&test.statuses)
         .iter()
         .map(|status| status.status)
@@ -2752,7 +2811,7 @@ async fn cancel_all_finishes_requests_before_unloading_and_blocks_submissions() 
     assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
 
     test.runtime
-        .set_selected_model(&test_model_identity(), false);
+        .set_selected_model(&test_model_provenance(), false);
     assert_eq!(
         test.runtime.runtime_info().status,
         LocalAiRuntimeStatus::Unavailable
@@ -2776,16 +2835,22 @@ async fn idle_model_handoff_unloads_updates_identity_and_reenables_requests() {
     let model_4b = SelectedModelIdentity {
         model_id: "qwen3.5-4b-q4-k-m".to_string(),
         model_revision: "4b-revision".to_string(),
+        model_sha256: "4b-sha256".to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
         model_path: PathBuf::from("qwen-4b.gguf"),
     };
     let model_2b = SelectedModelIdentity {
         model_id: "qwen3.5-2b-q4-k-m".to_string(),
         model_revision: "2b-revision".to_string(),
+        model_sha256: "2b-sha256".to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
         model_path: PathBuf::from("qwen-2b.gguf"),
     };
     let model_9b = SelectedModelIdentity {
         model_id: "qwen3.5-9b-q4-k-m".to_string(),
         model_revision: "9b-revision".to_string(),
+        model_sha256: "9b-sha256".to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
         model_path: PathBuf::from("qwen-9b.gguf"),
     };
     let selected_model = Arc::new(Mutex::new(model_4b.clone()));
@@ -2795,28 +2860,39 @@ async fn idle_model_handoff_unloads_updates_identity_and_reenables_requests() {
     let test = test_runtime_with_resolver(
         Arc::clone(&control),
         model_identity_resolver,
-        model_4b.identity(),
+        model_4b.provenance(),
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
     );
 
-    let request_4b = test.runtime.submit(request("4b")).unwrap();
-    assert_eq!(request_4b.model_identity, model_4b.identity());
+    let request_4b = test
+        .runtime
+        .submit(request("4b").bind(model_4b.provenance(), None))
+        .unwrap();
+    assert_eq!(request_4b.model_provenance, model_4b.provenance());
     assert!(result(request_4b).await.is_ok());
     test.runtime.unload_if_idle().await.unwrap();
     assert_eq!(control.snapshot().unload_calls, 1);
     assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
 
     *lock_unpoisoned(&selected_model) = model_2b.clone();
-    test.runtime.set_selected_model(&model_2b.identity(), true);
-    let request_2b = test.runtime.submit(request("2b")).unwrap();
-    assert_eq!(request_2b.model_identity, model_2b.identity());
+    test.runtime
+        .set_selected_model(&model_2b.provenance(), true);
+    let request_2b = test
+        .runtime
+        .submit(request("2b").bind(model_2b.provenance(), None))
+        .unwrap();
+    assert_eq!(request_2b.model_provenance, model_2b.provenance());
     assert!(result(request_2b).await.is_ok());
 
     test.runtime.unload_if_idle().await.unwrap();
     *lock_unpoisoned(&selected_model) = model_9b.clone();
-    test.runtime.set_selected_model(&model_9b.identity(), true);
-    let request_9b = test.runtime.submit(request("9b")).unwrap();
-    assert_eq!(request_9b.model_identity, model_9b.identity());
+    test.runtime
+        .set_selected_model(&model_9b.provenance(), true);
+    let request_9b = test
+        .runtime
+        .submit(request("9b").bind(model_9b.provenance(), None))
+        .unwrap();
+    assert_eq!(request_9b.model_provenance, model_9b.provenance());
     assert!(result(request_9b).await.is_ok());
 
     let runtime_info = test.runtime.runtime_info();
@@ -2859,13 +2935,17 @@ async fn request_identity_mismatch_fails_before_loading_a_model() {
     let resolved_model = SelectedModelIdentity {
         model_id: "resolved-model".to_string(),
         model_revision: "resolved-revision".to_string(),
+        model_sha256: "resolved-sha256".to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
         model_path: PathBuf::from("resolved.gguf"),
     };
     let model_identity_resolver: ModelIdentityResolver =
         Arc::new(move || Ok(resolved_model.clone()));
-    let accepted_model = LocalModelIdentity {
+    let accepted_model = ModelProvenance {
         model_id: "accepted-model".to_string(),
         model_revision: "accepted-revision".to_string(),
+        model_sha256: "accepted-sha256".to_string(),
+        quantization: TEST_MODEL_QUANTIZATION.to_string(),
     };
     let test = test_runtime_with_resolver(
         Arc::clone(&control),
@@ -2874,12 +2954,49 @@ async fn request_identity_mismatch_fails_before_loading_a_model() {
         test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
     );
 
-    let handle = test.runtime.submit(request("mismatch")).unwrap();
-    assert_eq!(handle.model_identity, accepted_model);
+    let handle = test
+        .runtime
+        .submit(request("mismatch").bind(accepted_model.clone(), None))
+        .unwrap();
+    assert_eq!(handle.model_provenance, accepted_model);
     assert_eq!(
         result(handle).await.unwrap_err().code,
         "model_selection_changed"
     );
+    assert_eq!(control.snapshot().load_calls, 0);
+}
+
+#[test]
+fn unbound_and_stale_workflow_requests_are_rejected_at_submission() {
+    let control = MockBackendControl::scripted([], []);
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    let mut unbound = request("unbound");
+    unbound.execution = None;
+    let unbound_error = match test.runtime.submit(unbound) {
+        Ok(_) => panic!("unbound request should be rejected"),
+        Err(error) => error,
+    };
+    assert_eq!(unbound_error.code, "invalid_request");
+
+    let workflow_model = test.runtime.model_provenance_snapshot().unwrap();
+    let replacement = ModelProvenance {
+        model_id: "replacement-model".into(),
+        model_revision: "replacement-revision".into(),
+        model_sha256: "replacement-sha256".into(),
+        quantization: TEST_MODEL_QUANTIZATION.into(),
+    };
+    test.runtime.set_selected_model(&replacement, true);
+    let stale_request = request("stale-workflow").bind(workflow_model, Some(42));
+    let stale_error = match test.runtime.submit(stale_request) {
+        Ok(_) => panic!("stale workflow request should be rejected"),
+        Err(error) => error,
+    };
+    assert_eq!(stale_error.code, "model_selection_changed");
     assert_eq!(control.snapshot().load_calls, 0);
 }
 
@@ -2989,7 +3106,7 @@ fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
-        test_model_identity(),
+        test_model_provenance(),
     )
     .unwrap();
     let tokio_runtime = tokio::runtime::Runtime::new().unwrap();

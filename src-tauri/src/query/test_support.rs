@@ -1,7 +1,6 @@
 /**
  * Test support utilities for creating database connections and sample data.
  */
-
 use rusqlite::Connection;
 use std::sync::{Arc, Mutex};
 
@@ -50,7 +49,9 @@ pub(crate) fn database_with_connection() -> Connection {
          CREATE TABLE session_ai_analyses (
              session_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
              runtime_request_id TEXT, output_json TEXT, error_json TEXT,
-             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, prompt_version TEXT NOT NULL,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, model_sha256 TEXT,
+             quantization TEXT, prompt_version TEXT NOT NULL, reasoning_mode TEXT,
+             sampling_seed INTEGER,
              requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
              load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
              completion_tokens INTEGER,
@@ -84,7 +85,9 @@ pub(crate) fn database_with_connection() -> Connection {
          CREATE TABLE training_plan_ai_enhancements (
              training_plan_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
              runtime_request_id TEXT, output_json TEXT, error_json TEXT,
-             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, prompt_version TEXT NOT NULL,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, model_sha256 TEXT,
+             quantization TEXT, prompt_version TEXT NOT NULL, reasoning_mode TEXT,
+             sampling_seed INTEGER,
              requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
              load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
              completion_tokens INTEGER,

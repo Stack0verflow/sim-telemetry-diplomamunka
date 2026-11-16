@@ -16,6 +16,7 @@ use crate::local_ai::prompts::{
     ChatRouterSelectionV2, ChatStructuredQueryV2, ChatToolResult, ChatTurnRoleV1, ChatTurnV1,
 };
 use crate::local_ai::{AiEngineError, AiGenerationEvent, AiGenerationRequest, LocalAiState};
+use crate::local_model::ModelProvenance;
 use crate::query::{ai_data, ai_telemetry};
 
 /** Maximum number of characters allowed in a user message input. */
@@ -393,6 +394,7 @@ async fn run_chat_workflow(
     thinking_mode: bool,
     on_event: &Channel<AiChatEvent>,
 ) -> Result<(String, bool), WorkflowEnd> {
+    let expected_model = ai_state.model_provenance_snapshot()?;
     let current_time_local = Local::now().to_rfc3339();
     send_event(
         on_event,
@@ -421,6 +423,7 @@ async fn run_chat_workflow(
             &cancellation,
             on_event,
             selection_request,
+            &expected_model,
             RequestVisibility::Selection,
         )
         .await?;
@@ -446,6 +449,7 @@ async fn run_chat_workflow(
                         &current_time_local,
                         &turns,
                         &tool_results,
+                        &expected_model,
                         discovery_dataset,
                         ChatQueryIntentV2::Rows,
                         vec![],
@@ -480,6 +484,7 @@ async fn run_chat_workflow(
                         &current_time_local,
                         &turns,
                         &tool_results,
+                        &expected_model,
                         dataset,
                         ChatQueryIntentV2::Compare,
                         comparison_ids.clone(),
@@ -509,6 +514,7 @@ async fn run_chat_workflow(
                 &current_time_local,
                 &turns,
                 &tool_results,
+                &expected_model,
                 dataset,
                 intent,
                 vec![],
@@ -566,6 +572,7 @@ async fn run_chat_workflow(
         &cancellation,
         on_event,
         final_request,
+        &expected_model,
         RequestVisibility::Final { thinking_mode },
     )
     .await?;
@@ -598,6 +605,7 @@ async fn plan_v2_query(
     current_time_local: &str,
     turns: &[ChatTurnV1],
     tool_results: &[ChatToolResult],
+    expected_model: &ModelProvenance,
     dataset: ChatDatasetV2,
     intent: ChatQueryIntentV2,
     comparison_ids: Vec<String>,
@@ -625,6 +633,7 @@ async fn plan_v2_query(
         cancellation,
         on_event,
         request,
+        expected_model,
         RequestVisibility::Selection,
     )
     .await?;
@@ -884,10 +893,11 @@ async fn run_model_request(
     cancellation: &CancellationToken,
     on_event: &Channel<AiChatEvent>,
     request: AiGenerationRequest,
+    expected_model: &ModelProvenance,
     visibility: RequestVisibility,
 ) -> Result<String, WorkflowEnd> {
     ensure_not_cancelled(cancellation)?;
-    let request_handle = ai_state.submit(request)?;
+    let request_handle = ai_state.submit(request.bind(expected_model.clone(), None))?;
     let request_id = request_handle.request_id.clone();
     let mut events = request_handle.event_receiver;
 

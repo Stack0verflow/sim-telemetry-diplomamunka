@@ -529,7 +529,11 @@ pub struct AiErrorDetails {
 pub struct AiProvenance {
     pub model_id: String,
     pub model_revision: String,
+    pub model_sha256: Option<String>,
+    pub quantization: Option<String>,
     pub prompt_version: String,
+    pub reasoning_mode: Option<String>,
+    pub sampling_seed: Option<u32>,
     pub requested_at: String,
     pub completed_at: Option<String>,
     pub latency_ms: Option<u64>,

@@ -39,8 +39,8 @@ use crate::local_ai::prompts::{
     TrainingPlanDraftV1, TrainingPlanPromptInputV1, TrainingWeekDraftV1, TrainingWorkoutDraftV1,
     TRAINING_PLAN_PROMPT_VERSION,
 };
-use crate::local_ai::{AiEngineError, LocalAiState};
-use crate::local_model::{default_model_identity, LocalModelIdentity};
+use crate::local_ai::{AiEngineError, AiReasoningMode, LocalAiState};
+use crate::local_model::{default_model_provenance, ModelProvenance};
 
 use crate::telemetry;
 use telemetry::get_session_telemetry_time_range;
@@ -60,6 +60,7 @@ pub(crate) struct TrainingPlanAiJob {
     pub(crate) training_plan_id: String,
     pub(crate) generation_id: String,
     pub(crate) prompt_input: TrainingPlanPromptInputV1,
+    pub(crate) model_provenance: ModelProvenance,
 }
 
 /** Spawns an asynchronous task to enhance a training plan using the local AI engine. */
@@ -116,7 +117,7 @@ where
     F: Fn(&str, TrainingPlanAiStatus),
 {
     let request = match build_training_plan_request_v1(&job.prompt_input) {
-        Ok(request) => request,
+        Ok(request) => request.bind(job.model_provenance.clone(), None),
         Err(error) => {
             persist_training_plan_ai_failure(
                 db_connection,
@@ -162,8 +163,7 @@ where
             &job.training_plan_id,
             &job.generation_id,
             &runtime_request_id,
-            &request_handle.model_identity.model_id,
-            &request_handle.model_identity.model_revision,
+            &request_handle.model_provenance,
         )?
     };
 
@@ -219,6 +219,10 @@ where
             &job.generation_id,
             TrainingPlanAiCompletion {
                 output: &output,
+                model: &generation_result.model_provenance,
+                prompt_version: &generation_result.prompt_version,
+                reasoning_mode: generation_result.reasoning_mode.as_str(),
+                sampling_seed: generation_result.sampling_seed,
                 completed_at: &completed_at,
                 latency_ms: elapsed_millis(started),
                 load_duration_ms: generation_result.load_duration_ms,
@@ -595,7 +599,7 @@ pub fn generate_training_plan(
         focus_metric_id,
         coaching_style,
         training_plan_intensity,
-        default_model_identity(),
+        default_model_provenance(),
     )
     .map(|(generated, _)| generated)
 }
@@ -608,7 +612,7 @@ pub(crate) fn generate_training_plan_with_ai_job(
     focus_metric_id: String,
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
-    model_identity: LocalModelIdentity,
+    model_provenance: ModelProvenance,
 ) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     if training_plan_intensity == TrainingIntensity::Dev && !cfg!(debug_assertions) {
         return Err("The dev training intensity is only available in debug builds".to_string());
@@ -626,7 +630,7 @@ pub(crate) fn generate_training_plan_with_ai_job(
         &focus_metric_id,
         coaching_style,
         training_plan_intensity,
-        model_identity,
+        model_provenance,
     )
 }
 
@@ -752,7 +756,7 @@ fn generate_and_save_training_plan(
     focus_metric_id: &str,
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
-    model_identity: LocalModelIdentity,
+    model_provenance: ModelProvenance,
 ) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     // start a database transaction to ensure that all inserts are atomic and can be rolled back in case of an error
     let transaction = conn.transaction().map_err(|error| error.to_string())?;
@@ -852,9 +856,10 @@ fn generate_and_save_training_plan(
         &transaction,
         &plan_id,
         &generation_id,
-        &model_identity.model_id,
-        &model_identity.model_revision,
+        &model_provenance,
         TRAINING_PLAN_PROMPT_VERSION,
+        AiReasoningMode::NonThinking.as_str(),
+        None,
         &current_time,
     )?;
 
@@ -883,6 +888,7 @@ fn generate_and_save_training_plan(
             training_plan_id: plan_id,
             generation_id,
             prompt_input,
+            model_provenance,
         },
     ))
 }
@@ -1937,7 +1943,7 @@ mod tests {
             "pace_consistency",
             CoachingStyle::Balanced,
             TrainingIntensity::Medium,
-            default_model_identity(),
+            default_model_provenance(),
         )
         .unwrap_err()
         .contains("not supported"));
@@ -1950,7 +1956,7 @@ mod tests {
             "pace_consistency",
             CoachingStyle::Balanced,
             TrainingIntensity::Medium,
-            default_model_identity(),
+            default_model_provenance(),
         )
         .unwrap_err()
         .contains("not available"));

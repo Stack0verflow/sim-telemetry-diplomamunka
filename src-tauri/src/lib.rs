@@ -295,7 +295,7 @@ fn generate_training_plan(
         focus_metric_id,
         coaching_style,
         training_plan_intensity,
-        selected.identity(),
+        selected.provenance(),
     )?;
     training::spawn_training_plan_ai_enhancement(app_handle, ai_job);
 
