@@ -1,11 +1,11 @@
+use chrono::{DateTime, Duration, Local, Utc};
+use rusqlite::Connection;
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
     time::Instant,
 };
-use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager};
-use chrono::{DateTime, Duration, Local, Utc};
 use uuid::Uuid;
 
 use crate::query;
@@ -13,21 +13,18 @@ use query::{
     cars::get_car_class_by_id,
     games::get_game_by_id,
     sessions::{get_layout_session_counts_by_game_and_car_class, is_session_analysis_completed},
+    track_layouts::get_track_layout_by_id,
+    tracks::get_track_by_id,
     training::{
-        cancel_pending_training_plan_ai_enhancement,
-        complete_training_plan_ai_enhancement, fail_training_plan_ai_enhancement,
-        complete_workout_and_update_progress, get_aggregated_metric_score,
-        get_next_pending_workout, get_training_plan_ai_context,
-        get_training_plan_option_metrics, get_training_plan_status,
-        get_unscored_finished_plan, is_active_plan_exists,
-        save_generated_training_plan, save_pending_training_plan_ai_enhancement,
-        set_training_plan_ai_runtime_request, set_training_plan_cancelled,
-        set_training_plan_result_seen,
-        set_training_plan_final_score,
+        cancel_pending_training_plan_ai_enhancement, complete_training_plan_ai_enhancement,
+        complete_workout_and_update_progress, fail_training_plan_ai_enhancement,
+        get_aggregated_metric_score, get_next_pending_workout, get_training_plan_ai_context,
+        get_training_plan_option_metrics, get_training_plan_status, get_unscored_finished_plan,
+        is_active_plan_exists, save_generated_training_plan,
+        save_pending_training_plan_ai_enhancement, set_training_plan_ai_runtime_request,
+        set_training_plan_cancelled, set_training_plan_final_score, set_training_plan_result_seen,
         TrainingPlanAiCompletion,
     },
-    track_layouts::get_track_layout_by_id,
-    tracks::get_track_by_id
 };
 
 use crate::structs;
@@ -37,13 +34,13 @@ use structs::{
     TrainingPlanAiStatusEvent, TrainingPlanOption, TrainingWeek, Workout,
 };
 
-use crate::local_ai::{AiEngineError, LocalAiState};
 use crate::local_ai::prompts::{
-    build_training_plan_request_v1, parse_training_plan_output_v1,
-    TrainingFocusMetricV1, TrainingPlanDraftV1, TrainingPlanPromptInputV1,
-    TrainingWeekDraftV1, TrainingWorkoutDraftV1, TRAINING_PLAN_PROMPT_VERSION,
+    build_training_plan_request_v1, parse_training_plan_output_v1, TrainingFocusMetricV1,
+    TrainingPlanDraftV1, TrainingPlanPromptInputV1, TrainingWeekDraftV1, TrainingWorkoutDraftV1,
+    TRAINING_PLAN_PROMPT_VERSION,
 };
-use crate::local_model::{local_model_id, local_model_revision};
+use crate::local_ai::{AiEngineError, LocalAiState};
+use crate::local_model::{default_model_identity, LocalModelIdentity};
 
 use crate::telemetry;
 use telemetry::get_session_telemetry_time_range;
@@ -66,10 +63,7 @@ pub(crate) struct TrainingPlanAiJob {
 }
 
 /** Spawns an asynchronous task to enhance a training plan using the local AI engine. */
-pub(crate) fn spawn_training_plan_ai_enhancement(
-    app_handle: AppHandle,
-    job: TrainingPlanAiJob,
-) {
+pub(crate) fn spawn_training_plan_ai_enhancement(app_handle: AppHandle, job: TrainingPlanAiJob) {
     emit_training_plan_ai_status(
         &app_handle,
         &job.training_plan_id,
@@ -160,7 +154,8 @@ where
 
     let runtime_request_id = request_handle.request_id.clone();
     let request_is_current = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         set_training_plan_ai_runtime_request(
             &conn,
@@ -194,8 +189,9 @@ where
 
     let output = match parse_training_plan_output_v1(&generation_result.text)
         .map_err(|e| ai_error_details(&e))
-        .and_then(|output| validate_training_plan_ai_output(output, &job.prompt_input.deterministic_draft))
-    {
+        .and_then(|output| {
+            validate_training_plan_ai_output(output, &job.prompt_input.deterministic_draft)
+        }) {
         Ok(output) => output,
         Err(error) => {
             persist_training_plan_ai_failure(
@@ -212,7 +208,8 @@ where
 
     let completed_at = Utc::now().to_rfc3339();
     let completed = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         complete_training_plan_ai_enhancement(
             &conn,
@@ -260,7 +257,8 @@ where
 {
     let completed_at = Utc::now().to_rfc3339();
     let updated = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         fail_training_plan_ai_enhancement(
             &conn,
@@ -310,7 +308,11 @@ fn ai_error_details(error: &AiEngineError) -> AiErrorDetails {
 }
 
 // spawns an asynchronous task to check the progress of a workout
-pub(crate) fn spawn_workout_progress_check(app_handle: AppHandle, db_connection: Arc<Mutex<Connection>>, session: Session) {
+pub(crate) fn spawn_workout_progress_check(
+    app_handle: AppHandle,
+    db_connection: Arc<Mutex<Connection>>,
+    session: Session,
+) {
     tauri::async_runtime::spawn(async move {
         let result = tauri::async_runtime::spawn_blocking(move || {
             check_workout_progress(&app_handle, &db_connection, &session)
@@ -332,7 +334,11 @@ pub(crate) fn spawn_workout_progress_check(app_handle: AppHandle, db_connection:
 }
 
 // checks the progress of a workout with the given session and updates the training plan accordingly
-fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connection>>, session: &Session) -> Result<(), String> {
+fn check_workout_progress(
+    app_handle: &AppHandle,
+    db_connection: &Arc<Mutex<Connection>>,
+    session: &Session,
+) -> Result<(), String> {
     // if the session does not have the required number of laps, skip the workout progress check
     if session.laps.len() < REQUIRED_LAP_COUNT {
         return Ok(());
@@ -346,7 +352,8 @@ fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Conn
         .to_string();
 
     let pending_workout = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         get_next_pending_workout(&conn, &session.game_id, &session.car_id, &session_end_date)?
     };
@@ -362,7 +369,8 @@ fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Conn
     }
 
     // get the time range of the session telemetry
-    let Some((first_timestamp, last_timestamp)) = get_session_telemetry_time_range(app_handle, &session.id)?
+    let Some((first_timestamp, last_timestamp)) =
+        get_session_telemetry_time_range(app_handle, &session.id)?
     else {
         return Ok(());
     };
@@ -379,10 +387,10 @@ fn check_workout_progress(app_handle: &AppHandle, db_connection: &Arc<Mutex<Conn
     let workout_started_at = telemetry_timestamp_to_rfc3339(first_timestamp)?;
     let current_time = Utc::now().to_rfc3339();
 
-    let mut conn = db_connection.lock()
+    let mut conn = db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     // get the current pending workout again to ensure it hasn't changed since we started
     let current_workout = get_next_pending_workout(
@@ -461,8 +469,8 @@ fn exceeds_required_workout_duration(
 
 // converts and returns a telemetry timestamp as an RFC 3339 formatted string
 fn telemetry_timestamp_to_rfc3339(timestamp: u64) -> Result<String, String> {
-    let timestamp = i64::try_from(timestamp)
-        .map_err(|_| "Telemetry timestamp is out of range".to_string())?;
+    let timestamp =
+        i64::try_from(timestamp).map_err(|_| "Telemetry timestamp is out of range".to_string())?;
 
     DateTime::<Utc>::from_timestamp_millis(timestamp)
         .ok_or_else(|| "Telemetry timestamp is invalid".to_string())
@@ -470,11 +478,14 @@ fn telemetry_timestamp_to_rfc3339(timestamp: u64) -> Result<String, String> {
 }
 
 // resolves and sets the final score for a finished training plan associated with the given session
-pub(crate) fn resolve_finished_training_plan_score(db_connection: &Arc<Mutex<Connection>>, session: &Session) -> Result<(), String> {
-    let mut conn = db_connection.lock()
+pub(crate) fn resolve_finished_training_plan_score(
+    db_connection: &Arc<Mutex<Connection>>,
+    session: &Session,
+) -> Result<(), String> {
+    let mut conn = db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     let car_class = get_car_class_by_id(&transaction, &session.car_id)?;
 
@@ -484,19 +495,17 @@ pub(crate) fn resolve_finished_training_plan_score(db_connection: &Arc<Mutex<Con
         &session.game_id,
         &car_class,
         &session.ended_at,
-    )? else {
+    )?
+    else {
         // if there is no unscored finished plan, simply commit the transaction
         transaction.commit().map_err(|e| e.to_string())?;
         return Ok(());
     };
 
     // get the aggregated metric score for the focus metric of the current session
-    let Some(score) = get_aggregated_metric_score(
-        &transaction,
-        &session.game_id,
-        &car_class,
-        &focus_metric_id,
-    )? else {
+    let Some(score) =
+        get_aggregated_metric_score(&transaction, &session.game_id, &car_class, &focus_metric_id)?
+    else {
         // if there is no aggregated metric score for the focus metric, simply commit the transaction
         transaction.commit().map_err(|e| e.to_string())?;
         return Ok(());
@@ -527,7 +536,11 @@ fn load_layout_categories() -> Result<LayoutCategories, String> {
 }
 
 // validates that the given car class is supported for the given game
-pub(crate) fn validate_car_class(conn: &Connection, game_id: &String, car_class: &str) -> Result<(), String> {
+pub(crate) fn validate_car_class(
+    conn: &Connection,
+    game_id: &String,
+    car_class: &str,
+) -> Result<(), String> {
     let game_abbreviation = get_game_by_id(conn, game_id)?.abbreviation;
 
     let car_classes = load_car_classes()?;
@@ -545,8 +558,14 @@ pub(crate) fn validate_car_class(conn: &Connection, game_id: &String, car_class:
     Ok(())
 }
 
-pub fn get_training_plan_options(state: &AppState, game_id: String, car_class: String) -> Result<Vec<TrainingPlanOption>, String> {
-    let conn = state.db_connection.lock()
+pub fn get_training_plan_options(
+    state: &AppState,
+    game_id: String,
+    car_class: String,
+) -> Result<Vec<TrainingPlanOption>, String> {
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     let option_metrics = get_training_plan_option_metrics(&conn, &game_id, &car_class)?;
@@ -574,6 +593,7 @@ pub fn generate_training_plan(
         focus_metric_id,
         coaching_style,
         training_plan_intensity,
+        default_model_identity(),
     )
     .map(|(generated, _)| generated)
 }
@@ -586,12 +606,15 @@ pub(crate) fn generate_training_plan_with_ai_job(
     focus_metric_id: String,
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
+    model_identity: LocalModelIdentity,
 ) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     if training_plan_intensity == TrainingIntensity::Dev && !cfg!(debug_assertions) {
         return Err("The dev training intensity is only available in debug builds".to_string());
     }
 
-    let mut conn = state.db_connection.lock()
+    let mut conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     generate_and_save_training_plan(
@@ -601,6 +624,7 @@ pub(crate) fn generate_training_plan_with_ai_job(
         &focus_metric_id,
         coaching_style,
         training_plan_intensity,
+        model_identity,
     )
 }
 
@@ -638,11 +662,12 @@ fn cancel_training_plan_internal(
     state: &AppState,
     training_plan_id: &str,
 ) -> Result<(Option<String>, bool), String> {
-    let mut conn = state.db_connection.lock()
+    let mut conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
-    let transaction = conn.transaction()
-        .map_err(|error| error.to_string())?;
+    let transaction = conn.transaction().map_err(|error| error.to_string())?;
 
     // check the current status of the training plan to ensure it can be cancelled
     // if the status is "cancelled" or "finished", return an error indicating that the plan cannot be cancelled
@@ -680,26 +705,24 @@ fn cancel_training_plan_internal(
             |row| row.get::<_, bool>(0),
         )
         .map_err(|e| e.to_string())?;
-    let runtime_request_id = cancel_pending_training_plan_ai_enhancement(
-        &transaction,
-        training_plan_id,
-        &current_time,
-    )?;
+    let runtime_request_id =
+        cancel_pending_training_plan_ai_enhancement(&transaction, training_plan_id, &current_time)?;
 
     // commit the transaction on success to persist the changes to the database
-    transaction.commit()
-        .map_err(|e| e.to_string())?;
+    transaction.commit().map_err(|e| e.to_string())?;
 
-    tracing::info!(
-        training_plan_id,
-        "Training plan cancelled"
-    );
+    tracing::info!(training_plan_id, "Training plan cancelled");
 
     Ok((runtime_request_id, enhancement_was_pending))
 }
 
-pub fn mark_training_plan_result_seen(state: &AppState, training_plan_id: String) -> Result<(), String> {
-    let conn = state.db_connection.lock()
+pub fn mark_training_plan_result_seen(
+    state: &AppState,
+    training_plan_id: String,
+) -> Result<(), String> {
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     // check the current status of the training plan to ensure it can be marked as seen
@@ -711,11 +734,7 @@ pub fn mark_training_plan_result_seen(state: &AppState, training_plan_id: String
         ));
     }
 
-    set_training_plan_result_seen(
-        &conn,
-        &training_plan_id,
-        &Utc::now().to_rfc3339(),
-    )
+    set_training_plan_result_seen(&conn, &training_plan_id, &Utc::now().to_rfc3339())
 }
 
 /**
@@ -731,10 +750,10 @@ fn generate_and_save_training_plan(
     focus_metric_id: &str,
     coaching_style: CoachingStyle,
     training_plan_intensity: TrainingIntensity,
+    model_identity: LocalModelIdentity,
 ) -> Result<(GeneratedTrainingPlan, TrainingPlanAiJob), String> {
     // start a database transaction to ensure that all inserts are atomic and can be rolled back in case of an error
-    let transaction = conn.transaction()
-        .map_err(|error| error.to_string())?;
+    let transaction = conn.transaction().map_err(|error| error.to_string())?;
 
     validate_car_class(&transaction, game_id, car_class)?;
 
@@ -771,12 +790,8 @@ fn generate_and_save_training_plan(
     let metric_title = display_metric_name(&focus_metric.name);
     let objective = get_technical_objective(focus_metric_id);
     let plan_title = get_plan_title(&metric_title, coaching_style);
-    let plan_description = get_plan_description(
-        &metric_title,
-        week_stages.len(),
-        &durations,
-        coaching_style,
-    );
+    let plan_description =
+        get_plan_description(&metric_title, week_stages.len(), &durations, coaching_style);
     let plan_id = Uuid::new_v4().to_string();
 
     // create the training plan object with the generated values
@@ -810,12 +825,8 @@ fn generate_and_save_training_plan(
         coaching_style,
     );
 
-    let ai_context = get_training_plan_ai_context(
-        &transaction,
-        game_id,
-        car_class,
-        focus_metric_id,
-    )?;
+    let ai_context =
+        get_training_plan_ai_context(&transaction, game_id, car_class, focus_metric_id)?;
     let generation_id = Uuid::new_v4().to_string();
     let prompt_input = build_training_plan_prompt_input(
         &training_plan,
@@ -839,15 +850,14 @@ fn generate_and_save_training_plan(
         &transaction,
         &plan_id,
         &generation_id,
-        local_model_id(),
-        local_model_revision(),
+        model_identity.model_id,
+        model_identity.source_revision,
         TRAINING_PLAN_PROMPT_VERSION,
         &current_time,
     )?;
 
     // commit the transaction on success to persist the changes to the database
-    transaction.commit()
-        .map_err(|error| error.to_string())?;
+    transaction.commit().map_err(|error| error.to_string())?;
 
     tracing::info!(
         training_plan_id = %plan_id,
@@ -975,14 +985,16 @@ fn calculate_focus_metric_trend(samples: &[structs::AnalysisMetrics]) -> Option<
     let older = confidence_weighted_metric_average(&samples[midpoint..])?;
     let difference = newer - older;
 
-    Some(if difference >= TREND_IMPROVEMENT_THRESHOLD {
-        "improving"
-    } else if difference <= -TREND_IMPROVEMENT_THRESHOLD {
-        "declining"
-    } else {
-        "stable"
-    }
-    .to_string())
+    Some(
+        if difference >= TREND_IMPROVEMENT_THRESHOLD {
+            "improving"
+        } else if difference <= -TREND_IMPROVEMENT_THRESHOLD {
+            "declining"
+        } else {
+            "stable"
+        }
+        .to_string(),
+    )
 }
 
 /**
@@ -1016,18 +1028,8 @@ fn validate_training_plan_ai_output(
     mut output: TrainingPlanAiOutput,
     draft: &TrainingPlanDraftV1,
 ) -> Result<TrainingPlanAiOutput, AiErrorDetails> {
-    trim_and_validate_text(
-        &mut output.plan_name,
-        1,
-        120,
-        "plan name"
-    )?;
-    trim_and_validate_text(
-        &mut output.plan_description,
-        1,
-        2000,
-        "plan description",
-    )?;
+    trim_and_validate_text(&mut output.plan_name, 1, 120, "plan name")?;
+    trim_and_validate_text(&mut output.plan_description, 1, 2000, "plan description")?;
 
     if output.weeks.len() != draft.weeks.len() {
         return Err(training_plan_validation_error(
@@ -1044,18 +1046,8 @@ fn validate_training_plan_ai_output(
             ));
         }
 
-        trim_and_validate_text(
-            &mut week.description,
-            1,
-            1000,
-            "week description"
-        )?;
-        trim_and_validate_text(
-            &mut week.objective,
-            1,
-            1000,
-            "week objective"
-        )?;
+        trim_and_validate_text(&mut week.description, 1, 1000, "week description")?;
+        trim_and_validate_text(&mut week.objective, 1, 1000, "week objective")?;
 
         if week.workouts.len() != draft_week.workouts.len() {
             return Err(training_plan_validation_error(
@@ -1072,12 +1064,7 @@ fn validate_training_plan_ai_output(
                 ));
             }
 
-            trim_and_validate_text(
-                &mut workout.instructions,
-                1,
-                2000,
-                "workout instructions",
-            )?;
+            trim_and_validate_text(&mut workout.instructions, 1, 2000, "workout instructions")?;
             trim_and_validate_text(
                 &mut workout.success_criteria,
                 1,
@@ -1163,12 +1150,8 @@ fn generate_training_weeks(
             let workout_id = Uuid::new_v4().to_string();
             let workout_number = workout_index as i32 + 1;
             let workout_title = get_workout_title(metric_title, role, coaching_style);
-            let workout_description = get_workout_description(
-                role,
-                layout_name,
-                *duration,
-                coaching_style,
-            );
+            let workout_description =
+                get_workout_description(role, layout_name, *duration, coaching_style);
 
             workouts.push(Workout {
                 id: workout_id,
@@ -1269,7 +1252,11 @@ fn get_plan_description(
 ) -> String {
     let week_label = if week_count == 1 { "week" } else { "weeks" };
     let workout_count = durations.len();
-    let workout_label = if workout_count == 1 { "workout" } else { "workouts" };
+    let workout_label = if workout_count == 1 {
+        "workout"
+    } else {
+        "workouts"
+    };
     let minimum_duration = durations.iter().min().copied().unwrap_or_default();
     let maximum_duration = durations.iter().max().copied().unwrap_or_default();
     let duration_text = if minimum_duration == maximum_duration {
@@ -1278,9 +1265,8 @@ fn get_plan_description(
         format!("{minimum_duration}-{maximum_duration} minutes")
     };
 
-    let schedule = format!(
-        "{workout_count} {workout_label} per week, each lasting {duration_text}."
-    );
+    let schedule =
+        format!("{workout_count} {workout_label} per week, each lasting {duration_text}.");
 
     match style {
         CoachingStyle::Motivational => format!(
@@ -1329,7 +1315,12 @@ fn get_workout_title(metric_title: &str, role: &str, style: CoachingStyle) -> St
 }
 
 // generates a description for a workout based on the given role, duration and coaching style
-fn get_workout_description(role: &str, layout_name: &Option<String>, duration: i32, style: CoachingStyle) -> String {
+fn get_workout_description(
+    role: &str,
+    layout_name: &Option<String>,
+    duration: i32,
+    style: CoachingStyle,
+) -> String {
     let name = layout_name.clone().unwrap_or("any track".to_string());
     match style {
         CoachingStyle::Motivational => format!("Take on a {duration}-minute {role} session on {name} and build confidence with every clean repetition."),
@@ -1362,10 +1353,7 @@ fn get_preferred_layout_categories(focus_metric_id: &str) -> &'static [LayoutCat
             LayoutCategory::MediumSpeedCorners,
             LayoutCategory::HighSpeedCorners,
         ],
-        "braking_consistency" => &[
-            LayoutCategory::HeavyBraking,
-            LayoutCategory::TrailBraking
-        ],
+        "braking_consistency" => &[LayoutCategory::HeavyBraking, LayoutCategory::TrailBraking],
         "racing_line_consistency" => &[
             LayoutCategory::Technical,
             LayoutCategory::Chicanes,
@@ -1377,7 +1365,12 @@ fn get_preferred_layout_categories(focus_metric_id: &str) -> &'static [LayoutCat
 }
 
 // returns the ID of a training layout that matches the preferred categories for the given focus metric
-fn select_training_layout(conn: &Connection, game_id: &str, car_class: &str, focus_metric_id: &str) -> Result<Option<String>, String> {
+fn select_training_layout(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+    focus_metric_id: &str,
+) -> Result<Option<String>, String> {
     let preferred_categories = get_preferred_layout_categories(focus_metric_id);
 
     if preferred_categories.is_empty() {
@@ -1579,9 +1572,11 @@ mod tests {
 
         let conn = database_with_connection();
         assert!(validate_car_class(&conn, &"game-1".to_string(), "GT3").is_ok());
-        assert!(validate_car_class(&conn, &"game-1".to_string(), "Unsupported")
-            .unwrap_err()
-            .contains("not supported"));
+        assert!(
+            validate_car_class(&conn, &"game-1".to_string(), "Unsupported")
+                .unwrap_err()
+                .contains("not supported")
+        );
 
         conn.execute(
             "UPDATE games SET abbreviation = 'UNKNOWN' WHERE id = 'game-1'",
@@ -1604,11 +1599,26 @@ mod tests {
         assert_eq!(get_week_stages(79).len(), 2);
         assert_eq!(get_week_stages(80), vec!["Maintenance"]);
 
-        assert_eq!(get_workout_durations(TrainingIntensity::Light, 1), vec![15, 20, 25]);
-        assert_eq!(get_workout_durations(TrainingIntensity::Light, 2), vec![20, 25]);
-        assert_eq!(get_workout_durations(TrainingIntensity::Medium, 2), vec![30, 35, 40]);
-        assert_eq!(get_workout_durations(TrainingIntensity::Intense, 2), vec![45, 50, 60]);
-        assert_eq!(get_workout_durations(TrainingIntensity::Dev, 1), vec![5, 5, 5]);
+        assert_eq!(
+            get_workout_durations(TrainingIntensity::Light, 1),
+            vec![15, 20, 25]
+        );
+        assert_eq!(
+            get_workout_durations(TrainingIntensity::Light, 2),
+            vec![20, 25]
+        );
+        assert_eq!(
+            get_workout_durations(TrainingIntensity::Medium, 2),
+            vec![30, 35, 40]
+        );
+        assert_eq!(
+            get_workout_durations(TrainingIntensity::Intense, 2),
+            vec![45, 50, 60]
+        );
+        assert_eq!(
+            get_workout_durations(TrainingIntensity::Dev, 1),
+            vec![5, 5, 5]
+        );
 
         assert_eq!(get_workout_role(0, 3, false), "Technique Drill");
         assert_eq!(get_workout_role(1, 3, false), "Consistency Run");
@@ -1626,11 +1636,23 @@ mod tests {
             assert!(!get_technical_objective(metric_id).is_empty());
         }
 
-        assert_eq!(get_preferred_layout_categories("steering_smoothness").len(), 3);
-        assert_eq!(get_preferred_layout_categories("throttle_smoothness").len(), 3);
+        assert_eq!(
+            get_preferred_layout_categories("steering_smoothness").len(),
+            3
+        );
+        assert_eq!(
+            get_preferred_layout_categories("throttle_smoothness").len(),
+            3
+        );
         assert_eq!(get_preferred_layout_categories("pace_consistency").len(), 4);
-        assert_eq!(get_preferred_layout_categories("braking_consistency").len(), 2);
-        assert_eq!(get_preferred_layout_categories("racing_line_consistency").len(), 4);
+        assert_eq!(
+            get_preferred_layout_categories("braking_consistency").len(),
+            2
+        );
+        assert_eq!(
+            get_preferred_layout_categories("racing_line_consistency").len(),
+            4
+        );
         assert!(get_preferred_layout_categories("unknown").is_empty());
     }
 
@@ -1655,27 +1677,18 @@ mod tests {
             .is_empty());
         }
 
-        assert!(get_plan_description(
-            "Pace consistency",
-            1,
-            &[20],
-            CoachingStyle::Balanced
-        )
-        .contains("1-week"));
-        assert!(get_plan_description(
-            "Pace consistency",
-            1,
-            &[],
-            CoachingStyle::Balanced
-        )
-        .contains("0 minutes"));
-        assert!(get_workout_description(
-            "Validation Run",
-            &None,
-            20,
-            CoachingStyle::Balanced
-        )
-        .contains("any track"));
+        assert!(
+            get_plan_description("Pace consistency", 1, &[20], CoachingStyle::Balanced)
+                .contains("1-week")
+        );
+        assert!(
+            get_plan_description("Pace consistency", 1, &[], CoachingStyle::Balanced)
+                .contains("0 minutes")
+        );
+        assert!(
+            get_workout_description("Validation Run", &None, 20, CoachingStyle::Balanced)
+                .contains("any track")
+        );
     }
 
     #[test]
@@ -1719,35 +1732,23 @@ mod tests {
                 .collect::<Vec<_>>()
         };
 
-        assert_eq!(calculate_focus_metric_trend(&samples(&[(80, 1.0); 3])), None);
         assert_eq!(
-            calculate_focus_metric_trend(&samples(&[
-                (70, 1.0),
-                (70, 1.0),
-                (60, 1.0),
-                (60, 1.0),
-            ]))
-            .as_deref(),
+            calculate_focus_metric_trend(&samples(&[(80, 1.0); 3])),
+            None
+        );
+        assert_eq!(
+            calculate_focus_metric_trend(&samples(&[(70, 1.0), (70, 1.0), (60, 1.0), (60, 1.0),]))
+                .as_deref(),
             Some("improving")
         );
         assert_eq!(
-            calculate_focus_metric_trend(&samples(&[
-                (50, 1.0),
-                (50, 1.0),
-                (60, 1.0),
-                (60, 1.0),
-            ]))
-            .as_deref(),
+            calculate_focus_metric_trend(&samples(&[(50, 1.0), (50, 1.0), (60, 1.0), (60, 1.0),]))
+                .as_deref(),
             Some("declining")
         );
         assert_eq!(
-            calculate_focus_metric_trend(&samples(&[
-                (62, 1.0),
-                (60, 0.5),
-                (60, 1.0),
-                (60, 0.5),
-            ]))
-            .as_deref(),
+            calculate_focus_metric_trend(&samples(&[(62, 1.0), (60, 0.5), (60, 1.0), (60, 0.5),]))
+                .as_deref(),
             Some("stable")
         );
     }
@@ -1876,8 +1877,8 @@ mod tests {
 
         let state = state_with_connection(conn);
 
-        let options = get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string())
-            .unwrap();
+        let options =
+            get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string()).unwrap();
         assert_eq!(options.len(), 1);
         assert_eq!(options[0].id, "pace_consistency");
 
@@ -1892,9 +1893,18 @@ mod tests {
         .unwrap();
         assert_eq!(generated.weeks.len(), 1);
         assert_eq!(generated.workouts.len(), 3);
-        assert!(generated.workouts.iter().all(|workout| workout.duration == 5));
-        assert_eq!(generated.workouts[0].layout_id.as_deref(), Some(TEST_LAYOUT_ID));
-        assert_eq!(generated.training_plan.focus_metric_baseline_score, Some(35));
+        assert!(generated
+            .workouts
+            .iter()
+            .all(|workout| workout.duration == 5));
+        assert_eq!(
+            generated.workouts[0].layout_id.as_deref(),
+            Some(TEST_LAYOUT_ID)
+        );
+        assert_eq!(
+            generated.training_plan.focus_metric_baseline_score,
+            Some(35)
+        );
         let enhancement = query::training::get_training_plan_ai_enhancement(
             &state,
             generated.training_plan.id.clone(),
@@ -1925,6 +1935,7 @@ mod tests {
             "pace_consistency",
             CoachingStyle::Balanced,
             TrainingIntensity::Medium,
+            default_model_identity(),
         )
         .unwrap_err()
         .contains("not supported"));
@@ -1937,6 +1948,7 @@ mod tests {
             "pace_consistency",
             CoachingStyle::Balanced,
             TrainingIntensity::Medium,
+            default_model_identity(),
         )
         .unwrap_err()
         .contains("not available"));
@@ -1975,9 +1987,11 @@ mod tests {
             .contains("cannot be cancelled"));
 
         mark_training_plan_result_seen(&state, "finished".to_string()).unwrap();
-        assert!(mark_training_plan_result_seen(&state, "cancelled".to_string())
-            .unwrap_err()
-            .contains("is not finished"));
+        assert!(
+            mark_training_plan_result_seen(&state, "cancelled".to_string())
+                .unwrap_err()
+                .contains("is not finished")
+        );
         assert!(mark_training_plan_result_seen(&state, "missing".to_string()).is_err());
     }
 
@@ -2046,8 +2060,7 @@ mod tests {
         }));
 
         assert_eq!(
-            get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string())
-                .unwrap_err(),
+            get_training_plan_options(&state, "game-1".to_string(), "GT3".to_string()).unwrap_err(),
             "Database lock was poisoned"
         );
         assert_eq!(

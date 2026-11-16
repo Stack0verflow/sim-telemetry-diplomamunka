@@ -14,6 +14,7 @@ import { Game } from '../../shared/interfaces/Game';
 import {
     LocalAiHealthCheckResult,
     LocalAiRuntimeInfo,
+    LocalModelCatalogInfo,
     LocalModelInfo,
 } from '../../shared/interfaces/LocalModel';
 import {
@@ -38,6 +39,7 @@ describe('Settings', () => {
     let gameService: jasmine.SpyObj<GameService>;
     let localModelService: jasmine.SpyObj<LocalModelService>;
     let localModelState: WritableSignal<LocalModelInfo | null>;
+    let localModelCatalogState: WritableSignal<LocalModelCatalogInfo | null>;
     let localAiRuntimeState: WritableSignal<LocalAiRuntimeInfo | null>;
     let localAiTestInProgressState: WritableSignal<boolean>;
     let dialog: jasmine.SpyObj<MatDialog>;
@@ -73,6 +75,7 @@ describe('Settings', () => {
     };
     const notInstalledModel: LocalModelInfo = {
         model_id: 'qwen3.5-4b-q4-k-m',
+        tier: 'balanced',
         display_name: 'Qwen3.5-4B',
         creator: 'Qwen / Alibaba Cloud',
         parameter_count: '4B',
@@ -88,13 +91,17 @@ describe('Settings', () => {
         installed_size_bytes: null,
         downloaded_bytes: 0,
         available_space_bytes: 10_000_000_000,
-        install_base_directory: 'C:\\AppData\\Sim Telemetry',
         install_directory:
             'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m',
         model_path:
             'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
         installed_at: null,
         status: 'not_installed',
+    };
+    const notInstalledCatalog: LocalModelCatalogInfo = {
+        selected_model_id: notInstalledModel.model_id,
+        install_base_directory: 'C:\\AppData\\Sim Telemetry',
+        models: [notInstalledModel],
     };
     const unloadedRuntime: LocalAiRuntimeInfo = {
         status: 'unloaded',
@@ -220,6 +227,9 @@ describe('Settings', () => {
             'updateGameLocation',
         ]);
         localModelState = signal<LocalModelInfo | null>(notInstalledModel);
+        localModelCatalogState = signal<LocalModelCatalogInfo | null>(
+            notInstalledCatalog,
+        );
         localAiRuntimeState = signal<LocalAiRuntimeInfo | null>({
             ...unloadedRuntime,
             status: 'unavailable',
@@ -241,6 +251,7 @@ describe('Settings', () => {
                 'openExternalUrl',
             ],
             {
+                modelCatalog: localModelCatalogState.asReadonly(),
                 modelInfo: localModelState.asReadonly(),
                 runtimeInfo: localAiRuntimeState.asReadonly(),
                 runtimeTestInProgress: localAiTestInProgressState.asReadonly(),
@@ -290,24 +301,22 @@ describe('Settings', () => {
         localModelService.refreshRuntimeInfo.and.resolveTo(unloadedRuntime);
         localModelService.selectInstallationBase.and.resolveTo(null);
         localModelService.setInstallationBase.and.callFake(async (location) => {
-            const updated = {
+            const updatedModel = {
                 ...notInstalledModel,
-                install_base_directory: location,
                 install_directory: `${location}\\ai\\models\\${notInstalledModel.model_id}`,
             };
-            localModelState.set(updated);
+            const updated = {
+                ...notInstalledCatalog,
+                install_base_directory: location,
+                models: [updatedModel],
+            };
+            localModelState.set(updatedModel);
+            localModelCatalogState.set(updated);
             return updated;
         });
-        localModelService.install.and.resolveTo({
-            ...notInstalledModel,
-            status: 'installed',
-            installed_size_bytes: notInstalledModel.expected_size_bytes,
-        });
-        localModelService.cancelInstallation.and.resolveTo({
-            ...notInstalledModel,
-            status: 'cancelling',
-        });
-        localModelService.uninstall.and.resolveTo(notInstalledModel);
+        localModelService.install.and.resolveTo(notInstalledCatalog);
+        localModelService.cancelInstallation.and.resolveTo(notInstalledCatalog);
+        localModelService.uninstall.and.resolveTo(notInstalledCatalog);
         localModelService.testRuntime.and.resolveTo(successfulHealthCheck);
         localModelService.cancelAiRequest.and.resolveTo(unloadedRuntime);
         localModelService.showInFolder.and.resolveTo();
@@ -726,7 +735,7 @@ describe('Settings', () => {
             element.querySelector<HTMLInputElement>(
                 '#local-model-installation-base',
             )?.value,
-        ).toBe(notInstalledModel.install_base_directory);
+        ).toBe(notInstalledCatalog.install_base_directory);
     });
 
     it('selects and persists a local model installation base', async () => {
@@ -739,7 +748,7 @@ describe('Settings', () => {
 
         expect(
             localModelService.selectInstallationBase,
-        ).toHaveBeenCalledOnceWith(notInstalledModel.install_base_directory);
+        ).toHaveBeenCalledOnceWith(notInstalledCatalog.install_base_directory);
         expect(localModelService.setInstallationBase).toHaveBeenCalledOnceWith(
             'D:\\AI Storage',
         );
@@ -749,7 +758,15 @@ describe('Settings', () => {
     });
 
     it('locks model location changes while model files exist', async () => {
-        localModelState.set({ ...notInstalledModel, status: 'partial' });
+        const partialModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'partial',
+        };
+        localModelState.set(partialModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [partialModel],
+        });
         const fixture = await renderComponent();
         const element = fixture.nativeElement as HTMLElement;
 
@@ -836,8 +853,12 @@ describe('Settings', () => {
         await component.installLocalModel();
         await component.cancelLocalModelInstallation();
 
-        expect(localModelService.install).toHaveBeenCalled();
-        expect(localModelService.cancelInstallation).toHaveBeenCalled();
+        expect(localModelService.install).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
+        expect(localModelService.cancelInstallation).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
             'Local LLM model installed',
             'success',
@@ -881,7 +902,9 @@ describe('Settings', () => {
         await component.confirmLocalModelRemoval();
 
         expect(dialog.open).toHaveBeenCalled();
-        expect(localModelService.uninstall).toHaveBeenCalled();
+        expect(localModelService.uninstall).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
             'Local LLM model uninstalled',
             'success',

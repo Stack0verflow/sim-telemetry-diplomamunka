@@ -7,8 +7,11 @@ export type LocalModelStatus =
     | 'installed'
     | 'corrupt';
 
+export type LocalModelTier = 'lightweight' | 'balanced' | 'large';
+
 export interface LocalModelInfo {
     model_id: string;
+    tier: LocalModelTier;
     display_name: string;
     creator: string;
     parameter_count: string;
@@ -24,14 +27,20 @@ export interface LocalModelInfo {
     installed_size_bytes: number | null;
     downloaded_bytes: number;
     available_space_bytes: number | null;
-    install_base_directory: string;
     install_directory: string;
     model_path: string;
     installed_at: string | null;
     status: LocalModelStatus;
 }
 
+export interface LocalModelCatalogInfo {
+    selected_model_id: string;
+    install_base_directory: string;
+    models: LocalModelInfo[];
+}
+
 export interface ModelInstallEvent {
+    model_id: string;
     status: LocalModelStatus;
     downloaded_bytes: number;
     total_bytes: number;

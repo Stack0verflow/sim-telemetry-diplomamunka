@@ -28,8 +28,9 @@ const MODEL_LICENSE: &str = "Apache-2.0";
 const DEFAULT_MODEL_ID: &str = "qwen3.5-4b-q4-k-m";
 
 /** Identifies the product tier presented for a supported local AI model. */
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ModelTier {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelTier {
     Lightweight,
     Balanced,
     Large,
@@ -53,6 +54,21 @@ pub(crate) struct ModelDescriptor {
     pub source_url: &'static str,
     pub repository_url: &'static str,
     pub notice_text: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LocalModelIdentity {
+    pub model_id: &'static str,
+    pub source_revision: &'static str,
+}
+
+impl ModelDescriptor {
+    pub(crate) fn identity(&self) -> LocalModelIdentity {
+        LocalModelIdentity {
+            model_id: self.id,
+            source_revision: self.source_revision,
+        }
+    }
 }
 
 /** The complete, ordered catalogue of local AI model artifacts supported by the application. */
@@ -125,6 +141,16 @@ fn default_model() -> &'static ModelDescriptor {
     model_by_id(DEFAULT_MODEL_ID).expect("the default local model must exist in the catalogue")
 }
 
+/** Resolves an exact model ID through the compiled catalogue. */
+fn require_model(model_id: &str) -> Result<&'static ModelDescriptor, ModelManagerError> {
+    model_by_id(model_id).ok_or_else(|| {
+        ModelManagerError::new(
+            "invalid_model_id",
+            "The requested local AI model is not supported",
+        )
+    })
+}
+
 const INSTALL_METADATA_SCHEMA_VERSION: u32 = 1;
 const LOCATION_PREFERENCE_SCHEMA_VERSION: u32 = 1;
 const LOCATION_PREFERENCE_FILE_NAME: &str = "model-location.json";
@@ -159,6 +185,7 @@ pub enum LocalModelStatus {
 #[derive(Clone, Debug, Serialize)]
 pub struct LocalModelInfo {
     pub model_id: String,
+    pub tier: ModelTier,
     pub display_name: String,
     pub creator: String,
     pub parameter_count: String,
@@ -174,7 +201,6 @@ pub struct LocalModelInfo {
     pub installed_size_bytes: Option<u64>,
     pub downloaded_bytes: u64,
     pub available_space_bytes: Option<u64>,
-    pub install_base_directory: String,
     pub install_directory: String,
     pub model_path: String,
     pub installed_at: Option<String>,
@@ -182,7 +208,15 @@ pub struct LocalModelInfo {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct LocalModelCatalogInfo {
+    pub selected_model_id: String,
+    pub install_base_directory: String,
+    pub models: Vec<LocalModelInfo>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct ModelInstallEvent {
+    pub model_id: String,
     pub status: LocalModelStatus,
     pub downloaded_bytes: u64,
     pub total_bytes: u64,
@@ -265,6 +299,7 @@ impl InstallOperation {
         }
 
         let _ = on_event.send(ModelInstallEvent {
+            model_id: self.model_id.to_string(),
             status,
             downloaded_bytes,
             total_bytes: self.total_bytes,
@@ -382,11 +417,11 @@ fn model_license_url(model: &ModelDescriptor) -> String {
 }
 
 #[tauri::command]
-pub fn get_local_model_info(
+pub fn get_local_models(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
-) -> Result<LocalModelInfo, ModelManagerError> {
-    build_model_info(&app_handle, state.inner(), default_model())
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    build_model_catalog_info(&app_handle, state.inner())
 }
 
 #[tauri::command]
@@ -395,7 +430,7 @@ pub async fn set_local_model_installation_base(
     state: State<'_, LocalModelState>,
     ai_state: State<'_, LocalAiState>,
     base_directory: String,
-) -> Result<LocalModelInfo, ModelManagerError> {
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
     // try to acquire the lifecycle lock to ensure no other model operation is in progress
     let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
         ModelManagerError::new(
@@ -406,10 +441,10 @@ pub async fn set_local_model_installation_base(
 
     let selected_base = validate_installation_base(&base_directory)?;
     let current_base = installation_base_directory(&app_handle)?;
-    let current_info = build_model_info(&app_handle, state.inner(), default_model())?;
+    let current_catalog = build_model_catalog_info(&app_handle, state.inner())?;
 
     if paths_refer_to_same_directory(&selected_base, &current_base) {
-        return Ok(current_info);
+        return Ok(current_catalog);
     }
 
     if managed_model_files_present(&current_base) {
@@ -427,10 +462,13 @@ pub async fn set_local_model_installation_base(
         },
     )?;
 
-    let info = build_model_info(&app_handle, state.inner(), default_model())?;
-    ai_state.set_model_available(info.status == LocalModelStatus::Installed);
+    let catalog = build_model_catalog_info(&app_handle, state.inner())?;
+    let selected_installed = catalog.models.iter().any(|model| {
+        model.model_id == catalog.selected_model_id && model.status == LocalModelStatus::Installed
+    });
+    ai_state.set_selected_model(&catalog.selected_model_id, selected_installed);
 
-    Ok(info)
+    Ok(catalog)
 }
 
 #[tauri::command]
@@ -438,7 +476,9 @@ pub async fn uninstall_local_model(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
     ai_state: State<'_, LocalAiState>,
-) -> Result<LocalModelInfo, ModelManagerError> {
+    model_id: String,
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    let model = require_model(&model_id)?;
     let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
         ModelManagerError::new(
             "operation_in_progress",
@@ -453,38 +493,50 @@ pub async fn uninstall_local_model(
         ));
     }
 
-    let paths = model_paths(&app_handle, default_model())?;
-    ai_state.cancel_all_and_unload().await.map_err(|e| {
-        ModelManagerError::new(
-            &e.code,
-            "The local AI runtime could not be unloaded. The model files were retained.",
-        )
-    })?;
+    let selected = selected_model(&app_handle)?;
+    let is_selected = selected.id == model.id;
+    let paths = model_paths(&app_handle, model)?;
+    if is_selected {
+        ai_state.cancel_all_and_unload().await.map_err(|error| {
+            ModelManagerError::new(
+                &error.code,
+                "The local AI runtime could not be unloaded. The model files were retained.",
+            )
+        })?;
+    }
 
     if let Err(error) = remove_managed_artifacts(&paths) {
-        ai_state.set_model_available(installed_model_path(&app_handle).is_ok());
+        if is_selected {
+            ai_state.set_selected_model(model.id, installed_model_path(&app_handle).is_ok());
+        }
         return Err(error);
     }
-    ai_state.set_model_available(false);
+    if is_selected {
+        ai_state.set_selected_model(model.id, false);
+    }
 
-    tracing::info!(model_id = default_model().id, "Local AI model uninstalled");
+    tracing::info!(model_id = model.id, "Local AI model uninstalled");
 
-    build_model_info(&app_handle, state.inner(), default_model())
+    build_model_catalog_info(&app_handle, state.inner())
 }
 
 #[tauri::command]
 pub fn cancel_local_model_install(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
-) -> Result<LocalModelInfo, ModelManagerError> {
+    model_id: String,
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    let model = require_model(&model_id)?;
     if let Some(operation) = active_operation(state.inner()) {
-        operation.cancellation.cancel();
-        if let Ok(mut progress) = operation.progress.lock() {
-            progress.status = LocalModelStatus::Cancelling;
+        if operation.matches_model(model) {
+            operation.cancellation.cancel();
+            if let Ok(mut progress) = operation.progress.lock() {
+                progress.status = LocalModelStatus::Cancelling;
+            }
         }
     }
 
-    build_model_info(&app_handle, state.inner(), default_model())
+    build_model_catalog_info(&app_handle, state.inner())
 }
 
 #[tauri::command]
@@ -492,8 +544,10 @@ pub async fn install_local_model(
     app_handle: AppHandle,
     state: State<'_, LocalModelState>,
     ai_state: State<'_, LocalAiState>,
+    model_id: String,
     on_event: Channel<ModelInstallEvent>,
-) -> Result<LocalModelInfo, ModelManagerError> {
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    let model = require_model(&model_id)?;
     let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
         ModelManagerError::new(
             "operation_in_progress",
@@ -501,10 +555,9 @@ pub async fn install_local_model(
         )
     })?;
 
-    let model = default_model();
     let current_info = build_model_info(&app_handle, state.inner(), model)?;
     if current_info.status == LocalModelStatus::Installed {
-        return Ok(current_info);
+        return build_model_catalog_info(&app_handle, state.inner());
     }
 
     let paths = model_paths(&app_handle, model)?;
@@ -545,7 +598,9 @@ pub async fn install_local_model(
     result?;
 
     let info = build_model_info(&app_handle, state.inner(), model)?;
-    ai_state.set_model_available(info.status == LocalModelStatus::Installed);
+    if selected_model(&app_handle)?.id == model.id {
+        ai_state.set_selected_model(model.id, info.status == LocalModelStatus::Installed);
+    }
 
     tracing::info!(
         model_id = model.id,
@@ -553,23 +608,64 @@ pub async fn install_local_model(
         "Local AI model installation completed"
     );
 
-    Ok(info)
+    build_model_catalog_info(&app_handle, state.inner())
 }
 
-/** Returns the ID of the local AI model. */
-pub(crate) fn local_model_id() -> &'static str {
-    default_model().id
-}
+#[tauri::command]
+pub async fn select_local_model(
+    app_handle: AppHandle,
+    state: State<'_, LocalModelState>,
+    ai_state: State<'_, LocalAiState>,
+    model_id: String,
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    let model = require_model(&model_id)?;
+    let _lifecycle_guard = state.lifecycle_operation.try_lock().map_err(|_| {
+        ModelManagerError::new(
+            "operation_in_progress",
+            "Another model operation is already in progress",
+        )
+    })?;
+    let previous_model = selected_model(&app_handle)?;
+    if previous_model.id == model.id {
+        return build_model_catalog_info(&app_handle, state.inner());
+    }
 
-/** Returns the source revision of the local AI model. */
-pub(crate) fn local_model_revision() -> &'static str {
-    default_model().source_revision
+    let target_info = build_model_info(&app_handle, state.inner(), model)?;
+    if target_info.status != LocalModelStatus::Installed {
+        return Err(ModelManagerError::new(
+            "model_not_installed",
+            "Install the local AI model before selecting it",
+        ));
+    }
+    let previous_available = build_model_info(&app_handle, state.inner(), previous_model)?.status
+        == LocalModelStatus::Installed;
+
+    ai_state
+        .unload_if_idle()
+        .await
+        .map_err(|error| ModelManagerError::new(&error.code, error.message))?;
+
+    let preference_result = update_model_preference(
+        &location_preference_path(&app_handle)?,
+        default_installation_base(&app_handle)?,
+        |preference| preference.selected_model_id = model.id.to_string(),
+    );
+    if let Err(error) = preference_result {
+        ai_state.set_selected_model(previous_model.id, previous_available);
+        return Err(error);
+    }
+
+    ai_state.set_selected_model(model.id, true);
+    tracing::info!(model_id = model.id, "Local AI model selected");
+
+    build_model_catalog_info(&app_handle, state.inner())
 }
 
 /** Returns the path to the installed local AI model. */
 pub(crate) fn installed_model_path(app_handle: &AppHandle) -> Result<PathBuf, ModelManagerError> {
     let state = app_handle.state::<LocalModelState>();
-    let info = build_model_info(app_handle, state.inner(), default_model())?;
+    let model = selected_model(app_handle)?;
+    let info = build_model_info(app_handle, state.inner(), model)?;
     if info.status != LocalModelStatus::Installed {
         return Err(ModelManagerError::new(
             "model_not_installed",
@@ -615,6 +711,23 @@ fn installation_base_directory(app_handle: &AppHandle) -> Result<PathBuf, ModelM
     )?;
 
     Ok(PathBuf::from(preference.base_directory))
+}
+
+/** Returns the currently selected catalogue model. */
+pub(crate) fn selected_model(
+    app_handle: &AppHandle,
+) -> Result<&'static ModelDescriptor, ModelManagerError> {
+    let preference = read_model_preference(
+        &location_preference_path(app_handle)?,
+        default_installation_base(app_handle)?,
+    )?;
+
+    require_model(&preference.selected_model_id)
+}
+
+/** Returns the default model's identity. */
+pub(crate) fn default_model_identity() -> LocalModelIdentity {
+    default_model().identity()
 }
 
 /** Returns the persisted model preference, or the in-memory defaults if no file exists. */
@@ -896,7 +1009,20 @@ fn build_model_info(
     model: &'static ModelDescriptor,
 ) -> Result<LocalModelInfo, ModelManagerError> {
     let install_base_directory = installation_base_directory(app_handle)?;
-    let paths = model_paths(app_handle, model)?;
+    Ok(build_model_info_from_base(
+        &install_base_directory,
+        state,
+        model,
+    ))
+}
+
+/** Builds the local model information from the given installation base directory, local model state and model descriptor. */
+fn build_model_info_from_base(
+    install_base_directory: &Path,
+    state: &LocalModelState,
+    model: &'static ModelDescriptor,
+) -> LocalModelInfo {
+    let paths = model_paths_from_base(install_base_directory, model);
     let mut file_state = inspect_files(&paths, model);
 
     if let Some(progress) = active_progress_for_model(state, model) {
@@ -904,8 +1030,9 @@ fn build_model_info(
         file_state.downloaded_bytes = progress.downloaded_bytes;
     }
 
-    Ok(LocalModelInfo {
+    LocalModelInfo {
         model_id: model.id.to_string(),
+        tier: model.tier,
         display_name: model.display_name.to_string(),
         creator: model.creator.to_string(),
         parameter_count: model.parameter_count.to_string(),
@@ -921,11 +1048,32 @@ fn build_model_info(
         installed_size_bytes: file_state.installed_size_bytes,
         downloaded_bytes: file_state.downloaded_bytes,
         available_space_bytes: available_space(&paths.directory),
-        install_base_directory: install_base_directory.to_string_lossy().into_owned(),
         install_directory: paths.directory.to_string_lossy().into_owned(),
         model_path: paths.model.to_string_lossy().into_owned(),
         installed_at: file_state.installed_at,
         status: file_state.status,
+    }
+}
+
+/** Builds the local model catalog information containing the available models and the selected model preference. */
+fn build_model_catalog_info(
+    app_handle: &AppHandle,
+    state: &LocalModelState,
+) -> Result<LocalModelCatalogInfo, ModelManagerError> {
+    let preference = read_model_preference(
+        &location_preference_path(app_handle)?,
+        default_installation_base(app_handle)?,
+    )?;
+    let install_base_directory = PathBuf::from(&preference.base_directory);
+    let models = model_catalog()
+        .iter()
+        .map(|model| build_model_info_from_base(&install_base_directory, state, model))
+        .collect();
+
+    Ok(LocalModelCatalogInfo {
+        selected_model_id: preference.selected_model_id,
+        install_base_directory: preference.base_directory,
+        models,
     })
 }
 
@@ -1489,8 +1637,7 @@ mod tests {
             model.repository_url,
             "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF"
         );
-        assert_eq!(local_model_id(), model.id);
-        assert_eq!(local_model_revision(), model.source_revision);
+        assert_eq!(default_model_identity(), model.identity());
         assert_eq!(
             model_download_url(model),
             "https://huggingface.co/lmstudio-community/Qwen3.5-4B-GGUF/resolve/f9f88ac3e234be915e23811a6d28ea287bdb927e/Qwen3.5-4B-Q4_K_M.gguf"
@@ -1543,6 +1690,23 @@ mod tests {
             );
             assert!(directories.insert(paths.directory));
             assert!(artifacts.insert(paths.model));
+        }
+    }
+
+    #[test]
+    fn command_model_ids_require_an_exact_catalogue_match() {
+        assert_eq!(
+            require_model("qwen3.5-2b-q4-k-m").unwrap().tier,
+            ModelTier::Lightweight
+        );
+        for invalid in [
+            "",
+            " qwen3.5-2b-q4-k-m",
+            "qwen3.5-2b-q4-k-m ",
+            "QWEN3.5-2B-Q4-K-M",
+            "../qwen3.5-2b-q4-k-m",
+        ] {
+            assert_eq!(require_model(invalid).unwrap_err().code, "invalid_model_id");
         }
     }
 

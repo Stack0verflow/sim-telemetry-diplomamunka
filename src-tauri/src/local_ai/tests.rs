@@ -26,6 +26,7 @@ use crate::training::{
 };
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(2);
+const TEST_MODEL_ID: &str = "test-model";
 
 #[derive(Clone)]
 pub(crate) enum MockAction {
@@ -340,11 +341,12 @@ fn test_runtime(
         Ok(Box::new(MockInferenceBackend::new(control)) as Box<dyn InferenceBackend>)
     });
 
-    let runtime = LocalAiState::new_with_dependencies(
+    let runtime = LocalAiState::new_with_dependencies_for_model(
         model_path_resolver,
         status_emitter,
         backend_factory,
         config,
+        TEST_MODEL_ID.to_string(),
     )
     .expect("test runtime should start");
 
@@ -636,11 +638,12 @@ async fn configured_acceleration_preference_is_passed_to_lazy_backend_factory() 
         *lock_unpoisoned(&received_by_factory) = Some(enabled);
         Ok(Box::new(MockInferenceBackend::new(control)) as Box<dyn InferenceBackend>)
     });
-    let runtime = LocalAiState::new_with_dependencies(
+    let runtime = LocalAiState::new_with_dependencies_for_model(
         model_path_resolver,
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
+        TEST_MODEL_ID.to_string(),
     )
     .unwrap();
 
@@ -2691,7 +2694,7 @@ async fn cancel_all_finishes_requests_before_unloading_and_blocks_submissions() 
     );
     assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
 
-    test.runtime.set_model_available(false);
+    test.runtime.set_selected_model(TEST_MODEL_ID, false);
     assert_eq!(
         test.runtime.runtime_info().status,
         LocalAiRuntimeStatus::Unavailable
@@ -2700,6 +2703,62 @@ async fn cancel_all_finishes_requests_before_unloading_and_blocks_submissions() 
         submit_error(&test.runtime, "removed").code,
         "model_not_installed"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn idle_model_handoff_unloads_updates_identity_and_reenables_requests() {
+    let control = MockBackendControl::scripted(
+        [Ok(()), Ok(())],
+        [
+            MockAction::Succeed(vec!["first".to_string()]),
+            MockAction::Succeed(vec!["second".to_string()]),
+        ],
+    );
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+
+    assert!(result(test.runtime.submit(request("first")).unwrap())
+        .await
+        .is_ok());
+    test.runtime.unload_if_idle().await.unwrap();
+    assert_eq!(control.snapshot().unload_calls, 1);
+    assert_eq!(submit_error(&test.runtime, "blocked").code, "runtime_busy");
+
+    test.runtime.set_selected_model("qwen3.5-9b-q4-k-m", true);
+    assert_eq!(test.runtime.runtime_info().model_id, "qwen3.5-9b-q4-k-m");
+    assert_eq!(
+        test.runtime.runtime_info().status,
+        LocalAiRuntimeStatus::Unloaded
+    );
+    assert!(result(test.runtime.submit(request("second")).unwrap())
+        .await
+        .is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn busy_model_handoff_rejects_without_cancelling_or_unloading() {
+    let control = MockBackendControl::scripted([Ok(())], [MockAction::WaitForCancellation]);
+    let test = test_runtime(
+        Arc::clone(&control),
+        true,
+        test_config(REQUEST_QUEUE_CAPACITY, IDLE_UNLOAD_TIMEOUT),
+    );
+    let active = test.runtime.submit(request("active")).unwrap();
+    control.wait_for_generation_count(1);
+
+    let error = test.runtime.unload_if_idle().await.unwrap_err();
+    assert_eq!(error.code, "runtime_busy");
+    assert_eq!(control.snapshot().unload_calls, 0);
+    assert_eq!(
+        test.runtime.runtime_info().status,
+        LocalAiRuntimeStatus::Generating
+    );
+
+    test.runtime.cancel_request(&active.request_id).unwrap();
+    assert_eq!(result(active).await.unwrap_err().code, "cancelled");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2780,11 +2839,12 @@ fn backend_initialization_failure_keeps_the_worker_available_for_errors() {
     let status_emitter: RuntimeStatusEmitter = Arc::new(|_| {});
     let backend_factory: InferenceBackendFactory =
         Box::new(|_| Err(AiEngineError::model_load_failed()));
-    let runtime = LocalAiState::new_with_dependencies(
+    let runtime = LocalAiState::new_with_dependencies_for_model(
         model_path_resolver,
         status_emitter,
         backend_factory,
         LocalAiRuntimeConfig::default(),
+        TEST_MODEL_ID.to_string(),
     )
     .unwrap();
     let tokio_runtime = tokio::runtime::Runtime::new().unwrap();

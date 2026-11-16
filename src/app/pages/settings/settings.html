@@ -488,7 +488,7 @@
                             <input
                                 matInput
                                 id="local-model-installation-base"
-                                [value]="model.install_base_directory"
+                                [value]="localModelInstallationBase()"
                                 [disabled]="!canChangeLocalModelInstallationLocation()"
                                 (change)="updateLocalModelInstallationBase($event)"
                             />

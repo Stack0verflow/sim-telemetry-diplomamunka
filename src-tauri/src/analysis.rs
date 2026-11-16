@@ -1,3 +1,6 @@
+use chrono::Utc;
+use rusqlite::Connection;
+use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -6,9 +9,6 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
     time::Instant,
 };
-use chrono::Utc;
-use rusqlite::Connection;
-use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
@@ -20,7 +20,10 @@ use query::{
         get_session_ai_analysis_by_id, save_pending_session_ai_analysis,
         set_session_ai_runtime_request, SessionAiCompletion,
     },
-    sessions::{get_session_by_id, save_analysis_result, update_analysis_status, has_newer_completed_session, get_training_session_headers},
+    sessions::{
+        get_session_by_id, get_training_session_headers, has_newer_completed_session,
+        save_analysis_result, update_analysis_status,
+    },
     track_layouts::get_track_layout_by_id,
 };
 
@@ -32,12 +35,14 @@ use structs::{
     SessionAiCoachingAction,
 };
 
-use crate::local_ai::{AiEngineError, LocalAiState};
 use crate::local_ai::prompts::{
     build_analysis_request_v1, parse_analysis_output_v1, AnalysisPromptInputV1,
     AnalysisPromptOutputV1, AnalysisSessionSummaryV1, ANALYSIS_PROMPT_VERSION,
 };
-use crate::local_model::{local_model_id, local_model_revision};
+use crate::local_ai::{AiEngineError, LocalAiState};
+#[cfg(test)]
+use crate::local_model::default_model_identity;
+use crate::local_model::selected_model;
 
 use crate::telemetry;
 use telemetry::find_timed_lap_telemetry_path;
@@ -68,7 +73,9 @@ pub fn reanalyze_session(
 ) -> Result<(), String> {
     // clear the previous interpretation and queue deterministic analysis atomically
     let (session, runtime_request_id) = {
-        let mut conn = state.db_connection.lock()
+        let mut conn = state
+            .db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         queue_session_reanalysis(&mut conn, &session_id)?
     };
@@ -83,7 +90,11 @@ pub fn reanalyze_session(
     Ok(())
 }
 
-pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Connection>>, session: Session) {
+pub fn spawn_session_analysis(
+    app_handle: AppHandle,
+    db_connection: Arc<Mutex<Connection>>,
+    session: Session,
+) {
     let fallback_session_id = session.id.clone();
     let training_session = session.clone();
     tauri::async_runtime::spawn(async move {
@@ -120,7 +131,14 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
                             &output.feedback,
                         )?;
 
-                        let ai_job = match prepare_session_ai_analysis_job(&conn, &session_id) {
+                        let selected =
+                            selected_model(&app_handle).map_err(|error| error.message)?;
+                        let ai_job = match prepare_session_ai_analysis_job(
+                            &conn,
+                            &session_id,
+                            selected.id,
+                            selected.source_revision,
+                        ) {
                             Ok(job) => Some(job),
                             Err(error) => {
                                 tracing::warn!(
@@ -139,10 +157,9 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
                     // resolve the final score for the finished training plan associated with this session
                     // if the workout checker task finished first, this will update the final score accordingly
                     // if the analysis task finished first, then the workout checker will resolve the final score later
-                    if let Err(error) = resolve_finished_training_plan_score(
-                        &db_connection,
-                        &training_session,
-                    ) {
+                    if let Err(error) =
+                        resolve_finished_training_plan_score(&db_connection, &training_session)
+                    {
                         tracing::warn!(
                             session_id = %training_session.id,
                             error = %error,
@@ -190,7 +207,12 @@ pub fn spawn_session_analysis(app_handle: AppHandle, db_connection: Arc<Mutex<Co
     });
 }
 
-fn set_status(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connection>>, session_id: &str, status: &str) {
+fn set_status(
+    app_handle: &AppHandle,
+    db_connection: &Arc<Mutex<Connection>>,
+    session_id: &str,
+    status: &str,
+) {
     set_status_with_notifier(db_connection, session_id, status, |session_id, status| {
         emit_status(app_handle, session_id, status)
     });
@@ -207,7 +229,8 @@ fn set_status_with_notifier<F>(
 ) where
     F: FnOnce(&str, &str),
 {
-    let update_result = db_connection.lock()
+    let update_result = db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())
         .and_then(|conn| update_analysis_status(&conn, session_id, status));
 
@@ -242,10 +265,18 @@ pub fn retry_session_ai_analysis(
     app_handle: AppHandle,
     session_id: String,
 ) -> Result<(), String> {
+    let selected = selected_model(&app_handle).map_err(|error| error.message)?;
     let job = {
-        let conn = state.db_connection.lock()
+        let conn = state
+            .db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
-        prepare_retry_session_ai_analysis_job(&conn, &session_id)?
+        prepare_retry_session_ai_analysis_job(
+            &conn,
+            &session_id,
+            selected.id,
+            selected.source_revision,
+        )?
     };
 
     spawn_session_ai_analysis(app_handle, job);
@@ -257,6 +288,8 @@ pub fn retry_session_ai_analysis(
 fn prepare_retry_session_ai_analysis_job(
     conn: &Connection,
     session_id: &str,
+    model_id: &str,
+    model_revision: &str,
 ) -> Result<SessionAiAnalysisJob, String> {
     let analysis = get_session_ai_analysis_by_id(conn, session_id)?
         .ok_or_else(|| format!("No AI interpretation exists for session '{session_id}'"))?;
@@ -270,7 +303,7 @@ fn prepare_retry_session_ai_analysis_job(
         ));
     }
 
-    prepare_session_ai_analysis_job(conn, session_id)
+    prepare_session_ai_analysis_job(conn, session_id, model_id, model_revision)
 }
 
 /**
@@ -282,6 +315,8 @@ fn prepare_retry_session_ai_analysis_job(
 fn prepare_session_ai_analysis_job(
     conn: &Connection,
     session_id: &str,
+    model_id: &str,
+    model_revision: &str,
 ) -> Result<SessionAiAnalysisJob, String> {
     let session = get_session_by_id(conn, session_id)?;
     if session.analysis_status != "completed" {
@@ -298,8 +333,8 @@ fn prepare_session_ai_analysis_job(
         conn,
         session_id,
         &generation_id,
-        local_model_id(),
-        local_model_revision(),
+        model_id,
+        model_revision,
         ANALYSIS_PROMPT_VERSION,
         &requested_at,
     )?;
@@ -313,15 +348,13 @@ fn prepare_session_ai_analysis_job(
 
 /** Constructs the prompt input required for AI analysis based on the session data. */
 fn build_analysis_prompt_input(session: &Session) -> AnalysisPromptInputV1 {
-    let valid_lap_times: Vec<i32> = session.laps
+    let valid_lap_times: Vec<i32> = session
+        .laps
         .iter()
         .filter(|lap| lap.is_valid && lap.lap_time > 0)
         .map(|lap| lap.lap_time)
         .collect();
-    let best_lap_time_ms = valid_lap_times
-        .iter()
-        .copied()
-        .min();
+    let best_lap_time_ms = valid_lap_times.iter().copied().min();
     let average_lap_time_ms = (!valid_lap_times.is_empty()).then(|| {
         valid_lap_times
             .iter()
@@ -360,13 +393,11 @@ fn queue_session_reanalysis(
     session_id: &str,
 ) -> Result<(Session, Option<String>), String> {
     let mut session = get_session_by_id(conn, session_id)?;
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
     session.analysis_status = "queued".to_string();
     let runtime_request_id = clear_session_ai_analysis(&transaction, session_id)?;
     update_analysis_status(&transaction, session_id, "queued")?;
-    transaction.commit()
-    .map_err(|e| e.to_string())?;
+    transaction.commit().map_err(|e| e.to_string())?;
 
     Ok((session, runtime_request_id))
 }
@@ -459,7 +490,8 @@ where
 
     let runtime_request_id = request_handle.request_id.clone();
     let request_is_current = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         set_session_ai_runtime_request(
             &conn,
@@ -512,7 +544,8 @@ where
 
     let completed_at = Utc::now().to_rfc3339();
     let completed = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         complete_session_ai_analysis(
             &conn,
@@ -560,7 +593,8 @@ where
 {
     let completed_at = Utc::now().to_rfc3339();
     let updated = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         fail_session_ai_analysis(
             &conn,
@@ -592,11 +626,13 @@ fn validate_session_ai_output(
         ));
     }
 
-    let main_strengths = output.main_strengths
+    let main_strengths = output
+        .main_strengths
         .into_iter()
         .map(|value| validated_ai_text(value, 500, "strength"))
         .collect::<Result<Vec<_>, _>>()?;
-    let main_weaknesses = output.main_weaknesses
+    let main_weaknesses = output
+        .main_weaknesses
         .into_iter()
         .map(|value| validated_ai_text(value, 500, "weakness"))
         .collect::<Result<Vec<_>, _>>()?;
@@ -608,7 +644,8 @@ fn validate_session_ai_output(
     }
 
     let mut priorities = HashSet::new();
-    let mut prioritized_actions = output.prioritized_actions
+    let mut prioritized_actions = output
+        .prioritized_actions
         .into_iter()
         .map(|item| {
             if !priorities.insert(item.priority) {
@@ -715,8 +752,7 @@ fn model_directory(app_handle: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())?
         .join("analysis")
         .join("models");
-    fs::create_dir_all(&directory)
-        .map_err(|e| e.to_string())?;
+    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
 
     Ok(directory)
 }
@@ -749,12 +785,17 @@ fn lap_input(app_handle: &AppHandle, lap: &Lap) -> Option<AnalysisLapInput> {
 }
 
 // run the analyzer in a blocking task and return the session ID and analysis output on success
-fn run_analyzer(app_handle: &AppHandle, session: &Session) -> Result<(String, AnalysisOutput), String> {
+fn run_analyzer(
+    app_handle: &AppHandle,
+    session: &Session,
+) -> Result<(String, AnalysisOutput), String> {
     // get the track layout length
     let layout_length = {
         // get the app state, because we can't pass the db_connection into the blocking task
         let state = app_handle.state::<AppState>();
-        let conn = state.db_connection.lock()
+        let conn = state
+            .db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
 
         // get the track layout length from the database
@@ -827,7 +868,11 @@ fn finish_or_continue_training(key: &str) -> Option<Session> {
 }
 
 // spawn a background task to retrain the model for the given game/layout/car combination
-fn spawn_model_retraining(app_handle: AppHandle, db_connection: Arc<Mutex<Connection>>, session: Session) {
+fn spawn_model_retraining(
+    app_handle: AppHandle,
+    db_connection: Arc<Mutex<Connection>>,
+    session: Session,
+) {
     // models are independent for each game/layout/car combination
     let key = format!(
         "{}:{}:{}",
@@ -859,9 +904,7 @@ fn spawn_model_retraining(app_handle: AppHandle, db_connection: Arc<Mutex<Connec
 
             match result {
                 Ok(Ok(output)) if output.trained => {
-                    tracing::info!(
-                        "Updated local analysis model for {key}"
-                    );
+                    tracing::info!("Updated local analysis model for {key}");
                 }
                 Ok(Ok(output)) => {
                     if let Some(reason) = output.reason {
@@ -892,11 +935,16 @@ fn spawn_model_retraining(app_handle: AppHandle, db_connection: Arc<Mutex<Connec
 }
 
 // run the analyzer in training mode, returning whether a new model was trained
-fn run_model_training(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connection>>, session: &Session) -> Result<AnalysisTrainingOutput, String> {
+fn run_model_training(
+    app_handle: &AppHandle,
+    db_connection: &Arc<Mutex<Connection>>,
+    session: &Session,
+) -> Result<AnalysisTrainingOutput, String> {
     // hold the database lock only while assembling the capped historical manifest,
     // telemetry loading and Python model training happens after the lock is released
     let input = {
-        let conn = db_connection.lock()
+        let conn = db_connection
+            .lock()
             .map_err(|_| "Database lock was poisoned".to_string())?;
         build_training_input(app_handle, &conn, session)?
     };
@@ -913,7 +961,11 @@ fn run_model_training(app_handle: &AppHandle, db_connection: &Arc<Mutex<Connecti
 }
 
 // build the training input for the analyzer, including a capped historical manifest of completed sessions
-fn build_training_input(app_handle: &AppHandle, conn: &Connection, target: &Session) -> Result<Option<AnalysisTrainingInput>, String> {
+fn build_training_input(
+    app_handle: &AppHandle,
+    conn: &Connection,
+    target: &Session,
+) -> Result<Option<AnalysisTrainingInput>, String> {
     // an older reanalyzed session must never replace a model based on newer data
     if has_newer_completed_session(
         conn,
@@ -977,7 +1029,11 @@ fn build_training_input(app_handle: &AppHandle, conn: &Connection, target: &Sess
     }))
 }
 
-fn run_analyzer_request<T: Serialize, O: serde::de::DeserializeOwned>(app_handle: &AppHandle, mode: &str, request: &T) -> Result<O, String> {
+fn run_analyzer_request<T: Serialize, O: serde::de::DeserializeOwned>(
+    app_handle: &AppHandle,
+    mode: &str,
+    request: &T,
+) -> Result<O, String> {
     // create a temporary file to store either an analysis or training request
     let cache_dir = app_handle
         .path()
@@ -1001,11 +1057,14 @@ fn run_analyzer_request<T: Serialize, O: serde::de::DeserializeOwned>(app_handle
     let _ = fs::remove_file(&request_path);
 
     // parse the successful process output into the response type expected by the caller
-    serde_json::from_slice(&output?)
-        .map_err(|e| format!("Invalid analyzer output: {e}"))
+    serde_json::from_slice(&output?).map_err(|e| format!("Invalid analyzer output: {e}"))
 }
 
-fn execute_analyzer(app_handle: &AppHandle, mode: &str, request_path: &Path) -> Result<Vec<u8>, String> {
+fn execute_analyzer(
+    app_handle: &AppHandle,
+    mode: &str,
+    request_path: &Path,
+) -> Result<Vec<u8>, String> {
     // resolve the platform-specific standalone analyzer executable
     let executable = resolve_analysis_file(
         app_handle,
@@ -1105,9 +1164,7 @@ mod tests {
     }
 
     /** Asserts that mutating a valid `AnalysisPromptOutputV1` instance results in a validation failure. */
-    fn assert_session_ai_validation_failure(
-        mutate: impl FnOnce(&mut AnalysisPromptOutputV1),
-    ) {
+    fn assert_session_ai_validation_failure(mutate: impl FnOnce(&mut AnalysisPromptOutputV1)) {
         let mut output = valid_session_ai_prompt_output();
         mutate(&mut output);
         assert_eq!(
@@ -1120,26 +1177,30 @@ mod tests {
     fn analysis_prompt_snapshot_uses_only_valid_timed_laps() {
         let mut session = make_session("session-1", "2026-01-03");
         session.reference_lap_id = Some("valid".into());
-        session.analysis_metrics.push(crate::structs::AnalysisMetrics {
-            metrics_type: "pace consistency".into(),
-            value: 82,
-            raw_value: Some(0.2),
-            unit: Some("score".into()),
-            confidence: 0.9,
-            sample_count: 2,
-        });
-        session.analysis_feedback.push(crate::structs::AnalysisFeedback {
-            feedback_type: "weakness".into(),
-            message: "Brake release".into(),
-            corner: Some(3),
-            severity: Some("medium".into()),
-            confidence: 0.8,
-            estimated_time_loss: Some(120),
-            evidence: Some("Two laps".into()),
-            supporting_lap_ids: vec!["valid".into()],
-            track_position_start: Some(0.2),
-            track_position_end: Some(0.3),
-        });
+        session
+            .analysis_metrics
+            .push(crate::structs::AnalysisMetrics {
+                metrics_type: "pace consistency".into(),
+                value: 82,
+                raw_value: Some(0.2),
+                unit: Some("score".into()),
+                confidence: 0.9,
+                sample_count: 2,
+            });
+        session
+            .analysis_feedback
+            .push(crate::structs::AnalysisFeedback {
+                feedback_type: "weakness".into(),
+                message: "Brake release".into(),
+                corner: Some(3),
+                severity: Some("medium".into()),
+                confidence: 0.8,
+                estimated_time_loss: Some(120),
+                evidence: Some("Two laps".into()),
+                supporting_lap_ids: vec!["valid".into()],
+                track_position_start: Some(0.2),
+                track_position_end: Some(0.3),
+            });
 
         let mut valid = make_lap("valid", "session-1");
         valid.lap_time = 90000;
@@ -1199,11 +1260,13 @@ mod tests {
             main_strengths: vec!["s".repeat(500); 5],
             main_weaknesses: vec!["w".repeat(500); 5],
             prioritized_actions: (1..=5)
-                .map(|priority| crate::local_ai::prompts::AnalysisCoachingActionV1 {
-                    priority,
-                    action: "a".repeat(500),
-                    explanation: "e".repeat(1000),
-                })
+                .map(
+                    |priority| crate::local_ai::prompts::AnalysisCoachingActionV1 {
+                        priority,
+                        action: "a".repeat(500),
+                        explanation: "e".repeat(1000),
+                    },
+                )
                 .collect(),
         })
         .unwrap();
@@ -1213,24 +1276,18 @@ mod tests {
         assert_eq!(boundary_output.prioritized_actions.len(), 5);
 
         assert_session_ai_validation_failure(|output| output.session_summary = " ".into());
-        assert_session_ai_validation_failure(|output| {
-            output.session_summary = "s".repeat(2001)
-        });
+        assert_session_ai_validation_failure(|output| output.session_summary = "s".repeat(2001));
         assert_session_ai_validation_failure(|output| {
             output.main_strengths = vec!["strength".into(); 6]
         });
         assert_session_ai_validation_failure(|output| {
             output.main_weaknesses = vec!["weakness".into(); 6]
         });
-        assert_session_ai_validation_failure(|output| {
-            output.main_strengths = vec![" ".into()]
-        });
+        assert_session_ai_validation_failure(|output| output.main_strengths = vec![" ".into()]);
         assert_session_ai_validation_failure(|output| {
             output.main_strengths = vec!["s".repeat(501)]
         });
-        assert_session_ai_validation_failure(|output| {
-            output.main_weaknesses = vec![" ".into()]
-        });
+        assert_session_ai_validation_failure(|output| output.main_weaknesses = vec![" ".into()]);
         assert_session_ai_validation_failure(|output| {
             output.main_weaknesses = vec!["w".repeat(501)]
         });
@@ -1258,22 +1315,15 @@ mod tests {
             output.prioritized_actions =
                 vec![valid_session_ai_action(1), valid_session_ai_action(3)]
         });
-        assert_session_ai_validation_failure(|output| {
-            output.prioritized_actions[0].priority = 0
-        });
-        assert_session_ai_validation_failure(|output| {
-            output.prioritized_actions[0].priority = -1
-        });
+        assert_session_ai_validation_failure(|output| output.prioritized_actions[0].priority = 0);
+        assert_session_ai_validation_failure(|output| output.prioritized_actions[0].priority = -1);
     }
 
     #[test]
     fn reanalysis_clears_interpretation_and_returns_pending_request() {
         let mut conn = crate::query::test_support::database_with_connection();
-        crate::query::sessions::save_session(
-            &mut conn,
-            make_session("session-1", "2026-01-03"),
-        )
-        .unwrap();
+        crate::query::sessions::save_session(&mut conn, make_session("session-1", "2026-01-03"))
+            .unwrap();
         save_pending_session_ai_analysis(
             &conn,
             "session-1",
@@ -1284,13 +1334,7 @@ mod tests {
             "2026-01-04",
         )
         .unwrap();
-        set_session_ai_runtime_request(
-            &conn,
-            "session-1",
-            "generation-1",
-            "request-1",
-        )
-        .unwrap();
+        set_session_ai_runtime_request(&conn, "session-1", "generation-1", "request-1").unwrap();
 
         let (session, request_id) = queue_session_reanalysis(&mut conn, "session-1").unwrap();
         assert_eq!(session.analysis_status, "queued");
@@ -1309,11 +1353,9 @@ mod tests {
     #[test]
     fn retry_replaces_only_failed_or_unavailable_interpretations() {
         let mut conn = crate::query::test_support::database_with_connection();
-        crate::query::sessions::save_session(
-            &mut conn,
-            make_session("session-1", "2026-01-03"),
-        )
-        .unwrap();
+        let default_model = default_model_identity();
+        crate::query::sessions::save_session(&mut conn, make_session("session-1", "2026-01-03"))
+            .unwrap();
         save_pending_session_ai_analysis(
             &conn,
             "session-1",
@@ -1324,14 +1366,26 @@ mod tests {
             "2026-01-04",
         )
         .unwrap();
-        assert!(prepare_retry_session_ai_analysis_job(&conn, "session-1").is_err());
+        assert!(prepare_retry_session_ai_analysis_job(
+            &conn,
+            "session-1",
+            default_model.model_id,
+            default_model.source_revision,
+        )
+        .is_err());
 
         conn.execute(
             "UPDATE session_ai_analyses SET status = 'failed' WHERE session_id = 'session-1'",
             [],
         )
         .unwrap();
-        let job = prepare_retry_session_ai_analysis_job(&conn, "session-1").unwrap();
+        let job = prepare_retry_session_ai_analysis_job(
+            &conn,
+            "session-1",
+            default_model.model_id,
+            default_model.source_revision,
+        )
+        .unwrap();
         assert_eq!(job.session_id, "session-1");
         assert_ne!(job.generation_id, "generation-1");
         assert_eq!(
@@ -1342,11 +1396,8 @@ mod tests {
             SessionAiAnalysisStatus::Pending
         );
 
-        crate::query::sessions::save_session(
-            &mut conn,
-            make_session("session-2", "2026-01-04"),
-        )
-        .unwrap();
+        crate::query::sessions::save_session(&mut conn, make_session("session-2", "2026-01-04"))
+            .unwrap();
         save_pending_session_ai_analysis(
             &conn,
             "session-2",
@@ -1362,7 +1413,13 @@ mod tests {
             [],
         )
         .unwrap();
-        let unavailable_job = prepare_retry_session_ai_analysis_job(&conn, "session-2").unwrap();
+        let unavailable_job = prepare_retry_session_ai_analysis_job(
+            &conn,
+            "session-2",
+            default_model.model_id,
+            default_model.source_revision,
+        )
+        .unwrap();
         assert_eq!(unavailable_job.session_id, "session-2");
         assert_ne!(unavailable_job.generation_id, "generation-2");
         assert_eq!(
@@ -1391,10 +1448,21 @@ mod tests {
             [],
         )
         .unwrap();
-        assert!(prepare_retry_session_ai_analysis_job(&conn, "session-3")
-            .unwrap_err()
-            .contains("must have completed deterministic analysis"));
-        assert!(prepare_retry_session_ai_analysis_job(&conn, "missing").is_err());
+        assert!(prepare_retry_session_ai_analysis_job(
+            &conn,
+            "session-3",
+            default_model.model_id,
+            default_model.source_revision,
+        )
+        .unwrap_err()
+        .contains("must have completed deterministic analysis"));
+        assert!(prepare_retry_session_ai_analysis_job(
+            &conn,
+            "missing",
+            default_model.model_id,
+            default_model.source_revision,
+        )
+        .is_err());
     }
 
     #[test]
@@ -1442,12 +1510,9 @@ mod tests {
         let db_connection = Arc::new(Mutex::new(Connection::open_in_memory().unwrap()));
         let notification_count = Cell::new(0);
 
-        set_status_with_notifier(
-            &db_connection,
-            "session-1",
-            "failed",
-            |_, _| notification_count.set(notification_count.get() + 1),
-        );
+        set_status_with_notifier(&db_connection, "session-1", "failed", |_, _| {
+            notification_count.set(notification_count.get() + 1)
+        });
 
         assert_eq!(notification_count.get(), 0);
     }
@@ -1482,16 +1547,12 @@ mod tests {
         let first_key = format!("test:first:{}", Uuid::new_v4());
         let second_key = format!("test:second:{}", Uuid::new_v4());
 
-        assert!(enqueue_training(
-            &first_key,
-            make_session("first", "2026-01-01T00:00:00Z")
-        )
-        .is_some());
-        assert!(enqueue_training(
-            &second_key,
-            make_session("second", "2026-01-01T00:00:00Z")
-        )
-        .is_some());
+        assert!(
+            enqueue_training(&first_key, make_session("first", "2026-01-01T00:00:00Z")).is_some()
+        );
+        assert!(
+            enqueue_training(&second_key, make_session("second", "2026-01-01T00:00:00Z")).is_some()
+        );
 
         assert!(finish_or_continue_training(&first_key).is_none());
         assert!(finish_or_continue_training(&second_key).is_none());

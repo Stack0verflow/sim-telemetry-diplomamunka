@@ -28,7 +28,7 @@ use tokio::sync::{mpsc as tokio_mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::local_model::{installed_model_path, local_model_id};
+use crate::local_model::{installed_model_path, selected_model};
 
 // the unused version 1 prompts would produce dead code warnings, kept for reference
 #[allow(dead_code)]
@@ -862,6 +862,9 @@ impl LocalAiState {
      * The created `LocalAiState` instance, or an error if the worker thread could not be started.
      */
     pub fn new(app_handle: AppHandle) -> Result<Self, String> {
+        let initial_model_id = selected_model(&app_handle)
+            .map(|model| model.id.to_string())
+            .map_err(|error| error.message)?;
         let model_path_app_handle = app_handle.clone();
         let model_path_resolver: ModelPathResolver = Arc::new(move || {
             installed_model_path(&model_path_app_handle)
@@ -877,11 +880,12 @@ impl LocalAiState {
                     .map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
             });
 
-        Self::new_with_dependencies(
+        Self::new_with_dependencies_for_model(
             model_path_resolver,
             status_emitter,
             backend_factory,
             LocalAiRuntimeConfig::default(),
+            initial_model_id,
         )
     }
 
@@ -892,15 +896,17 @@ impl LocalAiState {
      * - `status_emitter`: A callback for emitting runtime status updates.
      * - `backend_factory`: A factory for creating the inference backend.
      * - `config`: The runtime configuration for the local AI.
+     * - `initial_model_id`: The ID of the initial LLM to use.
      *
      * # Returns
      * The created `LocalAiState` instance, or an error if the worker thread could not be started.
      */
-    fn new_with_dependencies(
+    fn new_with_dependencies_for_model(
         model_path_resolver: ModelPathResolver,
         status_emitter: RuntimeStatusEmitter,
         backend_factory: InferenceBackendFactory,
         config: LocalAiRuntimeConfig,
+        initial_model_id: String,
     ) -> Result<Self, String> {
         let model_available = model_path_resolver().is_ok();
         let shared = Arc::new(RuntimeShared {
@@ -910,7 +916,7 @@ impl LocalAiState {
                 } else {
                     LocalAiRuntimeStatus::Unavailable
                 },
-                model_id: local_model_id().to_string(),
+                model_id: initial_model_id,
                 active_request_id: None,
                 queued_request_count: 0,
                 loaded_at: None,
@@ -1141,27 +1147,7 @@ impl LocalAiState {
             }
         }
 
-        let (acknowledgement, response) = oneshot::channel();
-        let sender = self.sender.clone();
-        let send_result = tokio::task::spawn_blocking(move || {
-            sender.send(WorkerMessage::Unload { acknowledgement })
-        })
-        .await
-        .map_err(|_| AiEngineError::engine_unavailable())
-        .and_then(|result| result.map_err(|_| AiEngineError::engine_unavailable()));
-
-        if let Err(error) = send_result {
-            let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
-            self.shared
-                .accepting_requests
-                .store(true, Ordering::Release);
-            return Err(error);
-        }
-
-        let unload_result = response
-            .await
-            .map_err(|_| AiEngineError::engine_unavailable())
-            .and_then(|result| result);
+        let unload_result = self.request_unload().await;
         if unload_result.is_err() {
             let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
             self.shared
@@ -1172,13 +1158,53 @@ impl LocalAiState {
         unload_result
     }
 
-    /**
-     * Sets the availability status of the local AI model.
-     *
-     * # Arguments
-     * - `available` - A boolean indicating whether the model is installed and ready for use or not.
-     */
-    pub(crate) fn set_model_available(&self, available: bool) {
+    /** Unloads the current model only when no request is active or queued. */
+    pub(crate) async fn unload_if_idle(&self) -> Result<(), AiEngineError> {
+        {
+            let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
+            let runtime_info = self.shared.snapshot();
+            if !self.shared.accepting_requests.load(Ordering::Acquire)
+                || !lock_unpoisoned(&self.shared.cancellations).is_empty()
+                || runtime_info.active_request_id.is_some()
+                || runtime_info.queued_request_count > 0
+            {
+                return Err(AiEngineError::new(
+                    "runtime_busy",
+                    "The local AI model cannot be changed while a request is active or queued.",
+                    true,
+                ));
+            }
+            self.shared
+                .accepting_requests
+                .store(false, Ordering::Release);
+        }
+
+        let unload_result = self.request_unload().await;
+        if unload_result.is_err() {
+            self.shared
+                .accepting_requests
+                .store(true, Ordering::Release);
+        }
+
+        unload_result
+    }
+
+    /** Requests the local AI model to unload. Returns an `AiEngineError` if the engine is unavailable. */
+    async fn request_unload(&self) -> Result<(), AiEngineError> {
+        let (acknowledgement, response) = oneshot::channel();
+        let sender = self.sender.clone();
+        tokio::task::spawn_blocking(move || sender.send(WorkerMessage::Unload { acknowledgement }))
+            .await
+            .map_err(|_| AiEngineError::engine_unavailable())?
+            .map_err(|_| AiEngineError::engine_unavailable())?;
+
+        response
+            .await
+            .map_err(|_| AiEngineError::engine_unavailable())?
+    }
+
+    /** Updates the selected model identity and its runtime availability. */
+    pub(crate) fn set_selected_model(&self, model_id: &str, available: bool) {
         let _submission_guard = lock_unpoisoned(&self.shared.submission_gate);
         self.shared
             .model_available
@@ -1187,12 +1213,14 @@ impl LocalAiState {
             .accepting_requests
             .store(true, Ordering::Release);
         self.shared.update(|info| {
+            info.model_id = model_id.to_string();
             info.status = if available {
                 LocalAiRuntimeStatus::Unloaded
             } else {
                 LocalAiRuntimeStatus::Unavailable
             };
             info.active_request_id = None;
+            info.queued_request_count = 0;
             info.loaded_at = None;
             info.error = None;
         });

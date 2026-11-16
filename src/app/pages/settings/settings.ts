@@ -231,9 +231,17 @@ export class Settings implements OnInit {
         return `${model.creator} with ${model.parameter_count} parameters (${model.quantization})`;
     }
 
-    canChangeLocalModelInstallationLocation(): boolean {
+    localModelInstallationBase(): string {
         return (
-            this.localModelInfo()?.status === 'not_installed' &&
+            this.localModelService.modelCatalog()?.install_base_directory ?? ''
+        );
+    }
+
+    canChangeLocalModelInstallationLocation(): boolean {
+        const catalog = this.localModelService.modelCatalog();
+        return !!(
+            catalog &&
+            catalog.models.every((model) => model.status === 'not_installed') &&
             !this.localModelRemovalInProgress()
         );
     }
@@ -247,7 +255,8 @@ export class Settings implements OnInit {
         try {
             const location =
                 await this.localModelService.selectInstallationBase(
-                    model.install_base_directory,
+                    this.localModelService.modelCatalog()
+                        ?.install_base_directory,
                 );
             if (location) {
                 await this.persistLocalModelInstallationBase(location);
@@ -265,7 +274,9 @@ export class Settings implements OnInit {
         const model = this.localModelInfo();
         if (!model || !this.canChangeLocalModelInstallationLocation()) {
             if (model) {
-                input.value = model.install_base_directory;
+                input.value =
+                    this.localModelService.modelCatalog()
+                        ?.install_base_directory ?? '';
             }
             return;
         }
@@ -274,7 +285,9 @@ export class Settings implements OnInit {
             input.value,
         );
         if (!updated) {
-            input.value = model.install_base_directory;
+            input.value =
+                this.localModelService.modelCatalog()?.install_base_directory ??
+                '';
         }
     }
 
@@ -294,10 +307,14 @@ export class Settings implements OnInit {
     }
 
     async installLocalModel(): Promise<void> {
+        const model = this.localModelInfo();
+        if (!model) {
+            return;
+        }
         this.localAiHealthCheckResult.set(null);
         this.localAiHealthCheckError.set(null);
         try {
-            await this.localModelService.install();
+            await this.localModelService.install(model.model_id);
             this.commonService.openSnackBar(
                 'Local LLM model installed',
                 'success',
@@ -311,8 +328,12 @@ export class Settings implements OnInit {
     }
 
     async cancelLocalModelInstallation(): Promise<void> {
+        const model = this.localModelInfo();
+        if (!model) {
+            return;
+        }
         try {
-            await this.localModelService.cancelInstallation();
+            await this.localModelService.cancelInstallation(model.model_id);
         } catch (error) {
             this.showModelError(
                 error,
@@ -361,7 +382,7 @@ export class Settings implements OnInit {
             this.localModelRemovalInProgress.set(true);
             this.localAiHealthCheckResult.set(null);
             this.localAiHealthCheckError.set(null);
-            await this.localModelService.uninstall();
+            await this.localModelService.uninstall(model.model_id);
             this.commonService.openSnackBar(
                 isInstalled
                     ? 'Local LLM model uninstalled'
@@ -376,8 +397,12 @@ export class Settings implements OnInit {
     }
 
     async showLocalModelInFolder(): Promise<void> {
+        const model = this.localModelInfo();
+        if (!model) {
+            return;
+        }
         try {
-            await this.localModelService.showInFolder();
+            await this.localModelService.showInFolder(model.model_id);
         } catch (error) {
             this.showModelError(error, 'Failed to open the model folder');
         }

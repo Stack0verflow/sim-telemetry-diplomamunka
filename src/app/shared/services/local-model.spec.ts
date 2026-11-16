@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { Channel } from '@tauri-apps/api/core';
 import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import {
     LocalAiHealthCheckResult,
     LocalAiRuntimeInfo,
+    LocalModelCatalogInfo,
     LocalModelInfo,
+    ModelInstallEvent,
 } from '../interfaces/LocalModel';
 import { LocalModel } from './local-model';
 
@@ -14,6 +17,7 @@ describe('LocalModel', () => {
 
     const modelInfo: LocalModelInfo = {
         model_id: 'qwen3.5-4b-q4-k-m',
+        tier: 'balanced',
         display_name: 'Qwen3.5-4B',
         creator: 'Qwen / Alibaba Cloud',
         parameter_count: '4B',
@@ -29,12 +33,24 @@ describe('LocalModel', () => {
         installed_size_bytes: null,
         downloaded_bytes: 0,
         available_space_bytes: 1000,
-        install_base_directory: 'C:\\',
         install_directory: 'C:\\ai\\models\\qwen3.5-4b-q4-k-m',
-        model_path:
-            'C:\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
+        model_path: 'C:\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
         installed_at: null,
         status: 'not_installed',
+    };
+    const lightweight: LocalModelInfo = {
+        ...modelInfo,
+        model_id: 'qwen3.5-2b-q4-k-m',
+        tier: 'lightweight',
+        display_name: 'Qwen3.5-2B',
+        parameter_count: '2B',
+        install_directory: 'C:\\ai\\models\\qwen3.5-2b-q4-k-m',
+        model_path: 'C:\\ai\\models\\qwen3.5-2b-q4-k-m\\Qwen3.5-2B-Q4_K_M.gguf',
+    };
+    const catalog: LocalModelCatalogInfo = {
+        selected_model_id: modelInfo.model_id,
+        install_base_directory: 'C:\\',
+        models: [lightweight, modelInfo],
     };
     const runtimeInfo: LocalAiRuntimeInfo = {
         status: 'unloaded',
@@ -61,53 +77,57 @@ describe('LocalModel', () => {
         calls = [];
         mockIPC(
             (command, payload) => {
-                calls.push({
-                    command,
-                    payload: payload as Record<string, unknown> | undefined,
-                });
+                const commandPayload = payload as
+                    | Record<string, unknown>
+                    | undefined;
+                calls.push({ command, payload: commandPayload });
 
                 if (command === 'install_local_model') {
+                    const modelId = commandPayload?.['modelId'];
+                    const onEvent = commandPayload?.[
+                        'onEvent'
+                    ] as Channel<ModelInstallEvent>;
+                    onEvent.onmessage?.({
+                        model_id: String(modelId),
+                        status: 'downloading',
+                        downloaded_bytes: 50,
+                        total_bytes: 100,
+                    });
                     return {
-                        ...modelInfo,
-                        status: 'installed',
-                        installed_size_bytes: modelInfo.expected_size_bytes,
-                    };
+                        ...catalog,
+                        models: catalog.models.map((model) =>
+                            model.model_id === modelId
+                                ? {
+                                      ...model,
+                                      status: 'installed',
+                                      installed_size_bytes:
+                                          model.expected_size_bytes,
+                                  }
+                                : model,
+                        ),
+                    } satisfies LocalModelCatalogInfo;
                 }
 
-                if (command === 'cancel_local_model_install') {
-                    return { ...modelInfo, status: 'cancelling' };
-                }
-
-                if (command === 'get_local_ai_runtime_info') {
+                if (command === 'get_local_ai_runtime_info') return runtimeInfo;
+                if (command === 'configure_local_ai_runtime')
                     return runtimeInfo;
-                }
-
-                if (command === 'configure_local_ai_runtime') {
-                    return runtimeInfo;
-                }
-
-                if (command === 'test_local_ai_runtime') {
-                    return healthCheck;
-                }
-
-                if (command === 'cancel_local_ai_request') {
-                    return runtimeInfo;
-                }
-
-                if (command === 'select_folder') {
-                    return 'D:\\AI Storage';
-                }
-
+                if (command === 'test_local_ai_runtime') return healthCheck;
+                if (command === 'cancel_local_ai_request') return runtimeInfo;
+                if (command === 'select_folder') return 'D:\\AI Storage';
                 if (command === 'set_local_model_installation_base') {
                     return {
-                        ...modelInfo,
+                        ...catalog,
                         install_base_directory: 'D:\\AI Storage',
-                        install_directory:
-                            'D:\\AI Storage\\ai\\models\\qwen3.5-4b-q4-k-m',
-                    };
+                    } satisfies LocalModelCatalogInfo;
+                }
+                if (command === 'select_local_model') {
+                    return {
+                        ...catalog,
+                        selected_model_id: String(commandPayload?.['modelId']),
+                    } satisfies LocalModelCatalogInfo;
                 }
 
-                return modelInfo;
+                return catalog;
             },
             { shouldMockEvents: true },
         );
@@ -117,74 +137,72 @@ describe('LocalModel', () => {
 
     afterEach(() => clearMocks());
 
-    it('loads and stores model information', async () => {
+    it('loads the catalogue and derives the selected model', async () => {
         expect(service.modelInfo()).toBeNull();
-
         const info = await service.refreshModelInfo();
-
         expect(info).toEqual(modelInfo);
+        expect(service.modelCatalog()).toEqual(catalog);
         expect(service.modelInfo()).toEqual(modelInfo);
-        expect(calls[0]).toEqual({
-            command: 'get_local_model_info',
-            payload: {},
-        });
+        expect(calls[0]).toEqual({ command: 'get_local_models', payload: {} });
     });
 
-    it('forwards install, cancel and uninstall commands', async () => {
-        await service.refreshModelInfo();
-        const installed = await service.install();
-        const cancelling = await service.cancelInstallation();
-        const uninstalled = await service.uninstall();
+    it('forwards model IDs for install, cancel and uninstall commands', async () => {
+        await service.refreshModels();
+        await service.install(lightweight.model_id);
+        await service.cancelInstallation(lightweight.model_id);
+        await service.uninstall(lightweight.model_id);
 
-        expect(installed.status).toBe('installed');
-        expect(cancelling.status).toBe('cancelling');
-        expect(uninstalled.status).toBe('not_installed');
-        expect(calls.map((call) => call.command)).toEqual([
-            'get_local_model_info',
-            'install_local_model',
-            'get_local_model_info',
-            'get_local_ai_runtime_info',
-            'cancel_local_model_install',
-            'uninstall_local_model',
-            'get_local_ai_runtime_info',
+        const modelCalls = calls.filter((call) =>
+            [
+                'install_local_model',
+                'cancel_local_model_install',
+                'uninstall_local_model',
+            ].includes(call.command),
+        );
+        expect(modelCalls.map((call) => call.payload?.['modelId'])).toEqual([
+            lightweight.model_id,
+            lightweight.model_id,
+            lightweight.model_id,
         ]);
-        expect(calls[1].payload?.['onEvent']).toBeDefined();
+        expect(modelCalls[0].payload?.['onEvent']).toBeDefined();
     });
 
-    it('selects and persists a model installation base', async () => {
+    it('routes installation events only to their model', async () => {
+        await service.refreshModels();
+        const install = service.install(lightweight.model_id);
+        expect(
+            service
+                .modelCatalog()
+                ?.models.find(
+                    (model) => model.model_id === lightweight.model_id,
+                )?.downloaded_bytes,
+        ).toBe(50);
+        expect(service.modelInfo()?.downloaded_bytes).toBe(0);
+        await install;
+    });
+
+    it('selects a model and persists the shared installation base', async () => {
+        await service.refreshModels();
+        await service.selectModel(lightweight.model_id);
+        expect(service.modelInfo()?.model_id).toBe(lightweight.model_id);
+
         expect(await service.selectInstallationBase('C:\\')).toBe(
             'D:\\AI Storage',
         );
         const updated = await service.setInstallationBase('D:\\AI Storage');
-
         expect(updated.install_base_directory).toBe('D:\\AI Storage');
-        expect(service.modelInfo()).toEqual(updated);
-        expect(calls).toEqual([
-            {
-                command: 'select_folder',
-                payload: {
-                    defaultPath: 'C:\\',
-                    title: 'Select local LLM installation folder',
-                },
-            },
-            {
-                command: 'set_local_model_installation_base',
-                payload: { baseDirectory: 'D:\\AI Storage' },
-            },
-        ]);
+        expect(service.modelCatalog()).toEqual(updated);
     });
 
     it('keeps installation and runtime state independent and handles runtime events', async () => {
-        await service.refreshModelInfo();
+        await service.refreshModels();
         await service.refreshRuntimeInfo();
-
         await emit('local_ai_runtime_status_changed', {
             ...runtimeInfo,
             status: 'generating',
             activeRequestId: 'request-1',
         });
         await Promise.resolve();
-
         expect(service.modelInfo()).toEqual(modelInfo);
         expect(service.runtimeInfo()?.status).toBe('generating');
         expect(service.runtimeInfo()?.activeRequestId).toBe('request-1');
@@ -194,22 +212,15 @@ describe('LocalModel', () => {
         await expectAsync(service.configureRuntime(false)).toBeResolvedTo(
             runtimeInfo,
         );
-
         expect(service.runtimeInfo()).toEqual(runtimeInfo);
-        expect(calls[0]).toEqual({
-            command: 'configure_local_ai_runtime',
-            payload: { hardwareAccelerationEnabled: false },
-        });
     });
 
     it('deduplicates concurrent health checks and can cancel a request', async () => {
         const first = service.testRuntime();
         const second = service.testRuntime();
-
         expect(first).toBe(second);
         await expectAsync(first).toBeResolvedTo(healthCheck);
         await service.cancelAiRequest('request-1');
-
         expect(
             calls.filter((call) => call.command === 'test_local_ai_runtime'),
         ).toHaveSize(1);

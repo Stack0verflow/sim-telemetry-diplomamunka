@@ -26,7 +26,7 @@ use local_ai::{
     test_local_ai_runtime, LocalAiState,
 };
 use local_model::{
-    cancel_local_model_install, get_local_model_info, install_local_model,
+    cancel_local_model_install, get_local_models, install_local_model, select_local_model,
     set_local_model_installation_base, uninstall_local_model, LocalModelState,
 };
 use query::games::{select_folder, select_game_folder};
@@ -287,6 +287,7 @@ fn generate_training_plan(
     coaching_style: structs::CoachingStyle,
     training_plan_intensity: structs::TrainingIntensity,
 ) -> Result<structs::GeneratedTrainingPlan, String> {
+    let selected = local_model::selected_model(&app_handle).map_err(|error| error.message)?;
     let (generated, ai_job) = training::generate_training_plan_with_ai_job(
         state.inner(),
         game_id,
@@ -294,6 +295,7 @@ fn generate_training_plan(
         focus_metric_id,
         coaching_style,
         training_plan_intensity,
+        selected.identity(),
     )?;
     training::spawn_training_plan_ai_enhancement(app_handle, ai_job);
 
@@ -431,7 +433,8 @@ pub fn run() {
             load_corner_map_record,
             import_corner_map_record,
             export_corner_map_record,
-            get_local_model_info,
+            get_local_models,
+            select_local_model,
             set_local_model_installation_base,
             install_local_model,
             cancel_local_model_install,
