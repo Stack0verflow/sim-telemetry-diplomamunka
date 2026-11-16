@@ -14,6 +14,7 @@ import { LocalModel } from './local-model';
 describe('LocalModel', () => {
     let service: LocalModel;
     let calls: Array<{ command: string; payload?: Record<string, unknown> }>;
+    let selectedModelId: string;
 
     const modelInfo: LocalModelInfo = {
         model_id: 'qwen3.5-4b-q4-k-m',
@@ -47,10 +48,19 @@ describe('LocalModel', () => {
         install_directory: 'C:\\ai\\models\\qwen3.5-2b-q4-k-m',
         model_path: 'C:\\ai\\models\\qwen3.5-2b-q4-k-m\\Qwen3.5-2B-Q4_K_M.gguf',
     };
+    const large: LocalModelInfo = {
+        ...modelInfo,
+        model_id: 'qwen3.5-9b-q4-k-m',
+        tier: 'large',
+        display_name: 'Qwen3.5-9B',
+        parameter_count: '9B',
+        install_directory: 'C:\\ai\\models\\qwen3.5-9b-q4-k-m',
+        model_path: 'C:\\ai\\models\\qwen3.5-9b-q4-k-m\\Qwen3.5-9B-Q4_K_M.gguf',
+    };
     const catalog: LocalModelCatalogInfo = {
         selected_model_id: modelInfo.model_id,
         install_base_directory: 'C:\\',
-        models: [lightweight, modelInfo],
+        models: [lightweight, modelInfo, large],
     };
     const runtimeInfo: LocalAiRuntimeInfo = {
         status: 'unloaded',
@@ -82,6 +92,7 @@ describe('LocalModel', () => {
 
     beforeEach(() => {
         calls = [];
+        selectedModelId = modelInfo.model_id;
         mockIPC(
             (command, payload) => {
                 const commandPayload = payload as
@@ -102,6 +113,7 @@ describe('LocalModel', () => {
                     });
                     return {
                         ...catalog,
+                        selected_model_id: selectedModelId,
                         models: catalog.models.map((model) =>
                             model.model_id === modelId
                                 ? {
@@ -115,6 +127,12 @@ describe('LocalModel', () => {
                     } satisfies LocalModelCatalogInfo;
                 }
 
+                if (command === 'get_local_models') {
+                    return {
+                        ...catalog,
+                        selected_model_id: selectedModelId,
+                    } satisfies LocalModelCatalogInfo;
+                }
                 if (command === 'get_local_ai_runtime_info') return runtimeInfo;
                 if (command === 'configure_local_ai_runtime')
                     return runtimeInfo;
@@ -128,9 +146,10 @@ describe('LocalModel', () => {
                     } satisfies LocalModelCatalogInfo;
                 }
                 if (command === 'select_local_model') {
+                    selectedModelId = String(commandPayload?.['modelId']);
                     return {
                         ...catalog,
-                        selected_model_id: String(commandPayload?.['modelId']),
+                        selected_model_id: selectedModelId,
                     } satisfies LocalModelCatalogInfo;
                 }
 
@@ -145,11 +164,11 @@ describe('LocalModel', () => {
     afterEach(() => clearMocks());
 
     it('loads the catalogue and derives the selected model', async () => {
-        expect(service.modelInfo()).toBeNull();
-        const info = await service.refreshModelInfo();
-        expect(info).toEqual(modelInfo);
+        expect(service.selectedModel()).toBeNull();
+        const loaded = await service.refreshModels();
+        expect(loaded).toEqual(catalog);
         expect(service.modelCatalog()).toEqual(catalog);
-        expect(service.modelInfo()).toEqual(modelInfo);
+        expect(service.selectedModel()).toEqual(modelInfo);
         expect(calls[0]).toEqual({ command: 'get_local_models', payload: {} });
     });
 
@@ -174,24 +193,50 @@ describe('LocalModel', () => {
         expect(modelCalls[0].payload?.['onEvent']).toBeDefined();
     });
 
-    it('routes installation events only to their model', async () => {
+    it('routes 9B installation progress only to the 9B model', async () => {
         await service.refreshModels();
-        const install = service.install(lightweight.model_id);
+        const install = service.install(large.model_id);
+        expect(
+            service
+                .modelCatalog()
+                ?.models.find((model) => model.model_id === large.model_id)
+                ?.downloaded_bytes,
+        ).toBe(50);
+        expect(service.selectedModel()?.downloaded_bytes).toBe(0);
         expect(
             service
                 .modelCatalog()
                 ?.models.find(
                     (model) => model.model_id === lightweight.model_id,
                 )?.downloaded_bytes,
-        ).toBe(50);
-        expect(service.modelInfo()?.downloaded_bytes).toBe(0);
+        ).toBe(0);
         await install;
+    });
+
+    it('deduplicates one installation and rejects a concurrent different model', async () => {
+        await service.refreshModels();
+        const first = service.install(lightweight.model_id);
+        expect(service.install(lightweight.model_id)).toBe(first);
+
+        await expectAsync(service.install(large.model_id)).toBeRejectedWith(
+            jasmine.objectContaining({ code: 'operation_in_progress' }),
+        );
+        await first;
+        expect(
+            calls.filter((call) => call.command === 'install_local_model'),
+        ).toHaveSize(1);
     });
 
     it('selects a model and persists the shared installation base', async () => {
         await service.refreshModels();
         await service.selectModel(lightweight.model_id);
-        expect(service.modelInfo()?.model_id).toBe(lightweight.model_id);
+        expect(service.selectedModel()?.model_id).toBe(lightweight.model_id);
+        expect(
+            calls.filter((call) => call.command === 'get_local_models').length,
+        ).toBeGreaterThan(1);
+        expect(
+            calls.some((call) => call.command === 'get_local_ai_runtime_info'),
+        ).toBeTrue();
 
         expect(await service.selectInstallationBase('C:\\')).toBe(
             'D:\\AI Storage',
@@ -210,7 +255,7 @@ describe('LocalModel', () => {
             activeRequestId: 'request-1',
         });
         await Promise.resolve();
-        expect(service.modelInfo()).toEqual(modelInfo);
+        expect(service.selectedModel()).toEqual(modelInfo);
         expect(service.runtimeInfo()?.status).toBe('generating');
         expect(service.runtimeInfo()?.activeRequestId).toBe('request-1');
     });
@@ -235,5 +280,26 @@ describe('LocalModel', () => {
             command: 'cancel_local_ai_request',
             payload: { requestId: 'request-1' },
         });
+    });
+
+    it('provides distinct messages for actionable model errors', () => {
+        expect(
+            service.getErrorMessage(
+                { code: 'runtime_busy', message: '' },
+                'fallback',
+            ),
+        ).toContain('active AI request');
+        expect(
+            service.getErrorMessage(
+                { code: 'model_not_installed', message: '' },
+                'fallback',
+            ),
+        ).toContain('Install the model');
+        expect(
+            service.getErrorMessage(
+                { code: 'insufficient_space', message: '' },
+                'fallback',
+            ),
+        ).toContain('free disk space');
     });
 });

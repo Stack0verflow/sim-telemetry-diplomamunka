@@ -8,6 +8,7 @@ import {
     LocalModelCatalogInfo,
     LocalModelInfo,
     ModelInstallEvent,
+    ModelManagerError,
 } from '../interfaces/LocalModel';
 
 @Injectable({
@@ -19,17 +20,15 @@ export class LocalModel {
     );
     private readonly runtimeInfoState = signal<LocalAiRuntimeInfo | null>(null);
     private readonly runtimeTestInProgressState = signal(false);
-    private readonly installPromises = new Map<
-        string,
-        Promise<LocalModelCatalogInfo>
-    >();
+    private installPromise: Promise<LocalModelInfo> | null = null;
+    private installingModelId: string | null = null;
     private runtimeTestPromise: Promise<LocalAiHealthCheckResult> | null = null;
     private runtimeListenerPromise: Promise<void> | null = null;
     private runtimeUnlisten: UnlistenFn | null = null;
 
     readonly modelCatalog: Signal<LocalModelCatalogInfo | null> =
         this.modelCatalogState.asReadonly();
-    readonly modelInfo: Signal<LocalModelInfo | null> = computed(() => {
+    readonly selectedModel: Signal<LocalModelInfo | null> = computed(() => {
         const catalog = this.modelCatalogState();
         return (
             catalog?.models.find(
@@ -46,19 +45,6 @@ export class LocalModel {
         const catalog = await invoke<LocalModelCatalogInfo>('get_local_models');
         this.modelCatalogState.set(catalog);
         return catalog;
-    }
-
-    async refreshModelInfo(): Promise<LocalModelInfo> {
-        const catalog = await this.refreshModels();
-        const selected = catalog.models.find(
-            (model) => model.model_id === catalog.selected_model_id,
-        );
-        if (!selected) {
-            throw new Error(
-                'The selected local model is missing from the catalogue',
-            );
-        }
-        return selected;
     }
 
     async refreshRuntimeInfo(): Promise<LocalAiRuntimeInfo> {
@@ -89,13 +75,19 @@ export class LocalModel {
     }
 
     async selectModel(modelId: string): Promise<LocalModelCatalogInfo> {
-        const catalog = await invoke<LocalModelCatalogInfo>(
+        const selectedCatalog = await invoke<LocalModelCatalogInfo>(
             'select_local_model',
             { modelId },
         );
-        this.modelCatalogState.set(catalog);
-        await this.refreshRuntimeInfo().catch(() => undefined);
-        return catalog;
+        this.modelCatalogState.set(selectedCatalog);
+
+        const [catalogRefresh] = await Promise.allSettled([
+            this.refreshModels(),
+            this.refreshRuntimeInfo(),
+        ]);
+        return catalogRefresh.status === 'fulfilled'
+            ? catalogRefresh.value
+            : selectedCatalog;
     }
 
     async configureRuntime(
@@ -110,10 +102,15 @@ export class LocalModel {
         return info;
     }
 
-    install(modelId: string): Promise<LocalModelCatalogInfo> {
-        const existing = this.installPromises.get(modelId);
-        if (existing) {
-            return existing;
+    install(modelId: string): Promise<LocalModelInfo> {
+        if (this.installPromise) {
+            if (this.installingModelId === modelId) {
+                return this.installPromise;
+            }
+            return Promise.reject({
+                code: 'operation_in_progress',
+                message: `Another local model installation is already in progress (${this.installingModelId}).`,
+            } satisfies ModelManagerError);
         }
 
         const onEvent = new Channel<ModelInstallEvent>();
@@ -151,7 +148,8 @@ export class LocalModel {
                 : current,
         );
 
-        const installPromise = invoke<LocalModelCatalogInfo>(
+        this.installingModelId = modelId;
+        this.installPromise = invoke<LocalModelCatalogInfo>(
             'install_local_model',
             {
                 modelId,
@@ -160,37 +158,37 @@ export class LocalModel {
         )
             .then((catalog) => {
                 this.modelCatalogState.set(catalog);
-                return catalog;
+                return this.requireModel(catalog, modelId);
             })
             .finally(async () => {
-                this.installPromises.delete(modelId);
                 await Promise.allSettled([
                     this.refreshModels(),
                     this.refreshRuntimeInfo(),
                 ]);
+                this.installPromise = null;
+                this.installingModelId = null;
             });
-        this.installPromises.set(modelId, installPromise);
 
-        return installPromise;
+        return this.installPromise;
     }
 
-    async cancelInstallation(modelId: string): Promise<LocalModelCatalogInfo> {
+    async cancelInstallation(modelId: string): Promise<LocalModelInfo> {
         const catalog = await invoke<LocalModelCatalogInfo>(
             'cancel_local_model_install',
             { modelId },
         );
         this.modelCatalogState.set(catalog);
-        return catalog;
+        return this.requireModel(catalog, modelId);
     }
 
-    async uninstall(modelId: string): Promise<LocalModelCatalogInfo> {
+    async uninstall(modelId: string): Promise<LocalModelInfo> {
         const catalog = await invoke<LocalModelCatalogInfo>(
             'uninstall_local_model',
             { modelId },
         );
         this.modelCatalogState.set(catalog);
         await this.refreshRuntimeInfo().catch(() => undefined);
-        return catalog;
+        return this.requireModel(catalog, modelId);
     }
 
     testRuntime(): Promise<LocalAiHealthCheckResult> {
@@ -238,6 +236,60 @@ export class LocalModel {
 
     openExternalUrl(url: string): Promise<void> {
         return openUrl(url);
+    }
+
+    /** Returns a stable user-facing message for known model-management errors. */
+    getErrorMessage(error: unknown, fallback: string): string {
+        if (!this.isModelManagerError(error)) {
+            return typeof error === 'string' ? error : fallback;
+        }
+
+        const message = error.message.trim();
+        switch (error.code) {
+            case 'runtime_busy':
+                return (
+                    message ||
+                    'Wait for the active AI request to finish before changing models.'
+                );
+            case 'model_not_installed':
+                return (
+                    message ||
+                    'Install the model before selecting or testing it.'
+                );
+            case 'insufficient_space':
+                return (
+                    message ||
+                    'There is not enough free disk space to install this model.'
+                );
+            default:
+                return message || fallback;
+        }
+    }
+
+    /** Finds a model in a catalogue response or reports an inconsistent backend response. */
+    private requireModel(
+        catalog: LocalModelCatalogInfo,
+        modelId: string,
+    ): LocalModelInfo {
+        const model = catalog.models.find((item) => item.model_id === modelId);
+        if (model) {
+            return model;
+        }
+        throw {
+            code: 'catalogue_inconsistent',
+            message: `The local model catalogue did not include '${modelId}'.`,
+        } satisfies ModelManagerError;
+    }
+
+    private isModelManagerError(error: unknown): error is ModelManagerError {
+        return Boolean(
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            'message' in error &&
+            typeof error.code === 'string' &&
+            typeof error.message === 'string',
+        );
     }
 
     /** Ensures that the runtime listener is set up and returns a promise that resolves when ready. */

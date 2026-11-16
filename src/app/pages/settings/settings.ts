@@ -165,7 +165,7 @@ export class Settings implements OnInit {
         private dialog: MatDialog,
     ) {
         this.currentUser = this.authService.currentUser;
-        this.localModelInfo = this.localModelService.modelInfo;
+        this.localModelInfo = this.localModelService.selectedModel;
         this.localAiRuntimeInfo = this.localModelService.runtimeInfo;
         this.localAiTestInProgress =
             this.localModelService.runtimeTestInProgress;
@@ -187,7 +187,7 @@ export class Settings implements OnInit {
         const [gamesResult, modelResult, runtimeResult] =
             await Promise.allSettled([
                 this.gameService.getAllGames(),
-                this.localModelService.refreshModelInfo(),
+                this.localModelService.refreshModels(),
                 this.localModelService.refreshRuntimeInfo(),
             ]);
 
@@ -208,7 +208,7 @@ export class Settings implements OnInit {
     async retryLocalModelInfo(): Promise<void> {
         this.localModelLoadFailed.set(false);
         const [modelResult, runtimeResult] = await Promise.allSettled([
-            this.localModelService.refreshModelInfo(),
+            this.localModelService.refreshModels(),
             this.localModelService.refreshRuntimeInfo(),
         ]);
 
@@ -605,11 +605,7 @@ export class Settings implements OnInit {
 
     /** Returns an appropriate error message based on the provided error or fallback string. */
     private modelErrorMessage(error: unknown, fallback: string): string {
-        return this.isModelManagerError(error)
-            ? error.message
-            : typeof error === 'string'
-              ? error
-              : fallback;
+        return this.localModelService.getErrorMessage(error, fallback);
     }
 
     private handleLocalModelLoadFailure(error: unknown): void {

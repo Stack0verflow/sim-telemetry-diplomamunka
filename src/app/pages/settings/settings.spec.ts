@@ -245,7 +245,7 @@ describe('Settings', () => {
         localModelService = jasmine.createSpyObj<LocalModelService>(
             'LocalModel',
             [
-                'refreshModelInfo',
+                'refreshModels',
                 'refreshRuntimeInfo',
                 'selectInstallationBase',
                 'setInstallationBase',
@@ -256,10 +256,11 @@ describe('Settings', () => {
                 'cancelAiRequest',
                 'showInFolder',
                 'openExternalUrl',
+                'getErrorMessage',
             ],
             {
                 modelCatalog: localModelCatalogState.asReadonly(),
-                modelInfo: localModelState.asReadonly(),
+                selectedModel: localModelState.asReadonly(),
                 runtimeInfo: localAiRuntimeState.asReadonly(),
                 runtimeTestInProgress: localAiTestInProgressState.asReadonly(),
             },
@@ -304,7 +305,7 @@ describe('Settings', () => {
                 location,
             }),
         );
-        localModelService.refreshModelInfo.and.resolveTo(notInstalledModel);
+        localModelService.refreshModels.and.resolveTo(notInstalledCatalog);
         localModelService.refreshRuntimeInfo.and.resolveTo(unloadedRuntime);
         localModelService.selectInstallationBase.and.resolveTo(null);
         localModelService.setInstallationBase.and.callFake(async (location) => {
@@ -321,13 +322,25 @@ describe('Settings', () => {
             localModelCatalogState.set(updated);
             return updated;
         });
-        localModelService.install.and.resolveTo(notInstalledCatalog);
-        localModelService.cancelInstallation.and.resolveTo(notInstalledCatalog);
-        localModelService.uninstall.and.resolveTo(notInstalledCatalog);
+        localModelService.install.and.resolveTo(notInstalledModel);
+        localModelService.cancelInstallation.and.resolveTo(notInstalledModel);
+        localModelService.uninstall.and.resolveTo(notInstalledModel);
         localModelService.testRuntime.and.resolveTo(successfulHealthCheck);
         localModelService.cancelAiRequest.and.resolveTo(unloadedRuntime);
         localModelService.showInFolder.and.resolveTo();
         localModelService.openExternalUrl.and.resolveTo();
+        localModelService.getErrorMessage.and.callFake((error, fallback) => {
+            if (
+                error &&
+                typeof error === 'object' &&
+                'message' in error &&
+                typeof error.message === 'string' &&
+                error.message
+            ) {
+                return error.message;
+            }
+            return typeof error === 'string' ? error : fallback;
+        });
         sessionSynchronization.synchronizeAll.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -722,7 +735,7 @@ describe('Settings', () => {
         await component.loadInitialData();
 
         expect(component.games).toEqual([installedGame, manualGame]);
-        expect(localModelService.refreshModelInfo).toHaveBeenCalled();
+        expect(localModelService.refreshModels).toHaveBeenCalled();
         expect(localModelService.refreshRuntimeInfo).toHaveBeenCalled();
     });
 
@@ -794,7 +807,7 @@ describe('Settings', () => {
 
     it('shows a retry action when model information fails to load and recovers', async () => {
         localModelState.set(null);
-        localModelService.refreshModelInfo.and.rejectWith({
+        localModelService.refreshModels.and.rejectWith({
             code: 'path_unavailable',
             message: 'Model path is unavailable',
         });
@@ -817,16 +830,16 @@ describe('Settings', () => {
             'error',
         );
 
-        localModelService.refreshModelInfo.and.callFake(async () => {
+        localModelService.refreshModels.and.callFake(async () => {
             localModelState.set(notInstalledModel);
-            return notInstalledModel;
+            return notInstalledCatalog;
         });
 
         retryButton!.click();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(localModelService.refreshModelInfo).toHaveBeenCalledTimes(2);
+        expect(localModelService.refreshModels).toHaveBeenCalledTimes(2);
         expect(element.textContent).toContain('Qwen3.5-4B');
         expect(element.textContent).not.toContain(
             'Local model information could not be loaded.',
