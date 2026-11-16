@@ -7,8 +7,10 @@ import {
     TestBed,
 } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { of, throwError } from 'rxjs';
 import { Game } from '../../shared/interfaces/Game';
 import {
@@ -102,6 +104,30 @@ describe('Settings', () => {
         selected_model_id: notInstalledModel.model_id,
         install_base_directory: 'C:\\AppData\\Sim Telemetry',
         models: [notInstalledModel],
+    };
+    const lightweightModel: LocalModelInfo = {
+        ...notInstalledModel,
+        model_id: 'qwen3.5-2b-q4-k-m',
+        tier: 'lightweight',
+        display_name: 'Qwen3.5-2B',
+        parameter_count: '2B',
+        expected_size_bytes: 1_500_000_000,
+        installed_size_bytes: 1_500_000_000,
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-2b-q4-k-m',
+        status: 'installed',
+    };
+    const largeModel: LocalModelInfo = {
+        ...notInstalledModel,
+        model_id: 'qwen3.5-9b-q4-k-m',
+        tier: 'large',
+        display_name: 'Qwen3.5-9B',
+        parameter_count: '9B',
+        expected_size_bytes: 5_800_000_000,
+        installed_size_bytes: 5_800_000_000,
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-9b-q4-k-m',
+        status: 'installed',
     };
     const unloadedRuntime: LocalAiRuntimeInfo = {
         status: 'unloaded',
@@ -249,6 +275,7 @@ describe('Settings', () => {
                 'refreshRuntimeInfo',
                 'selectInstallationBase',
                 'setInstallationBase',
+                'selectModel',
                 'install',
                 'cancelInstallation',
                 'uninstall',
@@ -320,6 +347,19 @@ describe('Settings', () => {
             };
             localModelState.set(updatedModel);
             localModelCatalogState.set(updated);
+            return updated;
+        });
+        localModelService.selectModel.and.callFake(async (modelId) => {
+            const current = localModelCatalogState();
+            const updated = {
+                ...(current ?? notInstalledCatalog),
+                selected_model_id: modelId,
+            };
+            localModelCatalogState.set(updated);
+            localModelState.set(
+                updated.models.find((model) => model.model_id === modelId) ??
+                    null,
+            );
             return updated;
         });
         localModelService.install.and.resolveTo(notInstalledModel);
@@ -747,7 +787,7 @@ describe('Settings', () => {
         expect(element.textContent).toContain('Qwen3.5-4B');
         expect(element.textContent).toContain('Q4_K_M');
         expect(element.textContent).toContain('Apache-2.0');
-        expect(element.textContent).toContain('Install model');
+        expect(element.textContent).toContain('Install');
         expect(element.textContent).toContain(
             notInstalledModel.install_directory,
         );
@@ -756,6 +796,148 @@ describe('Settings', () => {
                 '#local-model-installation-base',
             )?.value,
         ).toBe(notInstalledCatalog.install_base_directory);
+    });
+
+    it('renders the complete catalogue with accessible model selection controls', async () => {
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const cards =
+            element.querySelectorAll<HTMLElement>('.local-model-card');
+        const radios = element.querySelectorAll<HTMLInputElement>(
+            'input[name="selected-local-model"]',
+        );
+
+        expect(cards.length).toBe(3);
+        expect(radios.length).toBe(3);
+        expect(element.textContent).toContain('Lightweight');
+        expect(element.textContent).toContain('Balanced');
+        expect(element.textContent).toContain('Higher quality');
+        expect(element.textContent).toContain(
+            'Runtime memory requirements exceed the download size',
+        );
+        expect(
+            element.querySelector(
+                `[data-model-id="${notInstalledModel.model_id}"] .local-model-selected-badge`,
+            )?.textContent,
+        ).toContain('Selected');
+        expect(
+            element.querySelector<HTMLInputElement>(
+                `input[aria-label="Select ${notInstalledModel.display_name}"]`,
+            )?.disabled,
+        ).toBeTrue();
+        expect(
+            element.querySelector<HTMLInputElement>(
+                `input[aria-label="Select ${largeModel.display_name}"]`,
+            )?.disabled,
+        ).toBeFalse();
+    });
+
+    it('selects only installed models while the runtime is idle', async () => {
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+        const component = createComponent();
+
+        expect(
+            component.isLocalModelSelectionDisabled(notInstalledModel),
+        ).toBeTrue();
+        expect(component.isLocalModelSelectionDisabled(largeModel)).toBeFalse();
+
+        await component.selectLocalModel(largeModel);
+
+        expect(localModelService.selectModel).toHaveBeenCalledOnceWith(
+            largeModel.model_id,
+        );
+        expect(localModelState()?.model_id).toBe(largeModel.model_id);
+
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            queuedRequestCount: 1,
+        });
+        expect(
+            component.isLocalModelSelectionDisabled(lightweightModel),
+        ).toBeTrue();
+    });
+
+    it('shows download progress only on the affected model card', async () => {
+        const downloadingLargeModel: LocalModelInfo = {
+            ...largeModel,
+            status: 'downloading',
+            downloaded_bytes: largeModel.expected_size_bytes / 2,
+        };
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [
+                lightweightModel,
+                notInstalledModel,
+                downloadingLargeModel,
+            ],
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const lightweightCard = element.querySelector(
+            `[data-model-id="${lightweightModel.model_id}"]`,
+        );
+        const largeCard = element.querySelector(
+            `[data-model-id="${largeModel.model_id}"]`,
+        );
+
+        expect(lightweightCard?.querySelector('mat-progress-bar')).toBeNull();
+        expect(largeCard?.querySelector('mat-progress-bar')).not.toBeNull();
+        expect(
+            largeCard
+                ?.querySelector('mat-progress-bar')
+                ?.getAttribute('aria-label'),
+        ).toBe(`${largeModel.display_name} download progress`);
+        expect(
+            fixture.componentInstance.getLocalModelProgress(
+                downloadingLargeModel,
+            ),
+        ).toBe(50);
+
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [
+                lightweightModel,
+                notInstalledModel,
+                { ...downloadingLargeModel, status: 'verifying' },
+            ],
+        });
+        fixture.detectChanges();
+
+        const progressBar = fixture.debugElement.query(
+            By.directive(MatProgressBar),
+        ).componentInstance as MatProgressBar;
+        expect(progressBar.mode).toBe('indeterminate');
+    });
+
+    it('shows runtime information only for the selected model', async () => {
+        localModelState.set(lightweightModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            selected_model_id: lightweightModel.model_id,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            modelId: lightweightModel.model_id,
+        });
+
+        const fixture = await renderComponent();
+        const runtime = fixture.nativeElement.querySelector(
+            '.local-ai-runtime',
+        ) as HTMLElement;
+
+        expect(runtime).not.toBeNull();
+        expect(runtime.textContent).toContain(lightweightModel.display_name);
+        expect(runtime.textContent).not.toContain(largeModel.display_name);
     });
 
     it('selects and persists a local model installation base', async () => {
@@ -857,7 +1039,7 @@ describe('Settings', () => {
         const element = fixture.nativeElement as HTMLElement;
 
         expect(element.textContent).toContain('Qwen3.5-4B');
-        expect(element.textContent).toContain('Install model');
+        expect(element.textContent).toContain('Install');
         expect(element.textContent).not.toContain(
             'Local model information could not be loaded.',
         );
@@ -880,7 +1062,7 @@ describe('Settings', () => {
             notInstalledModel.model_id,
         );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
-            'Local LLM model installed',
+            'Qwen3.5-4B installed',
             'success',
         );
     });
@@ -922,11 +1104,15 @@ describe('Settings', () => {
         await component.confirmLocalModelRemoval();
 
         expect(dialog.open).toHaveBeenCalled();
+        expect(dialogRef.componentRef?.setInput).toHaveBeenCalledWith(
+            'description',
+            jasmine.stringContaining('This is the selected model'),
+        );
         expect(localModelService.uninstall).toHaveBeenCalledOnceWith(
             notInstalledModel.model_id,
         );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
-            'Local LLM model uninstalled',
+            'Qwen3.5-4B uninstalled',
             'success',
         );
     });

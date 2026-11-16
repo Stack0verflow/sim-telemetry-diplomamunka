@@ -425,60 +425,17 @@
                 <mat-icon>refresh</mat-icon>
                 Retry
             </button>
-        } @else if (localModelInfo(); as model) {
+        } @else if (localModelCatalog(); as catalog) {
             <div class="local-model">
-                <div class="local-model-summary">
-                    <h3 class="font-main text-no-margin">{{ model.display_name }}</h3>
-                    <span
-                        class="local-model-status font-label text-bold"
-                        [class.installed]="model.status === 'installed'"
-                        [class.warning]="model.status === 'partial' || model.status === 'corrupt'"
-                        [class.busy]="isLocalModelBusy()"
-                    >{{ getLocalModelStatusText() }}</span>
-                </div>
-
-                <div class="local-model-info-grid grid-4-cols">
+                <section class="local-model-location" aria-labelledby="model-location-heading">
                     <div>
-                        <span class="font-label text-secondary">Download size</span>
-                        <strong class="font-small">{{ formatBytes(model.expected_size_bytes) }}</strong>
+                        <h3 id="model-location-heading" class="font-small text-no-margin">
+                            Installation location
+                        </h3>
+                        <span class="font-label text-secondary">
+                            Shared by every local model. It can be changed only if no model files are present.
+                        </span>
                     </div>
-                    <div>
-                        <span class="font-label text-secondary">License</span>
-                        <strong class="font-small">{{ model.license }}</strong>
-                    </div>
-                    <div>
-                        <span class="font-label text-secondary">Installed size</span>
-                        <strong class="font-small">{{ formatBytes(model.installed_size_bytes) }}</strong>
-                    </div>
-                    <div>
-                        <span class="font-label text-secondary">Available space</span>
-                        <strong class="font-small">{{ formatBytes(model.available_space_bytes) }}</strong>
-                    </div>
-                </div>
-
-                @if (model.status === 'partial' || isLocalModelBusy()) {
-                    <div class="local-model-progress">
-                        <div class="local-model-progress-labels font-label">
-                            <span>{{ getLocalModelStatusText() }}</span>
-                            <span>
-                                {{ formatBytes(model.downloaded_bytes) }} /
-                                {{ formatBytes(model.expected_size_bytes) }}
-                            </span>
-                        </div>
-                        <mat-progress-bar
-                            mode="determinate"
-                            [value]="getLocalModelProgress()"
-                        ></mat-progress-bar>
-                    </div>
-                }
-
-                <div class="local-model-location">
-                    <label
-                        class="font-label text-secondary"
-                        for="local-model-installation-base"
-                    >
-                        Installation base folder
-                    </label>
                     <div class="game-location-row">
                         <mat-form-field
                             class="input-field"
@@ -488,6 +445,7 @@
                             <input
                                 matInput
                                 id="local-model-installation-base"
+                                aria-label="Local model installation base folder"
                                 [value]="localModelInstallationBase()"
                                 [disabled]="!canChangeLocalModelInstallationLocation()"
                                 (change)="updateLocalModelInstallationBase($event)"
@@ -505,144 +463,259 @@
                             <mat-icon fontSet="material-icons-outlined">folder_open</mat-icon>
                         </button>
                     </div>
-                    <span class="font-label text-secondary">The model {{ model.status === 'not_installed' ? 'will be' : 'is' }} installed here:</span>
-                    <code class="font-label" [title]="model.install_directory">
-                        {{ model.install_directory }}
-                    </code>
-                </div>
+                </section>
 
-                @if (model.installed_at) {
-                    <p class="font-label text-secondary margin-0">
-                        Installed: {{ formatModelDate(model.installed_at) }}
-                    </p>
-                }
+                <p class="local-model-memory-warning font-label icon-orange">
+                    <mat-icon fontSet="material-icons-outlined" aria-hidden="true">warning_amber</mat-icon>
+                    Runtime memory requirements exceed the download size and vary by device and context use.
+                </p>
 
-                @if (model.status === 'installed') {
-                    <div class="local-ai-runtime">
-                        <div class="local-ai-runtime-summary">
-                            <div>
-                                <span class="font-label text-secondary">Runtime status</span>
-                                <strong class="font-small">{{ getLocalAiRuntimeStatusText() }}</strong>
-                            </div>
-                            <div>
-                                <span class="font-label text-secondary">Compute</span>
-                                <strong class="font-small">{{ getLocalAiComputeText() }}</strong>
-                            </div>
-                            @if (localAiRuntimeInfo(); as runtime) {
-                                @if (runtime.queuedRequestCount > 0) {
-                                    <span class="font-label text-secondary">
-                                        {{ runtime.queuedRequestCount }} queued
+                <div class="local-model-catalog" role="list" aria-label="Available local models">
+                    @for (model of catalog.models; track model.model_id) {
+                        <article
+                            class="local-model-card"
+                            role="listitem"
+                            [class.selected]="isLocalModelSelected(model)"
+                            [attr.data-model-id]="model.model_id"
+                        >
+                            <div class="local-model-summary">
+                                <label class="local-model-selection">
+                                    <input
+                                        type="radio"
+                                        name="selected-local-model"
+                                        [attr.aria-label]="'Select ' + model.display_name"
+                                        [checked]="isLocalModelSelected(model)"
+                                        [disabled]="isLocalModelSelectionDisabled(model)"
+                                        (change)="selectLocalModel(model)"
+                                    />
+                                    <span>
+                                        <strong class="font-main">{{ model.display_name }}</strong>
+                                        <span class="font-label text-secondary margin-0">
+                                            {{ getLocalModelTierText(model.tier) }} · {{ model.parameter_count }}
+                                        </span>
                                     </span>
-                                }
+                                </label>
+                                <div class="local-model-badges">
+                                    @if (isLocalModelSelected(model)) {
+                                        <span class="local-model-selected-badge font-label text-bold">
+                                            Selected
+                                        </span>
+                                    }
+                                    <span
+                                        class="local-model-status font-label text-bold"
+                                        [class.installed]="model.status === 'installed'"
+                                        [class.warning]="model.status === 'partial' || model.status === 'corrupt'"
+                                        [class.busy]="isLocalModelBusy(model)"
+                                    >{{ getLocalModelStatusText(model) }}</span>
+                                </div>
+                            </div>
+
+                            <p class="font-label text-secondary margin-0">
+                                {{ getLocalModelTierDescription(model.tier) }}
+                            </p>
+
+                            <div class="local-model-info-grid">
+                                <div>
+                                    <span class="font-label text-secondary">Parameters</span>
+                                    <strong class="font-small">{{ model.parameter_count }}</strong>
+                                </div>
+                                <div>
+                                    <span class="font-label text-secondary">Download</span>
+                                    <strong class="font-small">{{ formatBytes(model.expected_size_bytes) }}</strong>
+                                </div>
+                                <div>
+                                    <span class="font-label text-secondary">Installed</span>
+                                    <strong class="font-small">{{ formatBytes(model.installed_size_bytes) }}</strong>
+                                </div>
+                                <div>
+                                    <span class="font-label text-secondary">Quantization</span>
+                                    <strong class="font-small">{{ model.quantization }}</strong>
+                                </div>
+                                <div>
+                                    <span class="font-label text-secondary">License</span>
+                                    <strong class="font-small">{{ model.license }}</strong>
+                                </div>
+                            </div>
+
+                            @if (model.status === 'partial' || isLocalModelBusy(model)) {
+                                <div class="local-model-progress">
+                                    <div class="local-model-progress-labels font-label">
+                                        <span>{{ getLocalModelStatusText(model) }}</span>
+                                        <span>
+                                            {{ formatBytes(model.downloaded_bytes) }} /
+                                            {{ formatBytes(model.expected_size_bytes) }}
+                                        </span>
+                                    </div>
+                                    <mat-progress-bar
+                                        [mode]="model.status === 'verifying' ? 'indeterminate' : 'determinate'"
+                                        [attr.aria-label]="model.display_name + ' download progress'"
+                                        [value]="getLocalModelProgress(model)"
+                                    ></mat-progress-bar>
+                                </div>
                             }
-                        </div>
 
-                        @if (
-                            localAiRuntimeInfo()?.status === 'loading' ||
-                            localAiRuntimeInfo()?.status === 'generating' ||
-                            localAiRuntimeInfo()?.status === 'unloading'
-                        ) {
-                            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-                        }
+                            <div class="local-model-actions">
+                                @if (model.status === 'not_installed') {
+                                    <button
+                                        mat-flat-button
+                                        type="button"
+                                        [disabled]="hasActiveLocalModelOperation() || localModelRemovalInProgress()"
+                                        (click)="installLocalModel(model)"
+                                    >
+                                        <mat-icon>download</mat-icon>
+                                        Install
+                                    </button>
+                                } @else if (model.status === 'partial') {
+                                    <button
+                                        mat-flat-button
+                                        type="button"
+                                        [disabled]="hasActiveLocalModelOperation()"
+                                        (click)="installLocalModel(model)"
+                                    >
+                                        <mat-icon>download</mat-icon>
+                                        Resume
+                                    </button>
+                                    <button mat-button type="button" (click)="confirmLocalModelRemoval(model)">
+                                        Remove partial download
+                                    </button>
+                                } @else if (model.status === 'corrupt') {
+                                    <button
+                                        mat-flat-button
+                                        type="button"
+                                        [disabled]="hasActiveLocalModelOperation()"
+                                        (click)="installLocalModel(model)"
+                                    >
+                                        <mat-icon>build</mat-icon>
+                                        Repair
+                                    </button>
+                                    <button mat-button type="button" (click)="confirmLocalModelRemoval(model)">
+                                        Remove files
+                                    </button>
+                                } @else if (isLocalModelBusy(model)) {
+                                    <button
+                                        mat-button
+                                        type="button"
+                                        [disabled]="model.status === 'cancelling'"
+                                        (click)="cancelLocalModelInstallation(model)"
+                                    >
+                                        Cancel
+                                    </button>
+                                } @else if (model.status === 'installed') {
+                                    <button
+                                        mat-button
+                                        type="button"
+                                        [disabled]="localAiTestInProgress() || localModelRemovalInProgress()"
+                                        (click)="confirmLocalModelRemoval(model)"
+                                    >
+                                        <mat-icon>delete</mat-icon>
+                                        Uninstall
+                                    </button>
+                                }
 
-                        @if (localAiRuntimeInfo()?.error; as runtimeError) {
-                            <p class="local-ai-test-result error font-label margin-0">
-                                {{ runtimeError.message }}
-                            </p>
-                        } @else if (localAiHealthCheckError(); as testError) {
-                            <p class="local-ai-test-result error font-label margin-0">
-                                Test failed: {{ testError }}
-                            </p>
-                        } @else if (localAiHealthCheckResult(); as testResult) {
-                            <p class="local-ai-test-result success font-label margin-0">
-                                Test passed in {{ formatDuration(testResult.totalDurationMs) }}
-                            </p>
-                        }
-                    </div>
-                }
+                                @if (model.status !== 'not_installed') {
+                                    <button mat-button type="button" (click)="showLocalModelInFolder(model)">
+                                        <mat-icon>folder_open</mat-icon>
+                                        Show in folder
+                                    </button>
+                                }
+                            </div>
 
-                <div class="local-model-actions">
-                    @if (model.status === 'not_installed') {
-                        <button mat-flat-button type="button" (click)="installLocalModel()">
-                            <mat-icon>download</mat-icon>
-                            Install model
-                        </button>
-                    } @else if (model.status === 'partial') {
-                        <button mat-flat-button type="button" (click)="installLocalModel()">
-                            <mat-icon>download</mat-icon>
-                            Resume installation
-                        </button>
-                        <button mat-button type="button" (click)="confirmLocalModelRemoval()">
-                            Remove partial download
-                        </button>
-                    } @else if (model.status === 'corrupt') {
-                        <button mat-flat-button type="button" (click)="installLocalModel()">
-                            <mat-icon>build</mat-icon>
-                            Repair installation
-                        </button>
-                        <button mat-button type="button" (click)="confirmLocalModelRemoval()">
-                            Remove model files
-                        </button>
-                    } @else if (isLocalModelBusy()) {
-                        <button
-                            mat-button
-                            type="button"
-                            [disabled]="model.status === 'cancelling'"
-                            (click)="cancelLocalModelInstallation()"
-                        >
-                            Cancel
-                        </button>
-                    } @else if (model.status === 'installed') {
-                        <button
-                            mat-flat-button
-                            type="button"
-                            [disabled]="isLocalAiTestDisabled()"
-                            (click)="testLocalAiRuntime()"
-                        >
-                            <mat-icon>play_arrow</mat-icon>
-                            {{ localAiTestInProgress() ? 'Testing model…' : 'Test model' }}
-                        </button>
-                        <button
-                            mat-button
-                            type="button"
-                            [disabled]="localAiTestInProgress() || localModelRemovalInProgress()"
-                            (click)="confirmLocalModelRemoval()"
-                        >
-                            <mat-icon>delete</mat-icon>
-                            Uninstall model
-                        </button>
-                    }
-
-                    @if (model.status !== 'not_installed') {
-                        <button mat-button type="button" (click)="showLocalModelInFolder()">
-                            <mat-icon>folder_open</mat-icon>
-                            Show in folder
-                        </button>
+                            <details class="local-model-details">
+                                <summary class="font-small">Model and integrity details</summary>
+                                <dl class="font-label">
+                                    <dt>Model info</dt>
+                                    <dd>{{ displayModelInfo(model) }}</dd>
+                                    <dt>Install folder</dt>
+                                    <dd>{{ model.install_directory }}</dd>
+                                    <dt>Installed at</dt>
+                                    <dd>{{ model.installed_at ? formatModelDate(model.installed_at) : 'N/A' }}</dd>
+                                    <dt>Artifact revision</dt>
+                                    <dd>{{ model.source_revision }}</dd>
+                                    <dt>SHA-256</dt>
+                                    <dd>{{ model.sha256 }}</dd>
+                                </dl>
+                                <div class="local-model-links">
+                                    <button mat-button type="button" (click)="openModelUrl(model.source_url)">
+                                        Official model
+                                    </button>
+                                    <button mat-button type="button" (click)="openModelUrl(model.artifact_url)">
+                                        Quantized artifact
+                                    </button>
+                                    <button mat-button type="button" (click)="openModelUrl(model.license_url)">
+                                        License
+                                    </button>
+                                </div>
+                            </details>
+                        </article>
                     }
                 </div>
 
-                <details class="local-model-details">
-                    <summary class="font-small">Model and integrity details</summary>
-                    <dl class="font-label">
-                        <dt>Model info</dt>
-                        <dd>{{ displayModelInfo() }}</dd>
-                        <dt>Artifact revision</dt>
-                        <dd>{{ model.source_revision }}</dd>
-                        <dt>SHA-256</dt>
-                        <dd>{{ model.sha256 }}</dd>
-                    </dl>
-                    <div class="local-model-links">
-                        <button mat-button type="button" (click)="openModelUrl(model.source_url)">
-                            Official model
-                        </button>
-                        <button mat-button type="button" (click)="openModelUrl(model.artifact_url)">
-                            Quantized artifact
-                        </button>
-                        <button mat-button type="button" (click)="openModelUrl(model.license_url)">
-                            License
-                        </button>
-                    </div>
-                </details>
+                @if (localModelInfo(); as selectedModel) {
+                    @if (selectedModel.status === 'installed') {
+                        <section class="local-ai-runtime" aria-labelledby="local-runtime-heading">
+                            <div class="local-ai-runtime-title">
+                                <div>
+                                    <span id="local-runtime-heading" class="font-label text-secondary">
+                                        Selected model runtime
+                                    </span>
+                                    <strong class="font-small">{{ selectedModel.display_name }}</strong>
+                                </div>
+                                <button
+                                    mat-flat-button
+                                    type="button"
+                                    [disabled]="isLocalAiTestDisabled()"
+                                    (click)="testLocalAiRuntime()"
+                                >
+                                    <mat-icon>play_arrow</mat-icon>
+                                    {{ localAiTestInProgress() ? 'Testing model…' : 'Test model' }}
+                                </button>
+                            </div>
+                            <div class="local-ai-runtime-summary">
+                                <div>
+                                    <span class="font-label text-secondary">Runtime status</span>
+                                    <strong class="font-small">{{ getLocalAiRuntimeStatusText() }}</strong>
+                                </div>
+                                <div>
+                                    <span class="font-label text-secondary">Compute</span>
+                                    <strong class="font-small">{{ getLocalAiComputeText() }}</strong>
+                                </div>
+                                @if (localAiRuntimeInfo(); as runtime) {
+                                    @if (runtime.queuedRequestCount > 0) {
+                                        <span class="font-label text-secondary">
+                                            {{ runtime.queuedRequestCount }} queued
+                                        </span>
+                                    }
+                                }
+                            </div>
+
+                            @if (
+                                localAiRuntimeInfo()?.status === 'loading' ||
+                                localAiRuntimeInfo()?.status === 'generating' ||
+                                localAiRuntimeInfo()?.status === 'unloading'
+                            ) {
+                                <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+                            }
+
+                            @if (localAiRuntimeInfo()?.error; as runtimeError) {
+                                <p class="local-ai-test-result error font-label margin-0">
+                                    {{ runtimeError.message }}
+                                </p>
+                            } @else if (localAiHealthCheckError(); as testError) {
+                                <p class="local-ai-test-result error font-label margin-0">
+                                    Test failed: {{ testError }}
+                                </p>
+                            } @else if (localAiHealthCheckResult(); as testResult) {
+                                <p class="local-ai-test-result success font-label margin-0">
+                                    Test passed in {{ formatDuration(testResult.totalDurationMs) }}
+                                </p>
+                            }
+                        </section>
+                    } @else {
+                        <p class="selected-model-unavailable font-small margin-0">
+                            Install the selected model to make local AI available.
+                        </p>
+                    }
+                }
             </div>
         } @else {
             <p class="font-small text-secondary margin-top-20">

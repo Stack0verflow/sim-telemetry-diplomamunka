@@ -62,7 +62,9 @@ import { LocalModel as LocalModelService } from '../../shared/services/local-mod
 import {
     LocalAiHealthCheckResult,
     LocalAiRuntimeInfo,
+    LocalModelCatalogInfo,
     LocalModelInfo,
+    LocalModelTier,
     ModelManagerError,
 } from '../../shared/interfaces/LocalModel';
 import { ConfirmDialog } from '../../shared/elements/confirm-dialog/confirm-dialog';
@@ -95,6 +97,7 @@ import {
 export class Settings implements OnInit {
     developerToolsEnabled = environment.developerTools;
     readonly currentUser: Signal<UserModel | null>;
+    readonly localModelCatalog: Signal<LocalModelCatalogInfo | null>;
     readonly localModelInfo: Signal<LocalModelInfo | null>;
     readonly localAiRuntimeInfo: Signal<LocalAiRuntimeInfo | null>;
     readonly localAiTestInProgress: Signal<boolean>;
@@ -103,6 +106,7 @@ export class Settings implements OnInit {
     );
     readonly localAiHealthCheckError = signal<string | null>(null);
     readonly localModelRemovalInProgress = signal(false);
+    readonly localModelSelectionInProgress = signal<string | null>(null);
     readonly localModelLoadFailed = signal(false);
     games: Game[] = [];
     showManualGameForm: boolean = false;
@@ -165,6 +169,7 @@ export class Settings implements OnInit {
         private dialog: MatDialog,
     ) {
         this.currentUser = this.authService.currentUser;
+        this.localModelCatalog = this.localModelService.modelCatalog;
         this.localModelInfo = this.localModelService.selectedModel;
         this.localAiRuntimeInfo = this.localModelService.runtimeInfo;
         this.localAiTestInProgress =
@@ -222,8 +227,9 @@ export class Settings implements OnInit {
         }
     }
 
-    displayModelInfo(): string {
-        const model = this.localModelInfo();
+    displayModelInfo(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): string {
         if (!model) {
             return '';
         }
@@ -247,8 +253,10 @@ export class Settings implements OnInit {
     }
 
     async selectLocalModelInstallationFolder(): Promise<void> {
-        const model = this.localModelInfo();
-        if (!model || !this.canChangeLocalModelInstallationLocation()) {
+        if (
+            !this.localModelCatalog() ||
+            !this.canChangeLocalModelInstallationLocation()
+        ) {
             return;
         }
 
@@ -271,9 +279,9 @@ export class Settings implements OnInit {
 
     async updateLocalModelInstallationBase(event: Event): Promise<void> {
         const input = event.target as HTMLInputElement;
-        const model = this.localModelInfo();
-        if (!model || !this.canChangeLocalModelInstallationLocation()) {
-            if (model) {
+        const catalog = this.localModelCatalog();
+        if (!catalog || !this.canChangeLocalModelInstallationLocation()) {
+            if (catalog) {
                 input.value =
                     this.localModelService.modelCatalog()
                         ?.install_base_directory ?? '';
@@ -306,8 +314,9 @@ export class Settings implements OnInit {
         }
     }
 
-    async installLocalModel(): Promise<void> {
-        const model = this.localModelInfo();
+    async installLocalModel(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): Promise<void> {
         if (!model) {
             return;
         }
@@ -316,7 +325,7 @@ export class Settings implements OnInit {
         try {
             await this.localModelService.install(model.model_id);
             this.commonService.openSnackBar(
-                'Local LLM model installed',
+                `${model.display_name} installed`,
                 'success',
             );
         } catch (error) {
@@ -327,8 +336,9 @@ export class Settings implements OnInit {
         }
     }
 
-    async cancelLocalModelInstallation(): Promise<void> {
-        const model = this.localModelInfo();
+    async cancelLocalModelInstallation(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): Promise<void> {
         if (!model) {
             return;
         }
@@ -342,11 +352,36 @@ export class Settings implements OnInit {
         }
     }
 
-    async confirmLocalModelRemoval(): Promise<void> {
-        const model = this.localModelInfo();
+    async selectLocalModel(model: LocalModelInfo): Promise<void> {
+        if (this.isLocalModelSelectionDisabled(model)) {
+            return;
+        }
+
+        this.localModelSelectionInProgress.set(model.model_id);
+        this.localAiHealthCheckResult.set(null);
+        this.localAiHealthCheckError.set(null);
+        try {
+            await this.localModelService.selectModel(model.model_id);
+            this.commonService.openSnackBar(
+                `${model.display_name} selected`,
+                'success',
+            );
+        } catch (error) {
+            this.showModelError(
+                error,
+                `Failed to select ${model.display_name}`,
+            );
+        } finally {
+            this.localModelSelectionInProgress.set(null);
+        }
+    }
+
+    async confirmLocalModelRemoval(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): Promise<void> {
         if (
             !model ||
-            this.isLocalModelBusy() ||
+            this.isLocalModelBusy(model) ||
             this.localAiTestInProgress() ||
             this.localModelRemovalInProgress()
         ) {
@@ -354,17 +389,22 @@ export class Settings implements OnInit {
         }
 
         const isInstalled = model.status === 'installed';
+        const isSelected = this.isLocalModelSelected(model);
         const dialogRef = this.dialog.open(ConfirmDialog, {
             panelClass: 'confirm-dialog-panel',
         });
         dialogRef.componentRef?.setInput(
             'title',
-            isInstalled ? 'Uninstall local LLM model' : 'Remove model files',
+            isInstalled
+                ? `Uninstall ${model.display_name}`
+                : 'Remove model files',
         );
         dialogRef.componentRef?.setInput(
             'description',
             isInstalled
-                ? 'This removes the local LLM model from this computer. Existing telemetry analysis remains available, and you can download the model again later.'
+                ? isSelected
+                    ? 'This is the selected model. Uninstalling it will make local AI unavailable until you install and select another model. Existing telemetry analysis remains available.'
+                    : 'This removes the local LLM model from this computer. Existing telemetry analysis remains available, and you can download the model again later.'
                 : 'This removes the partial or invalid model files. A future installation will start from the beginning.',
         );
         dialogRef.componentRef?.setInput('cancelButtonTitle', 'Cancel');
@@ -385,7 +425,7 @@ export class Settings implements OnInit {
             await this.localModelService.uninstall(model.model_id);
             this.commonService.openSnackBar(
                 isInstalled
-                    ? 'Local LLM model uninstalled'
+                    ? `${model.display_name} uninstalled`
                     : 'Local model files removed',
                 'success',
             );
@@ -396,8 +436,9 @@ export class Settings implements OnInit {
         }
     }
 
-    async showLocalModelInFolder(): Promise<void> {
-        const model = this.localModelInfo();
+    async showLocalModelInFolder(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): Promise<void> {
         if (!model) {
             return;
         }
@@ -439,10 +480,66 @@ export class Settings implements OnInit {
     }
 
     /** Checks if the local LLM model is currently having a download, verification, or cancellation in progress. */
-    isLocalModelBusy(): boolean {
+    isLocalModelBusy(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): boolean {
         return ['downloading', 'verifying', 'cancelling'].includes(
-            this.localModelInfo()?.status ?? '',
+            model?.status ?? '',
         );
+    }
+
+    /** Checks if any local model has an active operation in progress. */
+    hasActiveLocalModelOperation(): boolean {
+        return (
+            this.localModelCatalog()?.models.some((model) =>
+                this.isLocalModelBusy(model),
+            ) ?? false
+        );
+    }
+
+    isLocalModelSelected(model: LocalModelInfo): boolean {
+        return this.localModelCatalog()?.selected_model_id === model.model_id;
+    }
+
+    isLocalModelSelectionDisabled(model: LocalModelInfo): boolean {
+        const runtime = this.localAiRuntimeInfo();
+        const runtimeBusy = Boolean(
+            runtime?.activeRequestId ||
+            runtime?.queuedRequestCount ||
+            ['loading', 'generating', 'unloading'].includes(
+                runtime?.status ?? '',
+            ),
+        );
+        return (
+            model.status !== 'installed' ||
+            runtimeBusy ||
+            this.hasActiveLocalModelOperation() ||
+            this.localAiTestInProgress() ||
+            this.localModelRemovalInProgress() ||
+            this.localModelSelectionInProgress() !== null
+        );
+    }
+
+    getLocalModelTierText(tier: LocalModelTier): string {
+        switch (tier) {
+            case 'lightweight':
+                return 'Lightweight';
+            case 'balanced':
+                return 'Balanced';
+            case 'large':
+                return 'Higher quality';
+        }
+    }
+
+    getLocalModelTierDescription(tier: LocalModelTier): string {
+        switch (tier) {
+            case 'lightweight':
+                return 'Lowest resource use and fastest responses, but lower quality.';
+            case 'balanced':
+                return 'Recommended balance of response quality and speed.';
+            case 'large':
+                return 'Larger model with higher resource requirements, but potentially higher quality.';
+        }
     }
 
     /**
@@ -520,8 +617,9 @@ export class Settings implements OnInit {
     }
 
     /** Returns the download progress of the local LLM model as a percentage. */
-    getLocalModelProgress(): number {
-        const model = this.localModelInfo();
+    getLocalModelProgress(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): number {
         if (!model || model.expected_size_bytes <= 0) {
             return 0;
         }
@@ -533,8 +631,10 @@ export class Settings implements OnInit {
     }
 
     /** Returns the status text of the local LLM model based on its current state. */
-    getLocalModelStatusText(): string {
-        switch (this.localModelInfo()?.status) {
+    getLocalModelStatusText(
+        model: LocalModelInfo | null = this.localModelInfo(),
+    ): string {
+        switch (model?.status) {
             case 'partial':
                 return 'Download paused';
             case 'downloading':
