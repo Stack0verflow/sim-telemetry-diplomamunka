@@ -1,6 +1,6 @@
 [package]
 name = "sim-telemetry"
-version = "0.8.0"
+version = "0.8.1"
 description = "Sim racing telemetry app"
 authors = ["Levente Lengyel"]
 edition = "2021"
