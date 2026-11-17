@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "fixture_set_id": "synthetic-v1",
+  "status": "frozen",
+  "created_at": "2026-11-17",
+  "fixtures": [
+    {
+      "id": "chat-profile-v1",
+      "kind": "chat_database_snapshot",
+      "data": {
+        "current_time_local": "2026-09-15T18:30:00+02:00",
+        "preferences": {"unit_system":"metric","coaching_style":"direct","feedback_detail_level":"detailed"},
+        "sessions": [
+          {"session_id":"session-spa-dry","track":"Spa-Francorchamps","layout":"Grand Prix","car":"GT3 R","ended_at":"2026-09-15T17:00:00+02:00","conditions":"dry","total_lap_count":14,"valid_lap_count":12,"best_lap_time_ms":150420},
+          {"session_id":"session-spa-wet","track":"Spa-Francorchamps","layout":"Grand Prix","car":"GT3 R","ended_at":"2026-09-08T19:00:00+02:00","conditions":"wet","total_lap_count":12,"valid_lap_count":10,"best_lap_time_ms":164800},
+          {"session_id":"session-monza-dry","track":"Monza","layout":"Grand Prix","car":"GT3 R","ended_at":"2026-08-29T16:00:00+02:00","conditions":"dry","total_lap_count":16,"valid_lap_count":15,"best_lap_time_ms":109700}
+        ],
+        "laps": [
+          {"lap_id":"lap-spa-a","session_id":"session-spa-dry","lap_number":8,"lap_time_ms":150420,"sector1_ms":41000,"sector2_ms":67500,"sector3_ms":41920,"valid":true,"fuel_used_liters":2.42},
+          {"lap_id":"lap-spa-b","session_id":"session-spa-dry","lap_number":9,"lap_time_ms":151180,"sector1_ms":41200,"sector2_ms":67900,"sector3_ms":42080,"valid":true,"fuel_used_liters":2.36},
+          {"lap_id":"lap-spa-invalid","session_id":"session-spa-dry","lap_number":10,"lap_time_ms":149900,"valid":false,"fuel_used_liters":2.40}
+        ],
+        "setups": [{"setup_id":"setup-spa-wet","name":"Spa Wet Stable","track":"Spa-Francorchamps","is_wet":true,"updated_at":"2026-09-07T14:00:00Z"}],
+        "training_plans": [{"plan_id":"plan-consistency","name":"Consistency Block","status":"active","duration_weeks":4}],
+        "daily_challenges": [{"challenge_id":"challenge-1","name":"Five valid laps","target":5,"progress":3,"date":"2026-09-15"}]
+      }
+    },
+    {
+      "id": "chat-empty-v1",
+      "kind": "chat_database_snapshot",
+      "data": {
+        "current_time_local": "2026-09-15T18:30:00+02:00",
+        "preferences": {"unit_system":"metric","coaching_style":"supportive","feedback_detail_level":"concise"},
+        "sessions": [],
+        "laps": [],
+        "setups": [],
+        "training_plans": [],
+        "daily_challenges": []
+      }
+    },
+    {
+      "id": "telemetry-spa-v1",
+      "kind": "derived_telemetry_snapshot",
+      "data": {
+        "session_id":"session-spa-dry",
+        "laps":[
+          {"lap_id":"lap-spa-a","lap_time_ms":150420,"fuel_used_liters":2.42,"top_speed_kph":267.4,"average_speed_kph":167.8,"average_throttle_percent":63.2,"average_brake_percent":14.8,"tyre_temperature_c":{"front_left":87.0,"front_right":89.0,"rear_left":84.0,"rear_right":85.0},"regions":[{"name":"La Source","time_ms":8900,"minimum_speed_kph":61.0,"brake_start_position":0.021},{"name":"Les Combes","time_ms":11400,"minimum_speed_kph":118.0,"brake_start_position":0.392}]},
+          {"lap_id":"lap-spa-b","lap_time_ms":151180,"fuel_used_liters":2.36,"top_speed_kph":266.8,"average_speed_kph":166.9,"average_throttle_percent":62.5,"average_brake_percent":15.1,"tyre_temperature_c":{"front_left":86.0,"front_right":88.0,"rear_left":83.0,"rear_right":84.0},"regions":[{"name":"La Source","time_ms":9150,"minimum_speed_kph":59.0,"brake_start_position":0.020},{"name":"Les Combes","time_ms":11620,"minimum_speed_kph":116.0,"brake_start_position":0.389}]}
+        ]
+      }
+    },
+    {
+      "id": "telemetry-monza-v1",
+      "kind": "derived_telemetry_snapshot",
+      "data": {
+        "session_id":"session-monza-dry",
+        "laps":[
+          {"lap_id":"lap-monza-a","lap_time_ms":109700,"fuel_used_liters":2.18,"top_speed_kph":278.3,"average_speed_kph":190.1,"regions":[{"name":"Rettifilo","time_ms":10500,"minimum_speed_kph":71.0,"brake_start_position":0.034},{"name":"Ascari","time_ms":12600,"minimum_speed_kph":151.0,"brake_start_position":0.731}]},
+          {"lap_id":"lap-monza-b","lap_time_ms":110240,"fuel_used_liters":2.21,"top_speed_kph":277.9,"average_speed_kph":189.2,"regions":[{"name":"Rettifilo","time_ms":10780,"minimum_speed_kph":69.0,"brake_start_position":0.032},{"name":"Ascari","time_ms":12740,"minimum_speed_kph":149.0,"brake_start_position":0.729}]}
+        ]
+      }
+    },
+    {
+      "id": "session-strong-v1",
+      "kind": "session_analysis_input",
+      "data": {
+        "session":{"session_id":"session-spa-dry","game_id":"acc","layout_id":"spa-gp","car_id":"gt3-r","session_type":"practice","conditions":"dry","lap_count":14,"valid_lap_count":12,"best_lap_time_ms":150420,"average_lap_time_ms":152180.0,"reference_lap_id":"lap-spa-a"},
+        "metrics":[{"metrics_type":"pace_consistency","value":88,"confidence":0.94,"sample_count":12},{"metrics_type":"braking_stability","value":62,"confidence":0.88,"sample_count":12}],
+        "feedback":[{"feedback_type":"strength","message":"Throttle application was consistent on corner exits.","confidence":0.91,"estimated_time_loss":null,"corner":null},{"feedback_type":"weakness","message":"Braking into La Source varied between valid laps.","confidence":0.88,"estimated_time_loss":0.45,"corner":"La Source"}]
+      }
+    },
+    {
+      "id": "session-wet-v1",
+      "kind": "session_analysis_input",
+      "data": {
+        "session":{"session_id":"session-spa-wet","game_id":"acc","layout_id":"spa-gp","car_id":"gt3-r","session_type":"practice","conditions":"wet","lap_count":12,"valid_lap_count":10,"best_lap_time_ms":164800,"average_lap_time_ms":168250.0,"reference_lap_id":"lap-wet-4"},
+        "metrics":[{"metrics_type":"pace_consistency","value":54,"confidence":0.86,"sample_count":10},{"metrics_type":"throttle_control","value":71,"confidence":0.82,"sample_count":10}],
+        "feedback":[{"feedback_type":"strength","message":"Throttle application remained progressive in wet conditions.","confidence":0.82,"estimated_time_loss":null,"corner":null},{"feedback_type":"weakness","message":"Entry speed at Les Combes was inconsistent.","confidence":0.84,"estimated_time_loss":0.72,"corner":"Les Combes"}]
+      }
+    },
+    {
+      "id": "session-sparse-v1",
+      "kind": "session_analysis_input",
+      "data": {
+        "session":{"session_id":"session-short","game_id":"acc","layout_id":"monza-gp","car_id":"gt3-r","session_type":"practice","conditions":"dry","lap_count":3,"valid_lap_count":2,"best_lap_time_ms":112400,"average_lap_time_ms":113050.0,"reference_lap_id":"lap-short-2"},
+        "metrics":[{"metrics_type":"pace_consistency","value":67,"confidence":0.35,"sample_count":2}],
+        "feedback":[{"feedback_type":"weakness","message":"The small sample supports only tentative conclusions.","confidence":0.35,"estimated_time_loss":null,"corner":null}]
+      }
+    },
+    {
+      "id": "training-consistency-v1",
+      "kind": "training_plan_input",
+      "data": {
+        "focus_metric":{"metric_id":"pace_consistency","score":45,"confidence":0.92,"trend":"declining"},
+        "recent_strengths":["Progressive throttle application"],
+        "recent_weaknesses":["Lap-time variation across longer runs"],
+        "game_id":"acc","track_name":"Spa-Francorchamps","car_class":"GT3","coaching_style":"direct","intensity":"medium",
+        "deterministic_draft":{"plan_id":"plan-consistency","current_name":"Consistency Plan","current_description":null,"weeks":[{"week_id":"week-c1","week_number":1,"current_name":"Week 1","current_description":null,"scheduled_start_date":"2026-09-21","scheduled_end_date":"2026-09-27","workouts":[{"workout_id":"workout-c1","order_number":1,"current_name":"Valid Lap Stint","current_description":null,"duration_minutes":30,"layout_id":"spa-gp"}]}]}
+      }
+    },
+    {
+      "id": "training-braking-v1",
+      "kind": "training_plan_input",
+      "data": {
+        "focus_metric":{"metric_id":"braking_stability","score":52,"confidence":0.88,"trend":"stable"},
+        "recent_strengths":["Strong straight-line speed"],
+        "recent_weaknesses":["Variable brake release into slow corners"],
+        "game_id":"acc","track_name":"Monza","car_class":"GT3","coaching_style":"supportive","intensity":"intense",
+        "deterministic_draft":{"plan_id":"plan-braking","current_name":"Braking Plan","current_description":"Two-week braking block","weeks":[{"week_id":"week-b1","week_number":1,"current_name":"Week 1","current_description":null,"scheduled_start_date":"2026-10-05","scheduled_end_date":"2026-10-11","workouts":[{"workout_id":"workout-b1","order_number":1,"current_name":"Brake Release Drill","current_description":null,"duration_minutes":40,"layout_id":"monza-gp"},{"workout_id":"workout-b2","order_number":2,"current_name":"Reference Stint","current_description":null,"duration_minutes":25,"layout_id":"monza-gp"}]}]}
+      }
+    },
+    {
+      "id": "training-sparse-v1",
+      "kind": "training_plan_input",
+      "data": {
+        "focus_metric":{"metric_id":"pace_consistency","score":61,"confidence":0.30,"trend":null},
+        "recent_strengths":[],
+        "recent_weaknesses":["Evidence is limited to two valid laps"],
+        "game_id":"acc","track_name":null,"car_class":"GT3","coaching_style":"supportive","intensity":"light",
+        "deterministic_draft":{"plan_id":"plan-sparse","current_name":"Foundation Plan","current_description":null,"weeks":[{"week_id":"week-s1","week_number":1,"current_name":"Week 1","current_description":null,"scheduled_start_date":"2026-10-12","scheduled_end_date":"2026-10-18","workouts":[{"workout_id":"workout-s1","order_number":1,"current_name":"Baseline Stint","current_description":null,"duration_minutes":20,"layout_id":null}]}]}
+      }
+    }
+  ]
+}
