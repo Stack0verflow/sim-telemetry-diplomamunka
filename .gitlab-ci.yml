@@ -13,7 +13,7 @@ variables:
 .native-check:
   stage: native-check
   interruptible: true
-  timeout: 45 minutes
+  timeout: 90 minutes
   cache:
     key:
       files:
@@ -30,7 +30,11 @@ variables:
 
 native-check:linux-x64:
   extends: .native-check
-  image: rust:bookworm
+  image: rust:1.100.0-trixie
+  variables:
+    CARGO_TARGET_DIR: "$CI_PROJECT_DIR/.t"
+    CARGO_INCREMENTAL: "0"
+    LLAMA_LIB_PROFILE: "Release"
   before_script:
     - apt-get update
     - >-
@@ -50,6 +54,28 @@ native-check:linux-x64:
       patchelf
       pkg-config
       glslc
+      spirv-headers
+    - mkdir -p "$CARGO_TARGET_DIR/debug/deps"
+    - cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+    # llama-cpp-sys-2 0.1.160 unwraps fragile hard links to versioned Linux .so symlinks.
+    - |
+      llama_sys_build_rs="$(find "$CARGO_HOME/registry/src" -path '*/llama-cpp-sys-2-0.1.160/build.rs' -type f -print -quit)"
+      if [ -z "$llama_sys_build_rs" ]; then
+        echo "llama-cpp-sys-2 0.1.160 build.rs was not found after cargo fetch." >&2
+        exit 1
+      fi
+      sed -i 's|std::fs::hard_link(asset.clone(), dst).unwrap();|std::fs::copy(asset.clone(), dst).unwrap();|g' "$llama_sys_build_rs"
+      if ! grep -Fq 'std::fs::create_dir_all(target_dir.join("deps")).unwrap();' "$llama_sys_build_rs"; then
+        sed -i '/let dst = target_dir.join("deps").join(filename);/i\                std::fs::create_dir_all(target_dir.join("deps")).unwrap();' "$llama_sys_build_rs"
+      fi
+      if grep -Fq 'std::fs::hard_link(asset.clone(), dst).unwrap();' "$llama_sys_build_rs"; then
+        echo "Failed to patch llama-cpp-sys-2 shared-library staging." >&2
+        exit 1
+      fi
+      if ! grep -Fq 'std::fs::create_dir_all(target_dir.join("deps")).unwrap();' "$llama_sys_build_rs"; then
+        echo "Failed to patch llama-cpp-sys-2 deps directory creation." >&2
+        exit 1
+      fi
   script:
     - rustc -vV
     - 'rustc -vV | grep --fixed-strings "host: x86_64-unknown-linux-gnu"'
