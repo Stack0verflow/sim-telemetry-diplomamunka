@@ -1,37 +1,79 @@
+use chrono::Utc;
+use rusqlite::{Connection, OpenFlags};
 use tauri::{AppHandle, Manager};
-use rusqlite::Connection;
 
 use crate::seed::{cars::CARS, games::GAMES, track_layouts::TRACK_LAYOUTS, tracks::TRACKS};
+use crate::structs::AiErrorDetails;
 
 pub fn init_database(app_handle: &AppHandle) -> Result<Connection, String> {
-    let dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
-
-    let db_dir = dir.join("database");
+    let db_path = database_path(app_handle)?;
+    let db_dir = db_path
+        .parent()
+        .ok_or_else(|| "Database path has no parent directory".to_string())?;
 
     // create the database directory if it doesn't exist
-    std::fs::create_dir_all(&db_dir)
-        .map_err(|e| e.to_string())?;
-
-    let db_path = db_dir.join("sim_telemetry.db");
+    std::fs::create_dir_all(&db_dir).map_err(|e| e.to_string())?;
 
     // open or create the database if it doesn't exist
-    let conn = Connection::open(db_path)
-        .map_err(|e| e.to_string())?;
+    let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
 
     // enable foreign key support in SQLite
     conn.execute("PRAGMA foreign_keys = ON;", [])
         .map_err(|e| e.to_string())?;
 
+    // set the journal mode to WAL (Write-Ahead Logging) and
+    // set the busy timeout (for handling database locks) to 1000ms
+    conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 1000;")
+        .map_err(|e| e.to_string())?;
+
     // run migrations to create tables and set up the database schema
     run_migrations(&conn)?;
+
+    // pending requests cannot survive an application restart, so preserve the
+    // deterministic data and expose typed failures instead of leaving the UI stuck
+    recover_orphaned_training_plan_ai_enhancements(&conn)?;
+    recover_orphaned_session_ai_analyses(&conn)?;
 
     // run seeding to populate the database with initial data
     run_seeding(&conn)?;
 
     Ok(conn)
+}
+
+/** Opens the dedicated, physically read-only connection used by AI analytics. */
+pub fn open_ai_read_database(app_handle: &AppHandle) -> Result<Connection, String> {
+    open_ai_read_database_path(&database_path(app_handle)?)
+}
+
+/**
+ * Opens a read-only connection to the AI analytics database at the specified path.
+ *
+ * Ensures that the connection is read-only, enables URI filename syntax, and
+ * sets the connection to no-mutex mode, which disables concurrent access from multiple threads.
+ */
+fn open_ai_read_database_path(path: &std::path::Path) -> Result<Connection, String> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA query_only = ON; PRAGMA busy_timeout = 250;")
+        .map_err(|e| e.to_string())?;
+    conn.progress_handler(0, None::<fn() -> bool>)
+        .map_err(|e| e.to_string())?;
+
+    Ok(conn)
+}
+
+/** Returns the path to the database file within the application's data directory. */
+fn database_path(app_handle: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app_handle
+        .path()
+        .app_data_dir()
+        .map(|dir| dir.join("database").join("sim_telemetry.db"))
+        .map_err(|e| e.to_string())
 }
 
 fn run_migrations(conn: &Connection) -> Result<(), String> {
@@ -59,6 +101,7 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             feedback_detail_level TEXT NOT NULL DEFAULT 'detailed',
             coaching_style TEXT NOT NULL DEFAULT 'balanced',
             training_plan_intensity TEXT NOT NULL DEFAULT 'medium',
+            enable_hardware_acceleration INTEGER NOT NULL DEFAULT 1,
             auto_sync_sessions INTEGER NOT NULL DEFAULT 0,
             session_sync_mode TEXT NOT NULL DEFAULT 'after_session',
             synced_session_visibility TEXT NOT NULL DEFAULT 'private',
@@ -153,6 +196,29 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             FOREIGN KEY(layout_id) REFERENCES track_layouts(id) ON DELETE CASCADE,
             FOREIGN KEY(car_id) REFERENCES cars(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS session_ai_analyses (
+            session_id BLOB PRIMARY KEY,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'completed', 'failed', 'not_available')),
+            generation_id TEXT NOT NULL,
+            runtime_request_id TEXT,
+            output_json TEXT,
+            error_json TEXT,
+            model_id TEXT NOT NULL,
+            model_revision TEXT NOT NULL,
+            model_sha256 TEXT,
+            quantization TEXT,
+            prompt_version TEXT NOT NULL,
+            reasoning_mode TEXT,
+            sampling_seed INTEGER,
+            requested_at TEXT NOT NULL,
+            completed_at TEXT,
+            latency_ms INTEGER,
+            load_duration_ms INTEGER,
+            generation_duration_ms INTEGER,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+        );
         CREATE TABLE IF NOT EXISTS laps (
             id BLOB PRIMARY KEY,
             session_id BLOB NOT NULL,
@@ -192,6 +258,29 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
             ended_at TEXT,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL,
             FOREIGN KEY(game_id) REFERENCES games(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS training_plan_ai_enhancements (
+            training_plan_id BLOB PRIMARY KEY,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'completed', 'failed', 'not_available', 'cancelled')),
+            generation_id TEXT NOT NULL,
+            runtime_request_id TEXT,
+            output_json TEXT,
+            error_json TEXT,
+            model_id TEXT NOT NULL,
+            model_revision TEXT NOT NULL,
+            model_sha256 TEXT,
+            quantization TEXT,
+            prompt_version TEXT NOT NULL,
+            reasoning_mode TEXT,
+            sampling_seed INTEGER,
+            requested_at TEXT NOT NULL,
+            completed_at TEXT,
+            latency_ms INTEGER,
+            load_duration_ms INTEGER,
+            generation_duration_ms INTEGER,
+            prompt_tokens INTEGER,
+            completion_tokens INTEGER,
+            FOREIGN KEY(training_plan_id) REFERENCES training_plans(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS training_weeks (
             id BLOB PRIMARY KEY,
@@ -242,10 +331,132 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         WHERE status IN ('not started', 'in progress');
     ";
 
-    conn.execute_batch(sql)
-        .map_err(|e| e.to_string())?;
+    conn.execute_batch(sql).map_err(|e| e.to_string())?;
+    create_analytics_indexes(conn)?;
 
     Ok(())
+}
+
+/**
+ * Creates the necessary analytics indexes for the database tables if they do not already exist.
+ *
+ * Ensures that all required columns for the new indexes exist in the respective tables, and
+ * creates the indexes if they do not already exist.
+ */
+fn create_analytics_indexes(conn: &Connection) -> Result<(), String> {
+    const INDEXES: &[(&str, &[&str], &str)] = &[
+        (
+            "sessions",
+            &["ended_at"],
+            "CREATE INDEX IF NOT EXISTS idx_sessions_analytics_time ON sessions(ended_at DESC)",
+        ),
+        (
+            "sessions",
+            &["game_id", "layout_id", "car_id", "ended_at"],
+            "CREATE INDEX IF NOT EXISTS idx_sessions_analytics_context ON sessions(game_id, layout_id, car_id, ended_at DESC)",
+        ),
+        (
+            "laps",
+            &["session_id", "lap_number"],
+            "CREATE INDEX IF NOT EXISTS idx_laps_analytics_session ON laps(session_id, lap_number)",
+        ),
+        (
+            "laps",
+            &["setup_id"],
+            "CREATE INDEX IF NOT EXISTS idx_laps_analytics_setup ON laps(setup_id)",
+        ),
+        (
+            "setups",
+            &["game_id", "track_id", "car_id", "last_updated_at"],
+            "CREATE INDEX IF NOT EXISTS idx_setups_analytics_context ON setups(game_id, track_id, car_id, last_updated_at DESC)",
+        ),
+        (
+            "training_weeks",
+            &["training_id", "week_number"],
+            "CREATE INDEX IF NOT EXISTS idx_training_weeks_analytics_plan ON training_weeks(training_id, week_number)",
+        ),
+        (
+            "workouts",
+            &["training_week_id", "order_number"],
+            "CREATE INDEX IF NOT EXISTS idx_workouts_analytics_week ON workouts(training_week_id, order_number)",
+        ),
+    ];
+
+    for (table, required_columns, statement) in INDEXES {
+        let mut pragma = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .map_err(|e| e.to_string())?;
+        let columns = pragma
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+
+        if required_columns
+            .iter()
+            .all(|required| columns.iter().any(|column| column == required))
+        {
+            conn.execute(statement, []).map_err(|e| e.to_string())?;
+        }
+    }
+
+    Ok(())
+}
+
+/**
+ * Recovers orphaned training plan AI enhancements by marking them as failed.
+ *
+ * Updates all training plan AI enhancements with a status of `pending` by setting them
+ * to `failed` and records an error message indicating that the AI personalization was
+ * interrupted before it could complete.
+ *
+ * # Returns
+ * The number of rows affected, or an error if the operation fails.
+ */
+pub(crate) fn recover_orphaned_training_plan_ai_enhancements(
+    conn: &Connection,
+) -> Result<usize, String> {
+    let error_json = serde_json::to_string(&AiErrorDetails {
+        code: "interrupted".to_string(),
+        message: "AI personalization was interrupted before it completed.".to_string(),
+        retryable: true,
+    })
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'failed', error_json = ?1, completed_at = ?2
+         WHERE status = 'pending'",
+        rusqlite::params![error_json, Utc::now().to_rfc3339()],
+    )
+    .map_err(|e| e.to_string())
+}
+
+/**
+ * Recovers orphaned session analysis AI enhancements by marking them as failed.
+ *
+ * Updates all session AI analyses with a status of `pending` by setting them to
+ * `failed` and records an error message indicating that the AI interpretation was
+ * interrupted before it could complete.
+ *
+ * # Returns
+ * The number of rows affected, or an error if the operation fails.
+ */
+pub(crate) fn recover_orphaned_session_ai_analyses(conn: &Connection) -> Result<usize, String> {
+    let error_json = serde_json::to_string(&AiErrorDetails {
+        code: "interrupted".to_string(),
+        message: "AI interpretation was interrupted before it completed.".to_string(),
+        retryable: true,
+    })
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(
+        "UPDATE session_ai_analyses
+         SET status = 'failed', error_json = ?1, completed_at = ?2
+         WHERE status = 'pending'",
+        rusqlite::params![error_json, Utc::now().to_rfc3339()],
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn run_seeding(conn: &Connection) -> Result<(), String> {
@@ -254,11 +465,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
         conn.execute(
             "INSERT OR IGNORE INTO games (id, name, abbreviation)
                 VALUES (?1, ?2, ?3)",
-            (
-                game.id,
-                game.name,
-                game.abbreviation,
-            )
+            (game.id, game.name, game.abbreviation),
         )
         .map_err(|e| e.to_string())?;
     }
@@ -273,7 +480,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
                 track.name,
                 track.abbreviation,
                 i32::from(track.is_clockwise),
-            )
+            ),
         )
         .map_err(|e| e.to_string())?;
     }
@@ -289,7 +496,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
                 layout.name,
                 layout.length,
                 layout.turns,
-            )
+            ),
         )
         .map_err(|e| e.to_string())?;
     }
@@ -299,11 +506,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
         conn.execute(
             "INSERT OR IGNORE INTO cars (id, name, class)
                 VALUES (?1, ?2, ?3)",
-            (
-                car.id,
-                car.name,
-                car.class,
-            )
+            (car.id, car.name, car.class),
         )
         .map_err(|e| e.to_string())?;
     }
@@ -314,6 +517,7 @@ fn run_seeding(conn: &Connection) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     /**
      * Returns the number of rows in the specified table.
@@ -326,8 +530,91 @@ mod tests {
      * The number of rows in the table.
      */
     fn row_count(conn: &Connection, table: &str) -> i64 {
-        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
-            .unwrap()
+        conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn ai_analytics_connection_is_physically_read_only() {
+        let path =
+            std::env::temp_dir().join(format!("sim-telemetry-ai-read-only-{}.db", Uuid::new_v4()));
+        {
+            let writer = Connection::open(&path).unwrap();
+            writer
+                .execute("CREATE TABLE probe (value TEXT NOT NULL)", [])
+                .unwrap();
+            writer
+                .execute("INSERT INTO probe (value) VALUES ('safe')", [])
+                .unwrap();
+        }
+
+        let reader = open_ai_read_database_path(&path).unwrap();
+        let query_only: i64 = reader
+            .query_row("PRAGMA query_only", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(query_only, 1);
+        assert_eq!(
+            reader
+                .query_row("SELECT value FROM probe", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            "safe"
+        );
+        assert!(reader
+            .execute("INSERT INTO probe (value) VALUES ('blocked')", [])
+            .is_err());
+        drop(reader);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn wal_writer_and_read_only_analytics_reader_use_independent_snapshots() {
+        let path = std::env::temp_dir().join(format!("sim-telemetry-ai-wal-{}.db", Uuid::new_v4()));
+        let writer = Connection::open(&path).unwrap();
+        writer
+            .execute_batch(
+                "PRAGMA journal_mode = WAL;
+                 CREATE TABLE probe (value INTEGER NOT NULL);
+                 INSERT INTO probe VALUES (1);",
+            )
+            .unwrap();
+
+        let mut reader = open_ai_read_database_path(&path).unwrap();
+        assert_eq!(
+            reader
+                .query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            250
+        );
+
+        let snapshot = reader.transaction().unwrap();
+        assert_eq!(
+            snapshot
+                .query_row("SELECT COUNT(*) FROM probe", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        writer.execute("INSERT INTO probe VALUES (2)", []).unwrap();
+        assert_eq!(
+            snapshot
+                .query_row("SELECT COUNT(*) FROM probe", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        snapshot.commit().unwrap();
+
+        assert_eq!(
+            reader
+                .query_row("SELECT COUNT(*) FROM probe", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            2
+        );
+        assert!(reader.execute("UPDATE probe SET value = 3", []).is_err());
+
+        drop(reader);
+        drop(writer);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -346,8 +633,10 @@ mod tests {
             "setups",
             "setup_values",
             "sessions",
+            "session_ai_analyses",
             "laps",
             "training_plans",
+            "training_plan_ai_enhancements",
             "training_weeks",
             "workouts",
             "daily_challenges",
@@ -366,6 +655,13 @@ mod tests {
             "idx_setups_unique_source_path",
             "idx_setups_values_lookup",
             "idx_training_plans_active_game_class",
+            "idx_sessions_analytics_time",
+            "idx_sessions_analytics_context",
+            "idx_laps_analytics_session",
+            "idx_laps_analytics_setup",
+            "idx_setups_analytics_context",
+            "idx_training_weeks_analytics_plan",
+            "idx_workouts_analytics_week",
         ] {
             let exists: bool = conn
                 .query_row(
@@ -430,6 +726,104 @@ mod tests {
     }
 
     #[test]
+    fn training_plan_ai_migration_supports_old_databases_cascade_and_recovery() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE training_plans (
+                id BLOB PRIMARY KEY, user_id BLOB, game_id BLOB NOT NULL,
+                car_class TEXT NOT NULL, focus_metric_id TEXT NOT NULL,
+                focus_metric_baseline_score INTEGER, focus_metric_final_score INTEGER,
+                is_result_seen INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL,
+                description TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                last_updated_at TEXT NOT NULL, started_at TEXT, ended_at TEXT
+             );",
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO training_plans (
+                id, game_id, car_class, focus_metric_id, name, status,
+                created_at, last_updated_at
+             ) VALUES ('plan-1', 'game-1', 'GT3', 'pace_consistency', 'Plan',
+                       'not started', '2026-01-01', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO training_plan_ai_enhancements (
+                training_plan_id, status, generation_id, model_id, model_revision,
+                prompt_version, requested_at
+             ) VALUES ('plan-1', 'pending', 'generation-1', 'model-1', 'revision-1',
+                       'training_plan.v1', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(
+            recover_orphaned_training_plan_ai_enhancements(&conn).unwrap(),
+            1
+        );
+        let (status, error_json): (String, String) = conn
+            .query_row(
+                "SELECT status, error_json FROM training_plan_ai_enhancements WHERE training_plan_id = 'plan-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "failed");
+        let error: AiErrorDetails = serde_json::from_str(&error_json).unwrap();
+        assert_eq!(error.code, "interrupted");
+
+        conn.execute("DELETE FROM training_plans WHERE id = 'plan-1'", [])
+            .unwrap();
+        assert_eq!(row_count(&conn, "training_plan_ai_enhancements"), 0);
+    }
+
+    #[test]
+    fn session_ai_migration_supports_old_databases_cascade_and_recovery() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE sessions (id BLOB PRIMARY KEY);",
+        )
+        .unwrap();
+
+        run_migrations(&conn).unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute("INSERT INTO sessions (id) VALUES ('session-1')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO session_ai_analyses (
+                session_id, status, generation_id, model_id, model_revision,
+                prompt_version, requested_at
+             ) VALUES ('session-1', 'pending', 'generation-1', 'model-1',
+                       'revision-1', 'analysis.v1', '2026-01-01')",
+            [],
+        )
+        .unwrap();
+
+        assert_eq!(recover_orphaned_session_ai_analyses(&conn).unwrap(), 1);
+        let (status, error_json): (String, String) = conn
+            .query_row(
+                "SELECT status, error_json FROM session_ai_analyses WHERE session_id = 'session-1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "failed");
+        let error: AiErrorDetails = serde_json::from_str(&error_json).unwrap();
+        assert_eq!(error.code, "interrupted");
+        assert!(error.retryable);
+
+        conn.execute("DELETE FROM sessions WHERE id = 'session-1'", [])
+            .unwrap();
+        assert_eq!(row_count(&conn, "session_ai_analyses"), 0);
+    }
+
+    #[test]
     fn seeding_populates_every_seed_collection_and_is_idempotent() {
         let conn = Connection::open_in_memory().unwrap();
 
@@ -459,8 +853,7 @@ mod tests {
     fn migrations_and_seeding_report_database_errors() {
         let conn = Connection::open_in_memory().unwrap();
 
-        conn
-            .execute("CREATE TABLE setups (unexpected TEXT)", [])
+        conn.execute("CREATE TABLE setups (unexpected TEXT)", [])
             .unwrap();
 
         let error = run_migrations(&conn).unwrap_err();

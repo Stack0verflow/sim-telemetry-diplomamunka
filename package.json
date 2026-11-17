@@ -1,6 +1,6 @@
 {
   "name": "sim-telemetry",
-  "version": "0.7.0",
+  "version": "0.8.1",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -8,7 +8,8 @@
     "build:analyzer": "powershell -ExecutionPolicy Bypass -File src-tauri/analysis/build.ps1",
     "tauri:bundle": "pnpm build:analyzer && pnpm tauri build",
     "watch": "ng build --watch --configuration development",
-    "tauri": "tauri"
+    "cargo": "node scripts/cargo.cjs",
+    "tauri": "node scripts/tauri.cjs"
   },
   "private": true,
   "dependencies": {

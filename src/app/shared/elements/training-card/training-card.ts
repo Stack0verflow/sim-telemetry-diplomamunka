@@ -22,6 +22,7 @@ import { TrainingPlanOption } from '../../interfaces/TrainingPlanOption';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { TrainingPlanReview } from '../../interfaces/TrainingPlanReview';
+import { TrainingPlanAiStatus } from '../../interfaces/TrainingPlanAiEnhancement';
 
 @Component({
     selector: 'app-training-card',
@@ -36,7 +37,7 @@ import { TrainingPlanReview } from '../../interfaces/TrainingPlanReview';
     styleUrl: './training-card.scss',
 })
 export class TrainingCard implements OnInit, OnChanges {
-    @Input() trainingProgress!: TrainingProgress;
+    @Input() trainingProgress: TrainingProgress | null = null;
     @Input() finishedPlanReview: TrainingPlanReview | null = null;
     @Input() customWorkoutClassList?: string = 'bg-3';
     @Input() gameId?: string;
@@ -44,6 +45,8 @@ export class TrainingCard implements OnInit, OnChanges {
     @Input() showAllWorkouts: boolean = false;
     @Input() showGeneratePlanButton: boolean = false;
     @Input() showCancelButton: boolean = false;
+    @Input() aiEnhancementStatus: TrainingPlanAiStatus | null = null;
+    @Input() showAiEnhancementStatus: boolean = false;
 
     @Output() generatePlan = new EventEmitter<string>();
     @Output() cancelPlan = new EventEmitter<string>();
@@ -174,20 +177,23 @@ export class TrainingCard implements OnInit, OnChanges {
     }
 
     getCompletedWorkoutsCount(): number {
-        return this.trainingProgress.workouts.filter(
+        return (this.trainingProgress?.workouts ?? []).filter(
             (w) => w.status === 'finished',
         ).length;
     }
 
     getProgressBarValue(): number {
-        return (
-            (this.getCompletedWorkoutsCount() /
-                this.trainingProgress.workouts.length) *
-            100
-        );
+        const workoutCount = this.trainingProgress?.workouts.length ?? 0;
+        return workoutCount === 0
+            ? 0
+            : (this.getCompletedWorkoutsCount() / workoutCount) * 100;
     }
 
     getNextWorkout(): Workout | null {
+        if (!this.trainingProgress) {
+            return null;
+        }
+
         const completedWorkouts = this.getCompletedWorkoutsCount();
 
         if (completedWorkouts === this.trainingProgress.workouts.length) {
@@ -208,7 +214,7 @@ export class TrainingCard implements OnInit, OnChanges {
     }
 
     cancelTrainingPlan(): void {
-        if (this.showCancelButton) {
+        if (this.showCancelButton && this.trainingProgress) {
             this.cancelPlan.emit(this.trainingProgress.training_plan.id);
         }
     }
@@ -233,5 +239,27 @@ export class TrainingCard implements OnInit, OnChanges {
                 this.cancelTrainingPlan();
             }
         });
+    }
+
+    getAiEnhancementLabel(): string {
+        switch (this.aiEnhancementStatus) {
+            case 'pending':
+                return 'Personalizing…';
+            case 'completed':
+                return 'AI enhanced';
+            default:
+                return 'Standard';
+        }
+    }
+
+    getAiEnhancementTitleText(): string {
+        switch (this.aiEnhancementStatus) {
+            case 'pending':
+                return 'The local LLM is currently personalizing your training plan.';
+            case 'completed':
+                return 'Your training plan has been enhanced by the local LLM.';
+            default:
+                return 'This is a standard, not LLM-enhanced training plan.';
+        }
     }
 }

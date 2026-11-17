@@ -12,6 +12,7 @@ export interface TrainingWeek {
     week_number: number;
     name: string;
     description?: string;
+    ai_objective?: string;
     status: TrainingWeekStatus;
     scheduled_start_date: string;
     scheduled_end_date: string;

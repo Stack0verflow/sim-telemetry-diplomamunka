@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
+import { emit } from '@tauri-apps/api/event';
 
 import { environment } from '../../../environments/environment';
 import { Session as SessionInterface } from '../interfaces/Session';
@@ -123,13 +124,16 @@ describe('Session', () => {
 
     beforeEach(() => {
         calls = [];
-        mockIPC((command, payload) => {
-            calls.push({
-                command,
-                payload: payload as Record<string, unknown> | undefined,
-            });
-            return [];
-        });
+        mockIPC(
+            (command, payload) => {
+                calls.push({
+                    command,
+                    payload: payload as Record<string, unknown> | undefined,
+                });
+                return [];
+            },
+            { shouldMockEvents: true },
+        );
         TestBed.configureTestingModule({
             providers: [provideHttpClient(), provideHttpClientTesting()],
         });
@@ -160,6 +164,8 @@ describe('Session', () => {
         ]);
 
         await service.reanalyzeSession('session-a');
+        await service.getSessionAiAnalysis('session-a');
+        await service.retrySessionAiAnalysis('session-a');
 
         expect(calls).toEqual([
             { command: 'get_all_sessions', payload: {} },
@@ -188,6 +194,14 @@ describe('Session', () => {
                 command: 'reanalyze_session',
                 payload: { sessionId: 'session-a' },
             },
+            {
+                command: 'get_session_ai_analysis',
+                payload: { sessionId: 'session-a' },
+            },
+            {
+                command: 'retry_session_ai_analysis',
+                payload: { sessionId: 'session-a' },
+            },
         ]);
     });
 
@@ -203,6 +217,24 @@ describe('Session', () => {
         expect(request.isPublic).toBeTrue();
         expect(request.id).toBe('00000000-0000-0000-0000-000000000001');
         expect(request.laps).toEqual([]);
+    });
+
+    it('forwards session AI analysis status events', async () => {
+        let received: unknown;
+        const unlisten = await service.listenToSessionAiAnalysisStatusChanges(
+            (event) => (received = event),
+        );
+
+        await emit('session_ai_analysis_status_changed', {
+            session_id: 'session-a',
+            status: 'completed',
+        });
+
+        expect(received).toEqual({
+            session_id: 'session-a',
+            status: 'completed',
+        });
+        unlisten();
     });
 
     it('gets authenticated session manifests', () => {

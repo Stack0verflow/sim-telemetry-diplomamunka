@@ -453,3 +453,177 @@ pub struct PendingWorkout {
     pub car_class: String,
     pub focus_metric_id: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TrainingPlanAiStatus {
+    Pending,
+    Completed,
+    Failed,
+    NotAvailable,
+    Cancelled,
+}
+
+impl TrainingPlanAiStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::NotAvailable => "not_available",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
+impl TryFrom<&str> for TrainingPlanAiStatus {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "completed" => Ok(Self::Completed),
+            "failed" => Ok(Self::Failed),
+            "not_available" => Ok(Self::NotAvailable),
+            "cancelled" => Ok(Self::Cancelled),
+            _ => Err(format!("Unknown training plan AI status '{value}'")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiWorkoutEnhancement {
+    pub workout_id: String,
+    pub instructions: String,
+    pub success_criteria: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiWeekEnhancement {
+    pub week_id: String,
+    pub description: String,
+    pub objective: String,
+    pub workouts: Vec<TrainingPlanAiWorkoutEnhancement>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TrainingPlanAiOutput {
+    pub plan_name: String,
+    pub plan_description: String,
+    pub weeks: Vec<TrainingPlanAiWeekEnhancement>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AiErrorDetails {
+    pub code: String,
+    pub message: String,
+    pub retryable: bool,
+}
+
+/** Represents how and when an AI result was generated. */
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AiProvenance {
+    pub model_id: String,
+    pub model_revision: String,
+    pub model_sha256: Option<String>,
+    pub quantization: Option<String>,
+    pub prompt_version: String,
+    pub reasoning_mode: Option<String>,
+    pub sampling_seed: Option<u32>,
+    pub requested_at: String,
+    pub completed_at: Option<String>,
+    pub latency_ms: Option<u64>,
+    pub load_duration_ms: Option<u64>,
+    pub generation_duration_ms: Option<u64>,
+    pub prompt_tokens: Option<u32>,
+    pub completion_tokens: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrainingPlanAiEnhancement {
+    pub training_plan_id: String,
+    pub status: TrainingPlanAiStatus,
+    pub generation_id: String,
+    pub runtime_request_id: Option<String>,
+    pub output: Option<TrainingPlanAiOutput>,
+    pub error: Option<AiErrorDetails>,
+    pub provenance: AiProvenance,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TrainingPlanAiStatusEvent {
+    pub training_plan_id: String,
+    pub status: TrainingPlanAiStatus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionAiAnalysisStatus {
+    Pending,
+    Completed,
+    Failed,
+    NotAvailable,
+}
+
+impl SessionAiAnalysisStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+            Self::NotAvailable => "not_available",
+        }
+    }
+}
+
+impl TryFrom<&str> for SessionAiAnalysisStatus {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "pending" => Ok(Self::Pending),
+            "completed" => Ok(Self::Completed),
+            "failed" => Ok(Self::Failed),
+            "not_available" => Ok(Self::NotAvailable),
+            _ => Err(format!("Unknown session AI analysis status '{value}'")),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SessionAiCoachingAction {
+    pub priority: i32,
+    pub action: String,
+    pub explanation: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SessionAiAnalysisOutput {
+    pub session_summary: String,
+    pub main_strengths: Vec<String>,
+    pub main_weaknesses: Vec<String>,
+    pub prioritized_actions: Vec<SessionAiCoachingAction>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SessionAiAnalysis {
+    pub session_id: String,
+    pub status: SessionAiAnalysisStatus,
+    pub generation_id: String,
+    pub runtime_request_id: Option<String>,
+    pub output: Option<SessionAiAnalysisOutput>,
+    pub error: Option<AiErrorDetails>,
+    pub provenance: AiProvenance,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionAiAnalysisStatusEvent {
+    pub session_id: String,
+    pub status: SessionAiAnalysisStatus,
+}

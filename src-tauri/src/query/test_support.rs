@@ -1,7 +1,6 @@
 /**
  * Test support utilities for creating database connections and sample data.
  */
-
 use rusqlite::Connection;
 use std::sync::{Arc, Mutex};
 
@@ -47,6 +46,17 @@ pub(crate) fn database_with_connection() -> Connection {
              is_synced INTEGER, sync_excluded INTEGER, sync_owner_id TEXT, server_is_public INTEGER,
              last_synced_metadata_hash TEXT, needs_setup_link_refresh INTEGER
          );
+         CREATE TABLE session_ai_analyses (
+             session_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
+             runtime_request_id TEXT, output_json TEXT, error_json TEXT,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, model_sha256 TEXT,
+             quantization TEXT, prompt_version TEXT NOT NULL, reasoning_mode TEXT,
+             sampling_seed INTEGER,
+             requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
+             load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
+             completion_tokens INTEGER,
+             FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+         );
          CREATE TABLE laps (
              id TEXT PRIMARY KEY, session_id TEXT, lap_number INTEGER, lap_time INTEGER,
              sector1_time INTEGER, sector2_time INTEGER, sector3_time INTEGER, is_valid INTEGER,
@@ -71,6 +81,17 @@ pub(crate) fn database_with_connection() -> Connection {
              focus_metric_baseline_score INTEGER, focus_metric_final_score INTEGER,
              is_result_seen INTEGER, name TEXT, description TEXT, status TEXT, created_at TEXT,
              last_updated_at TEXT, started_at TEXT, ended_at TEXT
+         );
+         CREATE TABLE training_plan_ai_enhancements (
+             training_plan_id TEXT PRIMARY KEY, status TEXT NOT NULL, generation_id TEXT NOT NULL,
+             runtime_request_id TEXT, output_json TEXT, error_json TEXT,
+             model_id TEXT NOT NULL, model_revision TEXT NOT NULL, model_sha256 TEXT,
+             quantization TEXT, prompt_version TEXT NOT NULL, reasoning_mode TEXT,
+             sampling_seed INTEGER,
+             requested_at TEXT NOT NULL, completed_at TEXT, latency_ms INTEGER,
+             load_duration_ms INTEGER, generation_duration_ms INTEGER, prompt_tokens INTEGER,
+             completion_tokens INTEGER,
+             FOREIGN KEY(training_plan_id) REFERENCES training_plans(id) ON DELETE CASCADE
          );
          CREATE TABLE training_weeks (
              id TEXT PRIMARY KEY, training_id TEXT, week_number INTEGER, name TEXT, description TEXT,

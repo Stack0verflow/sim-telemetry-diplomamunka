@@ -38,6 +38,12 @@ pub fn start_game(state: &AppState, game_id: String) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Failed to start {}: {e}", game.name))?;
 
+    tracing::info!(
+        game_id = %game.id,
+        game_name = %game.name,
+        "Game launched"
+    );
+
     Ok(())
 }
 

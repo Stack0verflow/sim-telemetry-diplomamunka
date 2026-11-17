@@ -10,6 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { User as UserService } from '../../shared/services/user';
 import { Auth } from '../../shared/services/auth';
+import { AiChat } from '../services/ai-chat';
 
 @Component({
     selector: 'app-menu',
@@ -22,6 +23,7 @@ export class Menu {
 
     private readonly userService = inject(UserService);
     private readonly authService = inject(Auth);
+    readonly aiChat = inject(AiChat);
 
     readonly currentUser = this.authService.currentUser;
     readonly username = computed(

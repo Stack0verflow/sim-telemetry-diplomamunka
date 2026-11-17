@@ -61,7 +61,7 @@ pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle, sa
 
     // start the telemetry listener with the new session
     state.telemetry.start(app_handle, sampling_rate, session)?;
-    println!("Telemetry session started; waiting for a supported running game");
+    tracing::info!("Telemetry session started. Waiting for a supported running game");
 
     Ok(())
 }
@@ -71,6 +71,7 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
     // stop the current telemetry session and finalize its output if available
     if let Some(output) = state.telemetry.stop().await? {
         finalize_listener_output(&state, &app_handle, output)?;
+        tracing::info!("Telemetry recording stopped");
     }
 
     Ok(())
@@ -142,7 +143,7 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
         save_session(&mut db_connection, session.clone())?;
     }
 
-    println!("Session ended with {} completed lap(s)", session.laps.len());
+    tracing::info!("Session ended with {} completed lap(s)", session.laps.len());
 
     // after the session has been saved to the database, run post-commit tasks
     let session_id = session.id.clone();
@@ -186,7 +187,10 @@ where
     B: FnOnce(),
 {
     if let Err(error) = notify(session_id) {
-        eprintln!("Failed to emit finalized session event: {error}");
+        tracing::warn!(
+            error = %error,
+            "Failed to emit finalized session event"
+        );
     }
 
     background_work();

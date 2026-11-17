@@ -1,6 +1,10 @@
+pub mod ai_data;
+pub(crate) mod ai_statistics;
+pub mod ai_telemetry;
 pub mod cars;
 pub mod games;
 pub mod laps;
+pub mod session_ai;
 pub mod sessions;
 pub mod setups;
 pub mod track_layouts;

@@ -1,0 +1,12 @@
+Sim Telemetry llama-cpp Notice
+
+Sim Telemetry includes the following local inference components:
+
+- llama.cpp, licensed under the MIT License.
+  Source: https://github.com/ggml-org/llama.cpp
+  License: LICENSE-LLAMA-CPP.txt
+
+- llama-cpp-rs / llama-cpp-2 version 0.1.160, available under the MIT License
+  or the Apache License 2.0. Sim Telemetry redistributes it under the MIT terms.
+  Source: https://github.com/utilityai/llama-cpp-rs
+  License: LICENSE-LLAMA-CPP-RS.txt

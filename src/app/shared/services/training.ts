@@ -13,6 +13,11 @@ import {
 } from '../interfaces/User';
 import { TrainingPlanOption } from '../interfaces/TrainingPlanOption';
 import { GeneratedTrainingPlan } from '../interfaces/TrainingPlan';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
+import {
+    TrainingPlanAiEnhancement,
+    TrainingPlanAiStatusEvent,
+} from '../interfaces/TrainingPlanAiEnhancement';
 
 @Injectable({
     providedIn: 'root',
@@ -20,6 +25,25 @@ import { GeneratedTrainingPlan } from '../interfaces/TrainingPlan';
 export class Training {
     getAllTrainingPlans(): Promise<TrainingPlan[]> {
         return invoke('get_all_training_plans');
+    }
+
+    getAllTrainingPlanAiEnhancements(): Promise<TrainingPlanAiEnhancement[]> {
+        return invoke('get_all_training_plan_ai_enhancements');
+    }
+
+    getTrainingPlanAiEnhancement(
+        trainingPlanId: string,
+    ): Promise<TrainingPlanAiEnhancement | null> {
+        return invoke('get_training_plan_ai_enhancement', { trainingPlanId });
+    }
+
+    listenToTrainingPlanAiStatusChanges(
+        handler: (event: TrainingPlanAiStatusEvent) => void,
+    ): Promise<UnlistenFn> {
+        return listen<TrainingPlanAiStatusEvent>(
+            'training_plan_ai_status_changed',
+            (event) => handler(event.payload),
+        );
     }
 
     getAllTrainingWeeks(): Promise<TrainingWeek[]> {

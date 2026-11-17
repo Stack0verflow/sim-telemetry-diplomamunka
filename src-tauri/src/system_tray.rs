@@ -53,15 +53,23 @@ fn show_main_window(app: &AppHandle) {
     };
 
     if let Err(error) = window.show() {
-        eprintln!("Failed to show the main window: {error}");
+        tracing::error!(
+            error = %error,
+            "Failed to show the main window");
         return;
     }
 
     if let Err(error) = window.unminimize() {
-        eprintln!("Failed to unminimize the main window: {error}");
+        tracing::error!(
+            error = %error,
+            "Failed to unminimize the main window"
+        );
     }
 
     if let Err(error) = window.set_focus() {
-        eprintln!("Failed to focus the main window: {error}");
+        tracing::error!(
+            error = %error,
+            "Failed to focus the main window"
+        );
     }
 }

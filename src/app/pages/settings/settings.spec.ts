@@ -7,11 +7,18 @@ import {
     TestBed,
 } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatProgressBar } from '@angular/material/progress-bar';
 import { of, throwError } from 'rxjs';
 import { Game } from '../../shared/interfaces/Game';
-import { LocalModelInfo } from '../../shared/interfaces/LocalModel';
+import {
+    LocalAiHealthCheckResult,
+    LocalAiRuntimeInfo,
+    LocalModelCatalogInfo,
+    LocalModelInfo,
+} from '../../shared/interfaces/LocalModel';
 import {
     DEFAULT_USER_SETTINGS,
     User as UserModel,
@@ -34,6 +41,9 @@ describe('Settings', () => {
     let gameService: jasmine.SpyObj<GameService>;
     let localModelService: jasmine.SpyObj<LocalModelService>;
     let localModelState: WritableSignal<LocalModelInfo | null>;
+    let localModelCatalogState: WritableSignal<LocalModelCatalogInfo | null>;
+    let localAiRuntimeState: WritableSignal<LocalAiRuntimeInfo | null>;
+    let localAiTestInProgressState: WritableSignal<boolean>;
     let dialog: jasmine.SpyObj<MatDialog>;
     let dialogRef: jasmine.SpyObj<MatDialogRef<ConfirmDialog>>;
     let router: jasmine.SpyObj<Router>;
@@ -67,6 +77,7 @@ describe('Settings', () => {
     };
     const notInstalledModel: LocalModelInfo = {
         model_id: 'qwen3.5-4b-q4-k-m',
+        tier: 'balanced',
         display_name: 'Qwen3.5-4B',
         creator: 'Qwen / Alibaba Cloud',
         parameter_count: '4B',
@@ -82,10 +93,68 @@ describe('Settings', () => {
         installed_size_bytes: null,
         downloaded_bytes: 0,
         available_space_bytes: 10_000_000_000,
-        install_directory: 'C:\\AppData\\Sim Telemetry\\ai\\models',
-        model_path: 'C:\\AppData\\Sim Telemetry\\ai\\models\\model.gguf',
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m',
+        model_path:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-4b-q4-k-m\\Qwen3.5-4B-Q4_K_M.gguf',
         installed_at: null,
         status: 'not_installed',
+    };
+    const notInstalledCatalog: LocalModelCatalogInfo = {
+        selected_model_id: notInstalledModel.model_id,
+        install_base_directory: 'C:\\AppData\\Sim Telemetry',
+        models: [notInstalledModel],
+    };
+    const lightweightModel: LocalModelInfo = {
+        ...notInstalledModel,
+        model_id: 'qwen3.5-2b-q4-k-m',
+        tier: 'lightweight',
+        display_name: 'Qwen3.5-2B',
+        parameter_count: '2B',
+        expected_size_bytes: 1_500_000_000,
+        installed_size_bytes: 1_500_000_000,
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-2b-q4-k-m',
+        status: 'installed',
+    };
+    const largeModel: LocalModelInfo = {
+        ...notInstalledModel,
+        model_id: 'qwen3.5-9b-q4-k-m',
+        tier: 'large',
+        display_name: 'Qwen3.5-9B',
+        parameter_count: '9B',
+        expected_size_bytes: 5_800_000_000,
+        installed_size_bytes: 5_800_000_000,
+        install_directory:
+            'C:\\AppData\\Sim Telemetry\\ai\\models\\qwen3.5-9b-q4-k-m',
+        status: 'installed',
+    };
+    const unloadedRuntime: LocalAiRuntimeInfo = {
+        status: 'unloaded',
+        modelId: notInstalledModel.model_id,
+        modelRevision: notInstalledModel.source_revision,
+        activeRequestId: null,
+        queuedRequestCount: 0,
+        loadedAt: null,
+        lastUsedAt: null,
+        hardwareAccelerationEnabled: true,
+        computeBackend: null,
+        computeDevice: null,
+        error: null,
+    };
+    const successfulHealthCheck: LocalAiHealthCheckResult = {
+        runtimeInfo: { ...unloadedRuntime, status: 'ready' },
+        totalDurationMs: 1250,
+        loadDurationMs: 1000,
+        promptEvaluationDurationMs: 50,
+        generationDurationMs: 250,
+        promptTokens: 12,
+        completionTokens: 1,
+        tokensPerSecond: 4,
+        computeBackend: 'cpu',
+        computeDevice: null,
+        samplingSeed: null,
+        coldStart: true,
     };
 
     /**
@@ -191,17 +260,37 @@ describe('Settings', () => {
             'updateGameLocation',
         ]);
         localModelState = signal<LocalModelInfo | null>(notInstalledModel);
+        localModelCatalogState = signal<LocalModelCatalogInfo | null>(
+            notInstalledCatalog,
+        );
+        localAiRuntimeState = signal<LocalAiRuntimeInfo | null>({
+            ...unloadedRuntime,
+            status: 'unavailable',
+        });
+        localAiTestInProgressState = signal(false);
         localModelService = jasmine.createSpyObj<LocalModelService>(
             'LocalModel',
             [
-                'refreshModelInfo',
+                'refreshModels',
+                'refreshRuntimeInfo',
+                'selectInstallationBase',
+                'setInstallationBase',
+                'selectModel',
                 'install',
                 'cancelInstallation',
                 'uninstall',
+                'testRuntime',
+                'cancelAiRequest',
                 'showInFolder',
                 'openExternalUrl',
+                'getErrorMessage',
             ],
-            { modelInfo: localModelState.asReadonly() },
+            {
+                modelCatalog: localModelCatalogState.asReadonly(),
+                selectedModel: localModelState.asReadonly(),
+                runtimeInfo: localAiRuntimeState.asReadonly(),
+                runtimeTestInProgress: localAiTestInProgressState.asReadonly(),
+            },
         );
         dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
         dialogRef = jasmine.createSpyObj<MatDialogRef<ConfirmDialog>>(
@@ -243,19 +332,55 @@ describe('Settings', () => {
                 location,
             }),
         );
-        localModelService.refreshModelInfo.and.resolveTo(notInstalledModel);
-        localModelService.install.and.resolveTo({
-            ...notInstalledModel,
-            status: 'installed',
-            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        localModelService.refreshModels.and.resolveTo(notInstalledCatalog);
+        localModelService.refreshRuntimeInfo.and.resolveTo(unloadedRuntime);
+        localModelService.selectInstallationBase.and.resolveTo(null);
+        localModelService.setInstallationBase.and.callFake(async (location) => {
+            const updatedModel = {
+                ...notInstalledModel,
+                install_directory: `${location}\\ai\\models\\${notInstalledModel.model_id}`,
+            };
+            const updated = {
+                ...notInstalledCatalog,
+                install_base_directory: location,
+                models: [updatedModel],
+            };
+            localModelState.set(updatedModel);
+            localModelCatalogState.set(updated);
+            return updated;
         });
-        localModelService.cancelInstallation.and.resolveTo({
-            ...notInstalledModel,
-            status: 'cancelling',
+        localModelService.selectModel.and.callFake(async (modelId) => {
+            const current = localModelCatalogState();
+            const updated = {
+                ...(current ?? notInstalledCatalog),
+                selected_model_id: modelId,
+            };
+            localModelCatalogState.set(updated);
+            localModelState.set(
+                updated.models.find((model) => model.model_id === modelId) ??
+                    null,
+            );
+            return updated;
         });
+        localModelService.install.and.resolveTo(notInstalledModel);
+        localModelService.cancelInstallation.and.resolveTo(notInstalledModel);
         localModelService.uninstall.and.resolveTo(notInstalledModel);
+        localModelService.testRuntime.and.resolveTo(successfulHealthCheck);
+        localModelService.cancelAiRequest.and.resolveTo(unloadedRuntime);
         localModelService.showInFolder.and.resolveTo();
         localModelService.openExternalUrl.and.resolveTo();
+        localModelService.getErrorMessage.and.callFake((error, fallback) => {
+            if (
+                error &&
+                typeof error === 'object' &&
+                'message' in error &&
+                typeof error.message === 'string' &&
+                error.message
+            ) {
+                return error.message;
+            }
+            return typeof error === 'string' ? error : fallback;
+        });
         sessionSynchronization.synchronizeAll.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
         startupService.setLaunchOnSystemStartup.and.resolveTo();
@@ -650,7 +775,8 @@ describe('Settings', () => {
         await component.loadInitialData();
 
         expect(component.games).toEqual([installedGame, manualGame]);
-        expect(localModelService.refreshModelInfo).toHaveBeenCalled();
+        expect(localModelService.refreshModels).toHaveBeenCalled();
+        expect(localModelService.refreshRuntimeInfo).toHaveBeenCalled();
     });
 
     it('renders local model information and installation controls', async () => {
@@ -661,15 +787,305 @@ describe('Settings', () => {
         expect(element.textContent).toContain('Qwen3.5-4B');
         expect(element.textContent).toContain('Q4_K_M');
         expect(element.textContent).toContain('Apache-2.0');
-        expect(element.textContent).toContain('Install model');
+        expect(element.textContent).toContain('Install');
         expect(element.textContent).toContain(
             notInstalledModel.install_directory,
         );
+        expect(
+            element.querySelector<HTMLInputElement>(
+                '#local-model-installation-base',
+            )?.value,
+        ).toBe(notInstalledCatalog.install_base_directory);
+    });
+
+    it('renders the complete catalogue with accessible model selection controls', async () => {
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const cards =
+            element.querySelectorAll<HTMLElement>('.local-model-card');
+        const radios = element.querySelectorAll<HTMLInputElement>(
+            'input[name="selected-local-model"]',
+        );
+
+        expect(cards.length).toBe(3);
+        expect(radios.length).toBe(3);
+        expect(element.textContent).toContain('Lightweight');
+        expect(element.textContent).toContain('Balanced');
+        expect(element.textContent).toContain('Higher quality');
+        expect(element.textContent).toContain(
+            'Runtime memory requirements exceed the download size',
+        );
+        expect(
+            element.querySelector(
+                `[data-model-id="${notInstalledModel.model_id}"] .local-model-selected-badge`,
+            )?.textContent,
+        ).toContain('Selected');
+        expect(
+            element.querySelector<HTMLInputElement>(
+                `input[aria-label="Select ${notInstalledModel.display_name}"]`,
+            )?.disabled,
+        ).toBeTrue();
+        expect(
+            element.querySelector<HTMLInputElement>(
+                `input[aria-label="Select ${largeModel.display_name}"]`,
+            )?.disabled,
+        ).toBeFalse();
+    });
+
+    it('selects only installed models while the runtime is idle', async () => {
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+        const component = createComponent();
+
+        expect(
+            component.isLocalModelSelectionDisabled(notInstalledModel),
+        ).toBeTrue();
+        expect(component.isLocalModelSelectionDisabled(largeModel)).toBeFalse();
+
+        await component.selectLocalModel(largeModel);
+
+        expect(localModelService.selectModel).toHaveBeenCalledOnceWith(
+            largeModel.model_id,
+        );
+        expect(localModelState()?.model_id).toBe(largeModel.model_id);
+
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            queuedRequestCount: 1,
+        });
+        expect(
+            component.isLocalModelSelectionDisabled(lightweightModel),
+        ).toBeTrue();
+    });
+
+    it('keeps the selected installed model checked while idle and locks every selection while busy', async () => {
+        const installedBalancedModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        };
+        localModelState.set(installedBalancedModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, installedBalancedModel, largeModel],
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const selectedRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${installedBalancedModel.display_name}"]`,
+        );
+        const idleRadios = Array.from(
+            element.querySelectorAll<HTMLInputElement>(
+                'input[name="selected-local-model"]',
+            ),
+        );
+
+        expect(selectedRadio?.checked).toBeTrue();
+        expect(idleRadios.every((radio) => !radio.disabled)).toBeTrue();
+
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            queuedRequestCount: 1,
+        });
+        fixture.detectChanges();
+
+        expect(idleRadios.every((radio) => radio.disabled)).toBeTrue();
+    });
+
+    it('shows selection errors and restores the previously selected radio', async () => {
+        const installedBalancedModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        };
+        localModelState.set(installedBalancedModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [lightweightModel, installedBalancedModel, largeModel],
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+        localModelService.selectModel.and.rejectWith({
+            code: 'runtime_busy',
+            message: 'The local AI runtime is busy',
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const previousRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${installedBalancedModel.display_name}"]`,
+        )!;
+        const targetRadio = element.querySelector<HTMLInputElement>(
+            `input[aria-label="Select ${largeModel.display_name}"]`,
+        )!;
+        targetRadio.checked = true;
+
+        await fixture.componentInstance.selectLocalModel(
+            largeModel,
+            targetRadio,
+        );
+        fixture.detectChanges();
+
+        expect(localModelService.selectModel).toHaveBeenCalledOnceWith(
+            largeModel.model_id,
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'The local AI runtime is busy',
+            'error',
+        );
+        expect(fixture.componentInstance.localModelSelectionInProgress()).toBe(
+            null,
+        );
+        expect(localModelState()?.model_id).toBe(
+            installedBalancedModel.model_id,
+        );
+        expect(previousRadio.checked).toBeTrue();
+        expect(targetRadio.checked).toBeFalse();
+        expect(
+            element.querySelector(
+                `[data-model-id="${installedBalancedModel.model_id}"] .local-model-selected-badge`,
+            ),
+        ).not.toBeNull();
+        expect(
+            element.querySelector(
+                `[data-model-id="${largeModel.model_id}"] .local-model-selected-badge`,
+            ),
+        ).toBeNull();
+    });
+
+    it('shows download progress only on the affected model card', async () => {
+        const downloadingLargeModel: LocalModelInfo = {
+            ...largeModel,
+            status: 'downloading',
+            downloaded_bytes: largeModel.expected_size_bytes / 2,
+        };
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [
+                lightweightModel,
+                notInstalledModel,
+                downloadingLargeModel,
+            ],
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        const lightweightCard = element.querySelector(
+            `[data-model-id="${lightweightModel.model_id}"]`,
+        );
+        const largeCard = element.querySelector(
+            `[data-model-id="${largeModel.model_id}"]`,
+        );
+
+        expect(lightweightCard?.querySelector('mat-progress-bar')).toBeNull();
+        expect(largeCard?.querySelector('mat-progress-bar')).not.toBeNull();
+        expect(
+            largeCard
+                ?.querySelector('mat-progress-bar')
+                ?.getAttribute('aria-label'),
+        ).toBe(`${largeModel.display_name} download progress`);
+        expect(
+            fixture.componentInstance.getLocalModelProgress(
+                downloadingLargeModel,
+            ),
+        ).toBe(50);
+
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [
+                lightweightModel,
+                notInstalledModel,
+                { ...downloadingLargeModel, status: 'verifying' },
+            ],
+        });
+        fixture.detectChanges();
+
+        const progressBar = fixture.debugElement.query(
+            By.directive(MatProgressBar),
+        ).componentInstance as MatProgressBar;
+        expect(progressBar.mode).toBe('indeterminate');
+    });
+
+    it('shows runtime information only for the selected model', async () => {
+        localModelState.set(lightweightModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            selected_model_id: lightweightModel.model_id,
+            models: [lightweightModel, notInstalledModel, largeModel],
+        });
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            modelId: lightweightModel.model_id,
+        });
+
+        const fixture = await renderComponent();
+        const runtime = fixture.nativeElement.querySelector(
+            '.local-ai-runtime',
+        ) as HTMLElement;
+
+        expect(runtime).not.toBeNull();
+        expect(runtime.textContent).toContain(lightweightModel.display_name);
+        expect(runtime.textContent).not.toContain(largeModel.display_name);
+    });
+
+    it('selects and persists a local model installation base', async () => {
+        localModelService.selectInstallationBase.and.resolveTo(
+            'D:\\AI Storage',
+        );
+        const component = createComponent();
+
+        await component.selectLocalModelInstallationFolder();
+
+        expect(
+            localModelService.selectInstallationBase,
+        ).toHaveBeenCalledOnceWith(notInstalledCatalog.install_base_directory);
+        expect(localModelService.setInstallationBase).toHaveBeenCalledOnceWith(
+            'D:\\AI Storage',
+        );
+        expect(localModelState()?.install_directory).toBe(
+            `D:\\AI Storage\\ai\\models\\${notInstalledModel.model_id}`,
+        );
+    });
+
+    it('locks model location changes while model files exist', async () => {
+        const partialModel: LocalModelInfo = {
+            ...notInstalledModel,
+            status: 'partial',
+        };
+        localModelState.set(partialModel);
+        localModelCatalogState.set({
+            ...notInstalledCatalog,
+            models: [partialModel],
+        });
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(
+            element.querySelector<HTMLInputElement>(
+                '#local-model-installation-base',
+            )?.disabled,
+        ).toBeTrue();
+        expect(
+            element.querySelector<HTMLButtonElement>(
+                '.local-model-folder-picker-button',
+            )?.disabled,
+        ).toBeTrue();
+
+        await fixture.componentInstance.selectLocalModelInstallationFolder();
+        expect(localModelService.selectInstallationBase).not.toHaveBeenCalled();
     });
 
     it('shows a retry action when model information fails to load and recovers', async () => {
         localModelState.set(null);
-        localModelService.refreshModelInfo.and.rejectWith({
+        localModelService.refreshModels.and.rejectWith({
             code: 'path_unavailable',
             message: 'Model path is unavailable',
         });
@@ -692,19 +1108,40 @@ describe('Settings', () => {
             'error',
         );
 
-        localModelService.refreshModelInfo.and.callFake(async () => {
+        localModelService.refreshModels.and.callFake(async () => {
             localModelState.set(notInstalledModel);
-            return notInstalledModel;
+            return notInstalledCatalog;
         });
 
         retryButton!.click();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        expect(localModelService.refreshModelInfo).toHaveBeenCalledTimes(2);
+        expect(localModelService.refreshModels).toHaveBeenCalledTimes(2);
         expect(element.textContent).toContain('Qwen3.5-4B');
         expect(element.textContent).not.toContain(
             'Local model information could not be loaded.',
+        );
+    });
+
+    it('keeps installation information visible when runtime status loading fails', async () => {
+        localModelService.refreshRuntimeInfo.and.rejectWith({
+            code: 'engine_unavailable',
+            message: 'Runtime status is unavailable',
+            retryable: true,
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.textContent).toContain('Qwen3.5-4B');
+        expect(element.textContent).toContain('Install');
+        expect(element.textContent).not.toContain(
+            'Local model information could not be loaded.',
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'Runtime status is unavailable',
+            'error',
         );
     });
 
@@ -714,10 +1151,14 @@ describe('Settings', () => {
         await component.installLocalModel();
         await component.cancelLocalModelInstallation();
 
-        expect(localModelService.install).toHaveBeenCalled();
-        expect(localModelService.cancelInstallation).toHaveBeenCalled();
+        expect(localModelService.install).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
+        expect(localModelService.cancelInstallation).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
-            'Local LLM model installed',
+            'Qwen3.5-4B installed',
             'success',
         );
     });
@@ -759,11 +1200,33 @@ describe('Settings', () => {
         await component.confirmLocalModelRemoval();
 
         expect(dialog.open).toHaveBeenCalled();
-        expect(localModelService.uninstall).toHaveBeenCalled();
+        expect(dialogRef.componentRef?.setInput).toHaveBeenCalledWith(
+            'description',
+            jasmine.stringContaining('This is the selected model'),
+        );
+        expect(localModelService.uninstall).toHaveBeenCalledOnceWith(
+            notInstalledModel.model_id,
+        );
         expect(commonService.openSnackBar).toHaveBeenCalledWith(
-            'Local LLM model uninstalled',
+            'Qwen3.5-4B uninstalled',
             'success',
         );
+    });
+
+    it('leaves model files untouched when uninstall confirmation is dismissed', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        dialogRef.afterClosed.and.returnValue(of(false));
+        const component = createComponent();
+
+        await component.confirmLocalModelRemoval();
+
+        expect(dialog.open).toHaveBeenCalled();
+        expect(localModelService.uninstall).not.toHaveBeenCalled();
+        expect(commonService.openSnackBar).not.toHaveBeenCalled();
     });
 
     it('derives model status, progress and readable sizes', () => {
@@ -779,6 +1242,93 @@ describe('Settings', () => {
         expect(component.getLocalModelProgress()).toBe(50);
         expect(component.formatBytes(2_707_513_696)).toBe('2.71 GB');
         expect(component.formatBytes(null)).toBe('Unknown');
+    });
+
+    it('renders and runs the health check only for an installed model', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        localAiRuntimeState.set(unloadedRuntime);
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.textContent).toContain('Runtime status');
+        expect(element.textContent).toContain('Test model');
+
+        await fixture.componentInstance.testLocalAiRuntime();
+        fixture.detectChanges();
+
+        expect(localModelService.testRuntime).toHaveBeenCalledOnceWith();
+        expect(element.textContent).toContain('Test passed in 1.25s');
+    });
+
+    it('renders the hardware acceleration setting and reports active compute', async () => {
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            computeBackend: 'vulkan',
+            computeDevice: 'NVIDIA GeForce GTX 1050 Ti',
+        });
+
+        const fixture = await renderComponent();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.textContent).toContain('Hardware acceleration');
+        expect(element.textContent).toContain(
+            'Falls back to CPU when Vulkan or Metal is unavailable.',
+        );
+        expect(fixture.componentInstance.getLocalAiComputeText()).toBe(
+            'Vulkan · NVIDIA GeForce GTX 1050 Ti',
+        );
+    });
+
+    it('requires a restart only after a changed acceleration setting is saved', async () => {
+        localAiRuntimeState.set(unloadedRuntime);
+        const component = createComponent();
+
+        component.updateSetting('enable_hardware_acceleration', false);
+        expect(component.isHardwareAccelerationRestartRequired()).toBeFalse();
+
+        await component.saveSettings();
+
+        expect(component.isHardwareAccelerationRestartRequired()).toBeTrue();
+        expect(userService.saveSettings).toHaveBeenCalledWith(
+            jasmine.objectContaining({ enable_hardware_acceleration: false }),
+        );
+        expect(localModelService.refreshRuntimeInfo).not.toHaveBeenCalled();
+    });
+
+    it('shows runtime health-check failures and disables conflicting tests', async () => {
+        localModelState.set({
+            ...notInstalledModel,
+            status: 'installed',
+            installed_size_bytes: notInstalledModel.expected_size_bytes,
+        });
+        localAiRuntimeState.set({
+            ...unloadedRuntime,
+            status: 'generating',
+            activeRequestId: 'request-1',
+        });
+        const component = createComponent();
+
+        expect(component.isLocalAiTestDisabled()).toBeTrue();
+
+        localAiRuntimeState.set(unloadedRuntime);
+        localModelService.testRuntime.and.rejectWith({
+            code: 'health_check_timeout',
+            message: 'The local AI health check timed out.',
+            retryable: true,
+        });
+        await component.testLocalAiRuntime();
+
+        expect(component.localAiHealthCheckError()).toBe(
+            'The local AI health check timed out.',
+        );
+        expect(commonService.openSnackBar).toHaveBeenCalledWith(
+            'The local AI health check timed out.',
+            'error',
+        );
     });
 
     it('separates installed and uninstalled games', () => {

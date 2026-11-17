@@ -5,15 +5,18 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { filter, take } from 'rxjs';
 import { Menu } from './shared/menu/menu';
 import { AppInitialization } from './shared/services/app-initialization';
+import { AiChatPanel } from './shared/ai-chat-panel/ai-chat-panel';
+import { AiChat } from './shared/services/ai-chat';
 
 @Component({
     selector: 'app-root',
-    imports: [RouterOutlet, MatProgressSpinnerModule, Menu],
+    imports: [RouterOutlet, MatProgressSpinnerModule, Menu, AiChatPanel],
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
 })
 export class AppComponent {
     readonly appInitialization = inject(AppInitialization);
+    readonly aiChat = inject(AiChat);
     readonly router = inject(Router);
     private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);

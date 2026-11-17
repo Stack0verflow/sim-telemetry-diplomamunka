@@ -43,8 +43,12 @@ pub fn set_launch_on_system_startup(app_handle: AppHandle, enabled: bool) -> Res
     // enable or disable the autostart based on the parameter
     // if enabled is true, enable autostart, and if false, then disable it
     if enabled {
-        autostart.enable().map_err(|error| error.to_string())
+        autostart.enable().map_err(|error| error.to_string())?;
     } else {
-        autostart.disable().map_err(|error| error.to_string())
+        autostart.disable().map_err(|error| error.to_string())?;
     }
+
+    tracing::info!(enabled, "System startup setting updated");
+
+    Ok(())
 }

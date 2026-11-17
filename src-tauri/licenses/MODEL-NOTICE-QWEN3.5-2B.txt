@@ -1,0 +1,22 @@
+Sim Telemetry Local AI Model Notice
+
+Model: Qwen3.5-2B
+Model creator: Qwen / Alibaba Cloud
+Copyright: Copyright 2026 Alibaba Cloud
+License: Apache License 2.0
+Official model: https://huggingface.co/Qwen/Qwen3.5-2B
+
+Distributed artifact: Qwen3.5-2B-Q4_K_M.gguf
+Format and quantization: GGUF Q4_K_M
+Artifact provider: LM Studio Community
+Artifact revision: 56333c501c47bc68882166afadf207cb14b2275e
+Artifact source: https://huggingface.co/lmstudio-community/Qwen3.5-2B-GGUF
+Artifact SHA-256: 0bfe35afc9f05b7fac3fa04925e051ac7939a42a8a17ea11afc99701bea826cc
+
+The GGUF quantization was provided by the LM Studio team using llama.cpp.
+Sim Telemetry downloads and stores the pinned artifact without modifying its
+contents. The optional vision projector is not downloaded or distributed by
+Sim Telemetry.
+
+The complete model license is provided in LICENSE-QWEN.txt alongside the
+installed model.

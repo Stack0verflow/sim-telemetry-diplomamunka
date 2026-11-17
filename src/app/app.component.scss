@@ -3,9 +3,10 @@
 #app-main {
     overflow: auto;
     scrollbar-width: none;
-    min-width: calc(100vw - style-definitions.$menu-width - 2 * style-definitions.$main-component-padding);
-    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
     padding: style-definitions.$main-component-padding;
+    box-sizing: border-box;
     transition: all 0.3s ease-in-out;
 }
 

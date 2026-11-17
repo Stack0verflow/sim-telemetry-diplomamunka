@@ -11,6 +11,7 @@ export interface Workout {
     order_number: number;
     name: string;
     description?: string;
+    ai_success_criteria?: string;
     duration: number; // minutes
     layout_id?: string;
     status: WorkoutStatus;

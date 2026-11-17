@@ -36,6 +36,12 @@ describe('Training', () => {
                 command,
                 payload: payload as Record<string, unknown> | undefined,
             });
+            if (command === 'get_all_training_plan_ai_enhancements') {
+                return [];
+            }
+            if (command === 'get_training_plan_ai_enhancement') {
+                return null;
+            }
             return command === 'cancel_training_plan' ||
                 command === 'mark_training_plan_result_seen'
                 ? undefined
@@ -50,6 +56,8 @@ describe('Training', () => {
 
     it('forwards all training data lookup commands', async () => {
         await service.getAllTrainingPlans();
+        await service.getAllTrainingPlanAiEnhancements();
+        await service.getTrainingPlanAiEnhancement('plan-a');
         await service.getAllTrainingWeeks();
         await service.getAllWorkouts();
         await service.getAllDailyChallenges();
@@ -59,6 +67,14 @@ describe('Training', () => {
 
         expect(ipcCalls).toEqual([
             { command: 'get_all_training_plans', payload: {} },
+            {
+                command: 'get_all_training_plan_ai_enhancements',
+                payload: {},
+            },
+            {
+                command: 'get_training_plan_ai_enhancement',
+                payload: { trainingPlanId: 'plan-a' },
+            },
             { command: 'get_all_training_weeks', payload: {} },
             { command: 'get_all_workouts', payload: {} },
             { command: 'get_all_daily_challenges', payload: {} },

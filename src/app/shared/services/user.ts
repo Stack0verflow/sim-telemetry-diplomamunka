@@ -187,6 +187,10 @@ export class User {
                 settings['show_confidence_on_analysis'],
                 DEFAULT_USER_SETTINGS.show_confidence_on_analysis,
             ),
+            enable_hardware_acceleration: this.booleanOrDefault(
+                settings['enable_hardware_acceleration'],
+                DEFAULT_USER_SETTINGS.enable_hardware_acceleration,
+            ),
             auto_detect_games: this.booleanOrDefault(
                 settings['auto_detect_games'],
                 DEFAULT_USER_SETTINGS.auto_detect_games,

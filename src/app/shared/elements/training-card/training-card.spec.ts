@@ -169,6 +169,18 @@ describe('TrainingCard', () => {
         expect(component.trackLayouts).toEqual([layout]);
     });
 
+    it('maps enhancement states to the three user-facing badges', () => {
+        const component = createComponent();
+
+        expect(component.getAiEnhancementLabel()).toBe('Standard');
+        component.aiEnhancementStatus = 'pending';
+        expect(component.getAiEnhancementLabel()).toBe('Personalizing…');
+        component.aiEnhancementStatus = 'completed';
+        expect(component.getAiEnhancementLabel()).toBe('AI enhanced');
+        component.aiEnhancementStatus = 'failed';
+        expect(component.getAiEnhancementLabel()).toBe('Standard');
+    });
+
     it('clears generated options when game or car class inputs change', () => {
         const component = createComponent();
         component.weaknessOptions = [];
@@ -338,7 +350,7 @@ describe('TrainingCard', () => {
         expect(component.getProgressBarValue()).toBe(50);
         expect(component.getNextWorkout()?.id).toBe('workout-2');
 
-        component.trainingProgress.workouts[1].status = 'finished';
+        component.trainingProgress!.workouts[1].status = 'finished';
         expect(component.getNextWorkout()).toBeNull();
     });
 

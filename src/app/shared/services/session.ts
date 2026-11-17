@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
+import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -17,6 +18,10 @@ import {
 } from '../interfaces/SessionApi';
 import { CleanedTelemetry } from '../interfaces/Telemetry';
 import { buildSessionUpsertRequest } from '../utilities/session-canonicalization';
+import {
+    SessionAiAnalysis,
+    SessionAiAnalysisStatusEvent,
+} from '../interfaces/SessionAiAnalysis';
 
 @Injectable({
     providedIn: 'root',
@@ -147,5 +152,22 @@ export class Session {
 
     reanalyzeSession(sessionId: string): Promise<void> {
         return invoke('reanalyze_session', { sessionId });
+    }
+
+    getSessionAiAnalysis(sessionId: string): Promise<SessionAiAnalysis | null> {
+        return invoke('get_session_ai_analysis', { sessionId });
+    }
+
+    retrySessionAiAnalysis(sessionId: string): Promise<void> {
+        return invoke('retry_session_ai_analysis', { sessionId });
+    }
+
+    listenToSessionAiAnalysisStatusChanges(
+        handler: (event: SessionAiAnalysisStatusEvent) => void,
+    ): Promise<UnlistenFn> {
+        return listen<SessionAiAnalysisStatusEvent>(
+            'session_ai_analysis_status_changed',
+            (event) => handler(event.payload),
+        );
     }
 }

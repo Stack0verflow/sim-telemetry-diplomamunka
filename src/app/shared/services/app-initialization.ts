@@ -9,6 +9,7 @@ import { SessionSynchronizationTriggers } from './session-synchronization-trigge
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
+import { LocalModel } from './local-model';
 import { createApiFailureLog, normalizeApiError } from '../utilities/api-error';
 
 @Injectable({
@@ -30,6 +31,7 @@ export class AppInitialization {
         private authService: Auth,
         private commonService: Common,
         private gameService: Game,
+        private localModelService: LocalModel,
         private sessionSynchronization: SessionSynchronization,
         private sessionSynchronizationTriggers: SessionSynchronizationTriggers,
         private setupSynchronization: SetupSynchronization,
@@ -57,6 +59,13 @@ export class AppInitialization {
 
         // start the initialization process for system integration tasks
         try {
+            await this.runStartupTask(
+                () =>
+                    this.localModelService
+                        .configureRuntime(settings.enable_hardware_acceleration)
+                        .then(() => undefined),
+                'Failed to configure local AI hardware acceleration:',
+            );
             await this.runStartupTask(
                 () => this.restoreAuthentication(),
                 'Failed to restore authenticated user:',

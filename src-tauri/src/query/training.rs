@@ -1,14 +1,16 @@
-use rusqlite::{params, Connection, OptionalExtension};
-use std::collections::{HashMap, HashSet};
 use chrono::{Duration, Utc};
+use rusqlite::{params, types::Type, Connection, OptionalExtension, Row};
+use std::collections::{HashMap, HashSet};
 
 use crate::structs;
 use structs::{
-    AnalysisFeedback, AnalysisFeedbackGroup, AppState,
-    RecentSessionMetrics, AggregatedMetric, MetricAccumulator, OverallScores,
-    DailyChallenge, TrainingPlan, TrainingWeek, Workout, PendingWorkout
+    AggregatedMetric, AiErrorDetails, AiProvenance, AnalysisFeedback, AnalysisFeedbackGroup,
+    AnalysisMetrics, AppState, DailyChallenge, MetricAccumulator, OverallScores, PendingWorkout,
+    RecentSessionMetrics, TrainingPlan, TrainingPlanAiEnhancement, TrainingPlanAiOutput,
+    TrainingPlanAiStatus, TrainingWeek, Workout,
 };
 
+use crate::local_model::ModelProvenance;
 use crate::training;
 use training::validate_car_class;
 
@@ -24,6 +26,9 @@ const CONSISTENCY_METRICS: [&str; 3] = [
     "braking consistency",
     "racing line consistency",
 ];
+
+/** Columns for the training plan AI enhancements table */
+const TRAINING_PLAN_AI_COLUMNS: &str = "training_plan_id, status, generation_id, runtime_request_id, output_json, error_json, model_id, model_revision, model_sha256, quantization, prompt_version, reasoning_mode, sampling_seed, requested_at, completed_at, latency_ms, load_duration_ms, generation_duration_ms, prompt_tokens, completion_tokens";
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -154,8 +159,345 @@ pub fn get_all_daily_challenges(state: &AppState) -> Result<Vec<DailyChallenge>,
     Ok(daily_challenges)
 }
 
-pub fn get_overall_feedbacks(state: &AppState, game_id: String, car_class: String, feedback_detail_level: FeedbackDetailLevel) -> Result<AnalysisFeedbackGroup, String> {
-    let conn = state.db_connection.lock()
+pub fn get_all_training_plan_ai_enhancements(
+    state: &AppState,
+) -> Result<Vec<TrainingPlanAiEnhancement>, String> {
+    let conn = state
+        .db_connection
+        .lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    let mut statement = conn
+        .prepare(&format!(
+            "SELECT {TRAINING_PLAN_AI_COLUMNS} FROM training_plan_ai_enhancements ORDER BY requested_at"
+        ))
+        .map_err(|e| e.to_string())?;
+
+    let enhancements = statement
+        .query_map([], training_plan_ai_enhancement_from_row)
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(enhancements)
+}
+
+/** Retrieves a specific training plan AI enhancement by its training plan ID. */
+pub fn get_training_plan_ai_enhancement(
+    state: &AppState,
+    training_plan_id: String,
+) -> Result<Option<TrainingPlanAiEnhancement>, String> {
+    let conn = state
+        .db_connection
+        .lock()
+        .map_err(|_| "Database lock was poisoned".to_string())?;
+    get_training_plan_ai_enhancement_by_id(&conn, &training_plan_id)
+}
+
+pub(crate) fn get_training_plan_ai_enhancement_by_id(
+    conn: &Connection,
+    training_plan_id: &str,
+) -> Result<Option<TrainingPlanAiEnhancement>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {TRAINING_PLAN_AI_COLUMNS} FROM training_plan_ai_enhancements WHERE training_plan_id = ?1"
+        ),
+        [training_plan_id],
+        training_plan_ai_enhancement_from_row,
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+/** Converts a database row into a `TrainingPlanAiEnhancement` instance. */
+fn training_plan_ai_enhancement_from_row(
+    row: &Row<'_>,
+) -> rusqlite::Result<TrainingPlanAiEnhancement> {
+    let status_text = row.get::<_, String>(1)?;
+    let status = TrainingPlanAiStatus::try_from(status_text.as_str())
+        .map_err(|e| invalid_stored_ai_value(1, e))?;
+
+    let output_json = row.get::<_, Option<String>>(4)?;
+    let output = output_json
+        .as_deref()
+        .map(|json| {
+            serde_json::from_str::<TrainingPlanAiOutput>(json)
+                .map_err(|e| invalid_stored_ai_value(4, e.to_string()))
+        })
+        .transpose()?;
+
+    let error_json = row.get::<_, Option<String>>(5)?;
+    let error = error_json
+        .as_deref()
+        .map(|json| {
+            serde_json::from_str::<AiErrorDetails>(json)
+                .map_err(|e| invalid_stored_ai_value(5, e.to_string()))
+        })
+        .transpose()?;
+
+    Ok(TrainingPlanAiEnhancement {
+        training_plan_id: row.get(0)?,
+        status,
+        generation_id: row.get(2)?,
+        runtime_request_id: row.get(3)?,
+        output,
+        error,
+        provenance: AiProvenance {
+            model_id: row.get(6)?,
+            model_revision: row.get(7)?,
+            model_sha256: row.get(8)?,
+            quantization: row.get(9)?,
+            prompt_version: row.get(10)?,
+            reasoning_mode: row.get(11)?,
+            sampling_seed: optional_u32(row, 12)?,
+            requested_at: row.get(13)?,
+            completed_at: row.get(14)?,
+            latency_ms: optional_u64(row, 15)?,
+            load_duration_ms: optional_u64(row, 16)?,
+            generation_duration_ms: optional_u64(row, 17)?,
+            prompt_tokens: optional_u32(row, 18)?,
+            completion_tokens: optional_u32(row, 19)?,
+        },
+    })
+}
+
+/** Returns a `rusqlite::Error` indicating an invalid stored AI value at the given column index. */
+fn invalid_stored_ai_value(index: usize, message: String) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        index,
+        Type::Text,
+        Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            message,
+        )),
+    )
+}
+
+/** Returns an `Option<u64>` from the given row and column index, handling conversion from `i64`. */
+fn optional_u64(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u64>> {
+    row.get::<_, Option<i64>>(index)?
+        .map(|value| {
+            u64::try_from(value).map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+        })
+        .transpose()
+}
+
+/** Returns an `Option<u32>` from the given row and column index, handling conversion from `i64`. */
+fn optional_u32(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u32>> {
+    row.get::<_, Option<i64>>(index)?
+        .map(|value| {
+            u32::try_from(value).map_err(|e| invalid_stored_ai_value(index, e.to_string()))
+        })
+        .transpose()
+}
+
+pub(crate) fn save_pending_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    model: &ModelProvenance,
+    prompt_version: &str,
+    reasoning_mode: &str,
+    sampling_seed: Option<u32>,
+    requested_at: &str,
+) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO training_plan_ai_enhancements (
+            training_plan_id, status, generation_id, model_id, model_revision,
+            model_sha256, quantization, prompt_version, reasoning_mode,
+            sampling_seed, requested_at
+         ) VALUES (?1, 'pending', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            training_plan_id,
+            generation_id,
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
+            prompt_version,
+            reasoning_mode,
+            sampling_seed,
+            requested_at,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/**
+ * Sets the runtime request ID for a pending training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn set_training_plan_ai_runtime_request(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    runtime_request_id: &str,
+    model: &ModelProvenance,
+) -> Result<bool, String> {
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET runtime_request_id = ?3, model_id = ?4, model_revision = ?5,
+             model_sha256 = ?6, quantization = ?7
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![
+            training_plan_id,
+            generation_id,
+            runtime_request_id,
+            model.model_id,
+            model.model_revision,
+            model.model_sha256,
+            model.quantization,
+        ],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/** Represents the completion details of a training plan AI enhancement. */
+pub(crate) struct TrainingPlanAiCompletion<'a> {
+    pub output: &'a TrainingPlanAiOutput,
+    pub model: &'a ModelProvenance,
+    pub prompt_version: &'a str,
+    pub reasoning_mode: &'a str,
+    pub sampling_seed: Option<u32>,
+    pub completed_at: &'a str,
+    pub latency_ms: u64,
+    pub load_duration_ms: u64,
+    pub generation_duration_ms: u64,
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+}
+
+/**
+ * Saves the output and completion details of a training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn complete_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    completion: TrainingPlanAiCompletion<'_>,
+) -> Result<bool, String> {
+    let output_json = serde_json::to_string(completion.output).map_err(|e| e.to_string())?;
+    let latency_ms = sql_i64(completion.latency_ms);
+    let load_duration_ms = sql_i64(completion.load_duration_ms);
+    let generation_duration_ms = sql_i64(completion.generation_duration_ms);
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'completed', output_json = ?3, error_json = NULL,
+             model_id = ?4, model_revision = ?5, model_sha256 = ?6, quantization = ?7,
+             prompt_version = ?8, reasoning_mode = ?9, sampling_seed = ?10,
+             completed_at = ?11, latency_ms = ?12, load_duration_ms = ?13,
+             generation_duration_ms = ?14, prompt_tokens = ?15, completion_tokens = ?16
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![
+            training_plan_id,
+            generation_id,
+            output_json,
+            completion.model.model_id,
+            completion.model.model_revision,
+            completion.model.model_sha256,
+            completion.model.quantization,
+            completion.prompt_version,
+            completion.reasoning_mode,
+            completion.sampling_seed,
+            completion.completed_at,
+            latency_ms,
+            load_duration_ms,
+            generation_duration_ms,
+            completion.prompt_tokens,
+            completion.completion_tokens,
+        ],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/**
+ * Saves the error details of a failed training plan AI enhancement.
+ * Returns `true` if the update was successful, `false` otherwise.
+ */
+pub(crate) fn fail_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    generation_id: &str,
+    status: TrainingPlanAiStatus,
+    error: &AiErrorDetails,
+    completed_at: &str,
+    latency_ms: Option<u64>,
+) -> Result<bool, String> {
+    if !matches!(
+        status,
+        TrainingPlanAiStatus::Failed | TrainingPlanAiStatus::NotAvailable
+    ) {
+        return Err("AI enhancement failures must use a failure status".to_string());
+    }
+
+    let error_json = serde_json::to_string(error).map_err(|e| e.to_string())?;
+    let latency_ms = latency_ms.map(sql_i64);
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = ?3, error_json = ?4, completed_at = ?5, latency_ms = ?6
+         WHERE training_plan_id = ?1 AND generation_id = ?2 AND status = 'pending'",
+        params![
+            training_plan_id,
+            generation_id,
+            status.as_str(),
+            error_json,
+            completed_at,
+            latency_ms,
+        ],
+    )
+    .map(|updated| updated == 1)
+    .map_err(|e| e.to_string())
+}
+
+/** Converts a `u64` value to `i64`, clamping to `i64::MAX` if necessary. */
+fn sql_i64(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/**
+ * Cancels a pending training plan AI enhancement.
+ * Returns the runtime request ID if it exists, or `None` otherwise.
+*/
+pub(crate) fn cancel_pending_training_plan_ai_enhancement(
+    conn: &Connection,
+    training_plan_id: &str,
+    completed_at: &str,
+) -> Result<Option<String>, String> {
+    let runtime_request_id = conn
+        .query_row(
+            "SELECT runtime_request_id FROM training_plan_ai_enhancements
+             WHERE training_plan_id = ?1 AND status = 'pending'",
+            [training_plan_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .flatten();
+
+    conn.execute(
+        "UPDATE training_plan_ai_enhancements
+         SET status = 'cancelled', completed_at = ?2
+         WHERE training_plan_id = ?1 AND status = 'pending'",
+        params![training_plan_id, completed_at],
+    )
+    .map_err(|e| e.to_string())?;
+
+    Ok(runtime_request_id)
+}
+
+pub fn get_overall_feedbacks(
+    state: &AppState,
+    game_id: String,
+    car_class: String,
+    feedback_detail_level: FeedbackDetailLevel,
+) -> Result<AnalysisFeedbackGroup, String> {
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
     validate_car_class(&conn, &game_id, &car_class)?;
     let sessions = get_recent_session_metrics(&conn, &game_id, Some(&car_class), None)?;
@@ -164,7 +506,9 @@ pub fn get_overall_feedbacks(state: &AppState, game_id: String, car_class: Strin
 }
 
 pub fn get_overall_scores(state: &AppState, game_id: String) -> Result<OverallScores, String> {
-    let conn = state.db_connection.lock()
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     // cutoff point is 7 days (1 week) ago
@@ -173,8 +517,10 @@ pub fn get_overall_scores(state: &AppState, game_id: String) -> Result<OverallSc
     // calculate the overall scores for the current date and for the cutoff date as well
     let current_sessions = get_recent_session_metrics(&conn, &game_id, None, None)?;
     let previous_sessions = get_recent_session_metrics(&conn, &game_id, None, Some(&cutoff))?;
-    let (current_skill_score, current_consistency_score) = calculate_profile_scores(&current_sessions);
-    let (previous_skill_score, previous_consistency_score) = calculate_profile_scores(&previous_sessions);
+    let (current_skill_score, current_consistency_score) =
+        calculate_profile_scores(&current_sessions);
+    let (previous_skill_score, previous_consistency_score) =
+        calculate_profile_scores(&previous_sessions);
 
     Ok(OverallScores {
         current_skill_score,
@@ -194,7 +540,12 @@ fn empty_feedback_group() -> AnalysisFeedbackGroup {
 }
 
 // returns all available metrics for the most recent sessions
-fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Option<&str>, ended_before: Option<&str>) -> Result<Vec<RecentSessionMetrics>, String> {
+fn get_recent_session_metrics(
+    conn: &Connection,
+    game_id: &str,
+    car_class: Option<&str>,
+    ended_before: Option<&str>,
+) -> Result<Vec<RecentSessionMetrics>, String> {
     let mut statement = conn
         .prepare("SELECT sessions.id, sessions.analysis_metrics
             FROM sessions
@@ -204,9 +555,15 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Optio
 
     // get the id and analysis metrics for every recent session
     let stored_sessions = statement
-        .query_map(params![game_id, car_class, ended_before, OVERALL_FEEDBACK_SESSION_LIMIT as i64], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
+        .query_map(
+            params![
+                game_id,
+                car_class,
+                ended_before,
+                OVERALL_FEEDBACK_SESSION_LIMIT as i64
+            ],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
         .map_err(|e| e.to_string())?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
@@ -224,8 +581,58 @@ fn get_recent_session_metrics(conn: &Connection, game_id: &str, car_class: Optio
         .collect()
 }
 
+/** Represents the context required for generating a training plan using AI. */
+pub(crate) struct TrainingPlanAiContext {
+    pub focus_metric_samples: Vec<AnalysisMetrics>,
+    pub strengths: Vec<String>,
+    pub weaknesses: Vec<String>,
+}
+
+/** Generates the AI context required for creating a training plan based on recent session metrics. */
+pub(crate) fn get_training_plan_ai_context(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+    focus_metric_id: &str,
+) -> Result<TrainingPlanAiContext, String> {
+    let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
+    let metric_name = focus_metric_id.replace('_', " ");
+    let focus_metric_samples = sessions
+        .iter()
+        .filter_map(|session| {
+            session
+                .metrics
+                .iter()
+                .find(|metric| metric.metrics_type == metric_name)
+                .cloned()
+        })
+        .take(6)
+        .collect();
+    let feedback = aggregate_overall_feedback(&sessions, FeedbackDetailLevel::Balanced);
+
+    Ok(TrainingPlanAiContext {
+        focus_metric_samples,
+        strengths: feedback
+            .strengths
+            .into_iter()
+            .take(3)
+            .map(|item| item.message)
+            .collect(),
+        weaknesses: feedback
+            .weaknesses
+            .into_iter()
+            .take(3)
+            .map(|item| item.message)
+            .collect(),
+    })
+}
+
 // returns the metrics that can be used as training plan options for the given game and car class
-pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &String, car_class: &str) -> Result<Vec<AggregatedMetric>, String> {
+pub(crate) fn get_training_plan_option_metrics(
+    conn: &Connection,
+    game_id: &String,
+    car_class: &str,
+) -> Result<Vec<AggregatedMetric>, String> {
     validate_car_class(conn, game_id, car_class)?;
     let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
 
@@ -242,9 +649,7 @@ pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &Stri
 
     let has_mid_range_metric = metrics
         .iter()
-        .any(|metric| {
-            metric.score > WEAKNESS_THRESHOLD && metric.score < STRENGTH_THRESHOLD
-        });
+        .any(|metric| metric.score > WEAKNESS_THRESHOLD && metric.score < STRENGTH_THRESHOLD);
 
     // filter the metrics based on the presence of weaknesses or mid-range metrics
     // if there are weaknesses then return up to 3 of the lowest-scoring weaknesses
@@ -256,8 +661,7 @@ pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &Stri
             if has_weakness {
                 metric.score <= WEAKNESS_THRESHOLD
             } else if has_mid_range_metric {
-                metric.score > WEAKNESS_THRESHOLD
-                    && metric.score < STRENGTH_THRESHOLD
+                metric.score > WEAKNESS_THRESHOLD && metric.score < STRENGTH_THRESHOLD
             } else {
                 metric.score >= STRENGTH_THRESHOLD
             }
@@ -272,13 +676,22 @@ pub(crate) fn get_training_plan_option_metrics(conn: &Connection, game_id: &Stri
     });
 
     // return up to 3 weaknesses or mid-range metrics, otherwise only the lowest-scoring strength
-    options.truncate(if has_weakness || has_mid_range_metric { 3 } else { 1 });
+    options.truncate(if has_weakness || has_mid_range_metric {
+        3
+    } else {
+        1
+    });
 
     Ok(options)
 }
 
 // returns the aggregated metric score for the given metric
-pub(crate) fn get_aggregated_metric_score(conn: &Connection, game_id: &str, car_class: &str, metric_id: &str) -> Result<Option<i32>, String> {
+pub(crate) fn get_aggregated_metric_score(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+    metric_id: &str,
+) -> Result<Option<i32>, String> {
     let sessions = get_recent_session_metrics(conn, game_id, Some(car_class), None)?;
 
     Ok(aggregate_metrics(&sessions)
@@ -300,7 +713,8 @@ fn calculate_profile_scores(sessions: &[RecentSessionMetrics]) -> (Option<i32>, 
     // skill score is the base score + 15 times the confidence-weighted score of all metrics
     // consistency score is the confidence-weighted score of only the metrics that are considered consistency metrics
     let skill_percentage = confidence_weighted_score(metrics.iter());
-    let skill_score = skill_percentage.map(|score| (BASE_OVERALL_SCORE + SKILL_SCORE_MULTIPLIER * score).round() as i32);
+    let skill_score = skill_percentage
+        .map(|score| (BASE_OVERALL_SCORE + SKILL_SCORE_MULTIPLIER * score).round() as i32);
     let consistency_score = confidence_weighted_score(
         metrics
             .iter()
@@ -314,7 +728,9 @@ fn calculate_profile_scores(sessions: &[RecentSessionMetrics]) -> (Option<i32>, 
 // calculate and return the confidence-weighted score for a set of metrics
 // `impl Iterator<Item = &'a AggregatedMetric>` means that the function accepts any iterator that yields references to AggregatedMetric,
 // allowing for flexibility in how the metrics are provided (e.g., from a vector, slice, or other collection)
-fn confidence_weighted_score<'a>(metrics: impl Iterator<Item = &'a AggregatedMetric>) -> Option<f64> {
+fn confidence_weighted_score<'a>(
+    metrics: impl Iterator<Item = &'a AggregatedMetric>,
+) -> Option<f64> {
     let (weighted_sum, weight_sum) = metrics.fold((0.0, 0.0), |totals, metric| {
         let confidence = f64::from(metric.confidence.clamp(0.0, 1.0));
         // accumulate the weighted score and the total weight
@@ -332,7 +748,10 @@ fn confidence_weighted_score<'a>(metrics: impl Iterator<Item = &'a AggregatedMet
 }
 
 // create and return the overall feedback in a grouped structure
-fn aggregate_overall_feedback(sessions: &[RecentSessionMetrics], feedback_detail_level: FeedbackDetailLevel) -> AnalysisFeedbackGroup {
+fn aggregate_overall_feedback(
+    sessions: &[RecentSessionMetrics],
+    feedback_detail_level: FeedbackDetailLevel,
+) -> AnalysisFeedbackGroup {
     // if there is not enough sessions to create overall feedback then return empty feedback
     if sessions.len() < MINIMUM_SESSION_COUNT {
         return empty_feedback_group();
@@ -471,7 +890,11 @@ fn aggregate_metrics(sessions: &[RecentSessionMetrics]) -> Vec<AggregatedMetric>
 }
 
 // create and return a feedback object based on the metric and the type of the feedback
-fn create_feedback_from_metric(metric: &AggregatedMetric, feedback_type: &str, message: String) -> AnalysisFeedback {
+fn create_feedback_from_metric(
+    metric: &AggregatedMetric,
+    feedback_type: &str,
+    message: String,
+) -> AnalysisFeedback {
     AnalysisFeedback {
         feedback_type: feedback_type.to_string(),
         message,
@@ -495,7 +918,10 @@ fn create_feedback_from_metric(metric: &AggregatedMetric, feedback_type: &str, m
 }
 
 // return a feedback message for a metric considered a strength
-fn create_strength_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+fn create_strength_message(
+    metric: &AggregatedMetric,
+    feedback_detail_level: FeedbackDetailLevel,
+) -> String {
     let metric_name = display_metric_name(&metric.name);
 
     match feedback_detail_level {
@@ -517,7 +943,10 @@ fn create_strength_message(metric: &AggregatedMetric, feedback_detail_level: Fee
 }
 
 // return a feedback message for a metric considered a weakness
-fn create_weakness_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+fn create_weakness_message(
+    metric: &AggregatedMetric,
+    feedback_detail_level: FeedbackDetailLevel,
+) -> String {
     let metric_name = display_metric_name(&metric.name);
 
     match feedback_detail_level {
@@ -539,7 +968,10 @@ fn create_weakness_message(metric: &AggregatedMetric, feedback_detail_level: Fee
 }
 
 // return a feedback message for a metric considered a tip
-fn create_tip_message(metric: &AggregatedMetric, feedback_detail_level: FeedbackDetailLevel) -> String {
+fn create_tip_message(
+    metric: &AggregatedMetric,
+    feedback_detail_level: FeedbackDetailLevel,
+) -> String {
     match feedback_detail_level {
         FeedbackDetailLevel::Brief => create_brief_tip_message(&metric.name),
         FeedbackDetailLevel::Balanced => create_balanced_tip_message(&metric.name),
@@ -602,7 +1034,11 @@ fn display_metric_name(metric_name: &str) -> String {
 }
 
 // returns true if there is an active training plan for the given game and car class
-pub(crate) fn is_active_plan_exists(conn: &Connection, game_id: &str, car_class: &str) -> Result<bool, String> {
+pub(crate) fn is_active_plan_exists(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+) -> Result<bool, String> {
     conn.query_row(
         "SELECT EXISTS(
             SELECT 1 FROM training_plans
@@ -697,7 +1133,10 @@ pub(crate) fn save_generated_training_plan(
 }
 
 // returns the status of the training plan with the given ID, or an error if it does not exist
-pub(crate) fn get_training_plan_status(conn: &Connection, training_plan_id: &str) -> Result<String, String> {
+pub(crate) fn get_training_plan_status(
+    conn: &Connection,
+    training_plan_id: &str,
+) -> Result<String, String> {
     conn.query_row(
         "SELECT status FROM training_plans WHERE id = ?1",
         [training_plan_id],
@@ -712,7 +1151,11 @@ pub(crate) fn get_training_plan_status(conn: &Connection, training_plan_id: &str
 }
 
 // sets the status of the training plan and its weeks to 'cancelled' and updates the last_updated_at and ended_at timestamps
-pub(crate) fn set_training_plan_cancelled(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+pub(crate) fn set_training_plan_cancelled(
+    conn: &Connection,
+    training_plan_id: &str,
+    current_time: &str,
+) -> Result<(), String> {
     conn.execute(
         "UPDATE training_plans
         SET status = 'cancelled', last_updated_at = ?2, ended_at = ?2
@@ -733,7 +1176,11 @@ pub(crate) fn set_training_plan_cancelled(conn: &Connection, training_plan_id: &
 }
 
 // marks the result of a finished training plan as seen
-pub(crate) fn set_training_plan_result_seen(conn: &Connection, training_plan_id: &str, current_time: &str) -> Result<(), String> {
+pub(crate) fn set_training_plan_result_seen(
+    conn: &Connection,
+    training_plan_id: &str,
+    current_time: &str,
+) -> Result<(), String> {
     conn.execute(
         "UPDATE training_plans
         SET is_result_seen = 1, last_updated_at = ?2
@@ -750,7 +1197,7 @@ pub(crate) fn get_next_pending_workout(
     conn: &Connection,
     game_id: &str,
     car_id: &str,
-    session_date: &str
+    session_date: &str,
 ) -> Result<Option<PendingWorkout>, String> {
     conn.query_row(
         "SELECT training_plans.id, training_weeks.id, workouts.id,
@@ -793,18 +1240,19 @@ pub(crate) fn complete_workout_and_update_progress(
     current_time: &str,
 ) -> Result<bool, String> {
     // update the given workout
-    let updated_workout_count = conn.execute(
-        "UPDATE workouts
+    let updated_workout_count = conn
+        .execute(
+            "UPDATE workouts
         SET status = 'finished', started_at = ?2, ended_at = ?3, last_updated_at = ?3
         WHERE id = ?1 AND training_week_id = ?4 AND status = 'not started'",
-        params![
-            workout.workout_id,
-            workout_started_at,
-            current_time,
-            workout.training_week_id,
-        ],
-    )
-    .map_err(|e| e.to_string())?;
+            params![
+                workout.workout_id,
+                workout_started_at,
+                current_time,
+                workout.training_week_id,
+            ],
+        )
+        .map_err(|e| e.to_string())?;
 
     // if no row was updated, it means the workout was not available for completion
     if updated_workout_count != 1 {
@@ -815,15 +1263,20 @@ pub(crate) fn complete_workout_and_update_progress(
     }
 
     // update the training week associated with the completed workout
-    let updated_week_count = conn.execute(
-        "UPDATE training_weeks
+    let updated_week_count = conn
+        .execute(
+            "UPDATE training_weeks
         SET status = CASE WHEN status = 'not started' THEN 'in progress' ELSE status END,
             started_at = CASE WHEN status = 'not started' THEN ?2 ELSE started_at END,
             last_updated_at = ?2
         WHERE id = ?1 AND training_id = ?3 AND status IN ('not started', 'in progress')",
-        params![workout.training_week_id, current_time, workout.training_plan_id],
-    )
-    .map_err(|e| e.to_string())?;
+            params![
+                workout.training_week_id,
+                current_time,
+                workout.training_plan_id
+            ],
+        )
+        .map_err(|e| e.to_string())?;
 
     // if no row was updated, it means the training week was not available for progress update
     if updated_week_count != 1 {
@@ -834,15 +1287,16 @@ pub(crate) fn complete_workout_and_update_progress(
     }
 
     // update the training plan associated with the completed workout
-    let updated_plan_count = conn.execute(
-        "UPDATE training_plans
+    let updated_plan_count = conn
+        .execute(
+            "UPDATE training_plans
         SET status = CASE WHEN status = 'not started' THEN 'in progress' ELSE status END,
             started_at = CASE WHEN status = 'not started' THEN ?2 ELSE started_at END,
             last_updated_at = ?2
         WHERE id = ?1 AND status IN ('not started', 'in progress')",
-        params![workout.training_plan_id, current_time],
-    )
-    .map_err(|e| e.to_string())?;
+            params![workout.training_plan_id, current_time],
+        )
+        .map_err(|e| e.to_string())?;
 
     // if no row was updated, it means the training plan was not available for progress update
     if updated_plan_count != 1 {
@@ -866,17 +1320,18 @@ pub(crate) fn complete_workout_and_update_progress(
     .map_err(|e| e.to_string())?;
 
     // mark the training plan as finished if all its training weeks are finished
-    let finished_plan_count = conn.execute(
-        "UPDATE training_plans
+    let finished_plan_count = conn
+        .execute(
+            "UPDATE training_plans
         SET status = 'finished', ended_at = ?2, last_updated_at = ?2
         WHERE id = ?1 AND status = 'in progress'
             AND NOT EXISTS (
                 SELECT 1 FROM training_weeks
                 WHERE training_id = ?1 AND status != 'finished'
             )",
-        params![workout.training_plan_id, current_time],
-    )
-    .map_err(|e| e.to_string())?;
+            params![workout.training_plan_id, current_time],
+        )
+        .map_err(|e| e.to_string())?;
 
     // return true if the training plan was marked as finished
     Ok(finished_plan_count == 1)
@@ -926,8 +1381,21 @@ pub(crate) fn set_training_plan_final_score(
 mod tests {
     use super::*;
     use crate::query::sessions::save_session;
-    use crate::query::test_support::{database_with_connection, make_training_plan, make_session, state_with_connection, make_training_week, make_workout};
+    use crate::query::test_support::{
+        database_with_connection, make_session, make_training_plan, make_training_week,
+        make_workout, state_with_connection,
+    };
     use crate::structs::AnalysisMetrics;
+
+    /** Creates a sample `ModelProvenance` instance. */
+    fn test_model_provenance() -> ModelProvenance {
+        ModelProvenance {
+            model_id: "model-1".into(),
+            model_revision: "revision-1".into(),
+            model_sha256: "model-1-sha256".into(),
+            quantization: "Q4_K_M".into(),
+        }
+    }
 
     /**
      * Creates an `AnalysisMetrics` instance with the specified parameters.
@@ -942,8 +1410,12 @@ mod tests {
      */
     fn make_metric(name: &str, value: i32, confidence: f32) -> AnalysisMetrics {
         AnalysisMetrics {
-            metrics_type: name.into(), value, raw_value: None, unit: None,
-            confidence, sample_count: 10,
+            metrics_type: name.into(),
+            value,
+            raw_value: None,
+            unit: None,
+            confidence,
+            sample_count: 10,
         }
     }
 
@@ -957,9 +1429,14 @@ mod tests {
      * A vector of `RecentSessionMetrics` instances with the specified metrics.
      */
     fn recent_metrics(values: &[(&str, i32, f32)]) -> Vec<RecentSessionMetrics> {
-        (0..3).map(|_| RecentSessionMetrics {
-            metrics: values.iter().map(|(name, score, confidence)| make_metric(name, *score, *confidence)).collect(),
-        }).collect()
+        (0..3)
+            .map(|_| RecentSessionMetrics {
+                metrics: values
+                    .iter()
+                    .map(|(name, score, confidence)| make_metric(name, *score, *confidence))
+                    .collect(),
+            })
+            .collect()
     }
 
     /**
@@ -971,8 +1448,14 @@ mod tests {
      */
     fn save_sessions_with_metrics(connection: &mut Connection, values: &[(&str, i32, f32)]) {
         for index in 0..3 {
-            let mut stored = make_session(&format!("session-{index}"), &format!("2026-01-0{}", index + 1));
-            stored.analysis_metrics = values.iter().map(|(name, score, confidence)| make_metric(name, *score, *confidence)).collect();
+            let mut stored = make_session(
+                &format!("session-{index}"),
+                &format!("2026-01-0{}", index + 1),
+            );
+            stored.analysis_metrics = values
+                .iter()
+                .map(|(name, score, confidence)| make_metric(name, *score, *confidence))
+                .collect();
 
             save_session(connection, stored).unwrap();
         }
@@ -986,9 +1469,19 @@ mod tests {
         let training_week = make_training_week("week-1", "plan-1");
         let training_workout = make_workout("workout-1", "week-1");
 
-        save_generated_training_plan(&connection, &training_plan, &[training_week], &[training_workout]).unwrap();
-        connection.execute_batch("INSERT INTO daily_challenges VALUES
-            ('challenge-1', 'Pace challenge', 'Complete laps', 'laps', 'layout-1', 10, 3, NULL);").unwrap();
+        save_generated_training_plan(
+            &connection,
+            &training_plan,
+            &[training_week],
+            &[training_workout],
+        )
+        .unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO daily_challenges VALUES
+            ('challenge-1', 'Pace challenge', 'Complete laps', 'laps', 'layout-1', 10, 3, NULL);",
+            )
+            .unwrap();
 
         let app_state = state_with_connection(connection);
 
@@ -1018,13 +1511,96 @@ mod tests {
     }
 
     #[test]
+    fn training_plan_ai_records_round_trip_and_reject_malformed_json() {
+        let connection = database_with_connection();
+        let plan = make_training_plan("plan-ai");
+        let model = test_model_provenance();
+
+        save_generated_training_plan(&connection, &plan, &[], &[]).unwrap();
+        save_pending_training_plan_ai_enhancement(
+            &connection,
+            "plan-ai",
+            "generation-1",
+            &model,
+            "training_plan.v1",
+            "non_thinking",
+            None,
+            "2026-01-01T00:00:00Z",
+        )
+        .unwrap();
+
+        let state = state_with_connection(connection);
+        let pending = get_training_plan_ai_enhancement(&state, "plan-ai".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(pending.status, TrainingPlanAiStatus::Pending);
+        assert_eq!(
+            get_all_training_plan_ai_enhancements(&state).unwrap().len(),
+            1
+        );
+        assert!(get_training_plan_ai_enhancement(&state, "missing".into())
+            .unwrap()
+            .is_none());
+
+        let stale_output = TrainingPlanAiOutput {
+            plan_name: "Stale".into(),
+            plan_description: "Must not be stored".into(),
+            weeks: vec![],
+        };
+        assert!(!complete_training_plan_ai_enhancement(
+            &state.db_connection.lock().unwrap(),
+            "plan-ai",
+            "stale-generation",
+            TrainingPlanAiCompletion {
+                output: &stale_output,
+                model: &model,
+                prompt_version: "training_plan.v1",
+                reasoning_mode: "non_thinking",
+                sampling_seed: None,
+                completed_at: "2026-01-01T00:00:01Z",
+                latency_ms: 1,
+                load_duration_ms: 0,
+                generation_duration_ms: 1,
+                prompt_tokens: 1,
+                completion_tokens: 1,
+            },
+        )
+        .unwrap());
+        assert_eq!(
+            get_training_plan_ai_enhancement(&state, "plan-ai".into())
+                .unwrap()
+                .unwrap()
+                .status,
+            TrainingPlanAiStatus::Pending
+        );
+
+        state
+            .db_connection
+            .lock()
+            .unwrap()
+            .execute(
+                "UPDATE training_plan_ai_enhancements
+                 SET status = 'completed', output_json = 'not-json'
+                 WHERE training_plan_id = 'plan-ai'",
+                [],
+            )
+            .unwrap();
+        assert!(get_training_plan_ai_enhancement(&state, "plan-ai".into())
+            .unwrap_err()
+            .contains("column 2"));
+    }
+
+    #[test]
     fn recent_metrics_and_overall_outputs_filter_sessions() {
         let mut connection = database_with_connection();
-        save_sessions_with_metrics(&mut connection, &[
-            ("pace consistency", 45, 0.9),
-            ("steering smoothness", 85, 0.8),
-            ("throttle smoothness", 70, 0.7),
-        ]);
+        save_sessions_with_metrics(
+            &mut connection,
+            &[
+                ("pace consistency", 45, 0.9),
+                ("steering smoothness", 85, 0.8),
+                ("throttle smoothness", 70, 0.7),
+            ],
+        );
 
         let mut excluded = make_session("excluded", "2026-01-04");
         excluded.car_id = "car-2".into();
@@ -1037,31 +1613,62 @@ mod tests {
         let gt3 = get_recent_session_metrics(&connection, "game-1", Some("GT3"), None).unwrap();
         assert_eq!(gt3.len(), 3);
 
-        let before = get_recent_session_metrics(&connection, "game-1", Some("GT3"), Some("2026-01-03")).unwrap();
+        let before =
+            get_recent_session_metrics(&connection, "game-1", Some("GT3"), Some("2026-01-03"))
+                .unwrap();
         assert_eq!(before.len(), 2);
-        assert!(get_recent_session_metrics(&connection, "other-game", None, None).unwrap().is_empty());
+        assert!(
+            get_recent_session_metrics(&connection, "other-game", None, None)
+                .unwrap()
+                .is_empty()
+        );
 
-        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        let options =
+            get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
         assert_eq!(options.len(), 1);
         assert_eq!(options[0].name, "pace consistency");
-        assert_eq!(get_aggregated_metric_score(&connection, "game-1", "GT3", "pace_consistency").unwrap(), Some(45));
-        assert_eq!(get_aggregated_metric_score(&connection, "game-1", "GT3", "unknown").unwrap(), None);
+        assert_eq!(
+            get_aggregated_metric_score(&connection, "game-1", "GT3", "pace_consistency").unwrap(),
+            Some(45)
+        );
+        assert_eq!(
+            get_aggregated_metric_score(&connection, "game-1", "GT3", "unknown").unwrap(),
+            None
+        );
 
         let state = state_with_connection(connection);
 
-        let brief = get_overall_feedbacks(&state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap();
+        let brief = get_overall_feedbacks(
+            &state,
+            "game-1".into(),
+            "GT3".into(),
+            FeedbackDetailLevel::Brief,
+        )
+        .unwrap();
         assert_eq!(brief.strengths.len(), 1);
         assert_eq!(brief.weaknesses.len(), 1);
         assert_eq!(brief.tips.len(), 2);
 
-        let detailed = get_overall_feedbacks(&state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Detailed).unwrap();
+        let detailed = get_overall_feedbacks(
+            &state,
+            "game-1".into(),
+            "GT3".into(),
+            FeedbackDetailLevel::Detailed,
+        )
+        .unwrap();
         assert!(detailed.strengths[0].message.contains("well-established"));
 
         let scores = get_overall_scores(&state, "game-1".into()).unwrap();
         assert!(scores.current_skill_score.is_some());
         assert!(scores.current_consistency_score.is_some());
         assert!(scores.previous_skill_score.is_some());
-        assert!(get_overall_feedbacks(&state, "game-1".into(), "unsupported".into(), FeedbackDetailLevel::Brief).is_err());
+        assert!(get_overall_feedbacks(
+            &state,
+            "game-1".into(),
+            "unsupported".into(),
+            FeedbackDetailLevel::Brief
+        )
+        .is_err());
     }
 
     #[test]
@@ -1069,16 +1676,48 @@ mod tests {
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("few", "2026-01-02")).unwrap();
 
-        assert!(get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap().is_empty());
-        assert!(get_overall_feedbacks(&state_with_connection(database_with_connection()), "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap().tips.is_empty());
+        assert!(
+            get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(get_overall_feedbacks(
+            &state_with_connection(database_with_connection()),
+            "game-1".into(),
+            "GT3".into(),
+            FeedbackDetailLevel::Brief
+        )
+        .unwrap()
+        .tips
+        .is_empty());
 
-        connection.execute("UPDATE sessions SET analysis_metrics = 'invalid' WHERE id = 'few'", []).unwrap();
-        assert!(get_recent_session_metrics(&connection, "game-1", None, None).unwrap_err().contains("few"));
+        connection
+            .execute(
+                "UPDATE sessions SET analysis_metrics = 'invalid' WHERE id = 'few'",
+                [],
+            )
+            .unwrap();
+        assert!(
+            get_recent_session_metrics(&connection, "game-1", None, None)
+                .unwrap_err()
+                .contains("few")
+        );
 
         let state = state_with_connection(Connection::open_in_memory().unwrap());
         assert!(get_overall_scores(&state, "game-1".into()).is_err());
-        assert!(get_training_plan_option_metrics(&Connection::open_in_memory().unwrap(), &"game-1".into(), "GT3").is_err());
-        assert!(get_aggregated_metric_score(&Connection::open_in_memory().unwrap(), "game-1", "GT3", "pace_consistency").is_err());
+        assert!(get_training_plan_option_metrics(
+            &Connection::open_in_memory().unwrap(),
+            &"game-1".into(),
+            "GT3"
+        )
+        .is_err());
+        assert!(get_aggregated_metric_score(
+            &Connection::open_in_memory().unwrap(),
+            "game-1",
+            "GT3",
+            "pace_consistency"
+        )
+        .is_err());
     }
 
     #[test]
@@ -1087,58 +1726,121 @@ mod tests {
             let mut connection = database_with_connection();
             save_sessions_with_metrics(&mut connection, &[("pace consistency", score, 1.0)]);
 
-            let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+            let options =
+                get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
             assert_eq!(options.len(), 1);
             assert_eq!(options[0].score, expected);
         }
 
-        let sessions = recent_metrics(&[("pace consistency", 30, 1.0), ("steering smoothness", 95, 1.0)]);
+        let sessions = recent_metrics(&[
+            ("pace consistency", 30, 1.0),
+            ("steering smoothness", 95, 1.0),
+        ]);
 
         let all = aggregate_metrics(&sessions);
         assert_eq!(all.len(), 2);
         assert_eq!(calculate_profile_scores(&sessions).1, Some(30));
         assert!(calculate_profile_scores(&[]).0.is_none());
-        assert_eq!(confidence_weighted_score(all.iter().filter(|metric| metric.score == 30)), Some(30.0));
-        assert_eq!(confidence_weighted_score([AggregatedMetric {
-            name: "no-confidence".into(), score: 50, confidence: 0.0, session_count: 3,
-        }].iter()), None);
+        assert_eq!(
+            confidence_weighted_score(all.iter().filter(|metric| metric.score == 30)),
+            Some(30.0)
+        );
+        assert_eq!(
+            confidence_weighted_score(
+                [AggregatedMetric {
+                    name: "no-confidence".into(),
+                    score: 50,
+                    confidence: 0.0,
+                    session_count: 3,
+                }]
+                .iter()
+            ),
+            None
+        );
 
         let balanced = aggregate_overall_feedback(&sessions, FeedbackDetailLevel::Balanced);
         assert_eq!(balanced.strengths.len(), 1);
         assert_eq!(balanced.weaknesses.len(), 1);
         assert_eq!(balanced.weaknesses[0].severity.as_deref(), Some("high"));
-        assert!(aggregate_overall_feedback(&[], FeedbackDetailLevel::Brief).tips.is_empty());
+        assert!(aggregate_overall_feedback(&[], FeedbackDetailLevel::Brief)
+            .tips
+            .is_empty());
 
-        let duplicate = RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0), make_metric("duplicate", 100, 1.0)] };
-        let repeated = vec![duplicate, RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0)] },
-            RecentSessionMetrics { metrics: vec![make_metric("duplicate", 10, 1.0)] }];
+        let duplicate = RecentSessionMetrics {
+            metrics: vec![
+                make_metric("duplicate", 10, 1.0),
+                make_metric("duplicate", 100, 1.0),
+            ],
+        };
+        let repeated = vec![
+            duplicate,
+            RecentSessionMetrics {
+                metrics: vec![make_metric("duplicate", 10, 1.0)],
+            },
+            RecentSessionMetrics {
+                metrics: vec![make_metric("duplicate", 10, 1.0)],
+            },
+        ];
 
         assert_eq!(aggregate_metrics(&repeated)[0].score, 10);
         assert!(aggregate_metrics(&recent_metrics(&[("zero", 80, 0.0)])).is_empty());
-        assert!(aggregate_metrics(&[RecentSessionMetrics { metrics: vec![make_metric("rare", 50, 1.0)] }]).is_empty());
+        assert!(aggregate_metrics(&[RecentSessionMetrics {
+            metrics: vec![make_metric("rare", 50, 1.0)]
+        }])
+        .is_empty());
     }
 
     #[test]
     fn feedback_messages_cover_all_detail_levels_and_coaching_variants() {
-        for name in ["steering smoothness", "throttle smoothness", "pace consistency",
-            "braking consistency", "racing line consistency", "other metric"] {
+        for name in [
+            "steering smoothness",
+            "throttle smoothness",
+            "pace consistency",
+            "braking consistency",
+            "racing line consistency",
+            "other metric",
+        ] {
             assert!(!create_brief_tip_message(name).is_empty());
             assert!(!create_balanced_tip_message(name).is_empty());
             assert!(!create_coaching_action(name, true).is_empty());
             assert!(!create_coaching_action(name, false).is_empty());
         }
 
-        let strong = AggregatedMetric { name: "pace consistency".into(), score: 88, confidence: 0.9, session_count: 3 };
-        let weak = AggregatedMetric { name: "pace consistency".into(), score: 55, confidence: 0.9, session_count: 3 };
+        let strong = AggregatedMetric {
+            name: "pace consistency".into(),
+            score: 88,
+            confidence: 0.9,
+            session_count: 3,
+        };
+        let weak = AggregatedMetric {
+            name: "pace consistency".into(),
+            score: 55,
+            confidence: 0.9,
+            session_count: 3,
+        };
 
-        for level in [FeedbackDetailLevel::Brief, FeedbackDetailLevel::Balanced, FeedbackDetailLevel::Detailed] {
+        for level in [
+            FeedbackDetailLevel::Brief,
+            FeedbackDetailLevel::Balanced,
+            FeedbackDetailLevel::Detailed,
+        ] {
             assert!(!create_strength_message(&strong, level).is_empty());
             assert!(!create_weakness_message(&weak, level).is_empty());
             assert!(!create_tip_message(&weak, level).is_empty());
         }
 
-        assert_eq!(create_feedback_from_metric(&weak, "weakness", "Improve".into()).severity.as_deref(), Some("medium"));
-        assert_eq!(create_feedback_from_metric(&strong, "strength", "Good".into()).severity.as_deref(), Some("low"));
+        assert_eq!(
+            create_feedback_from_metric(&weak, "weakness", "Improve".into())
+                .severity
+                .as_deref(),
+            Some("medium")
+        );
+        assert_eq!(
+            create_feedback_from_metric(&strong, "strength", "Good".into())
+                .severity
+                .as_deref(),
+            Some("low")
+        );
         assert_eq!(display_metric_name("pace consistency"), "Pace consistency");
         assert_eq!(display_metric_name(""), "");
     }
@@ -1150,30 +1852,80 @@ mod tests {
         let training_week = make_training_week("week-1", "plan-1");
         let training_workout = make_workout("workout-1", "week-1");
 
-        save_generated_training_plan(&connection, &training_plan, &[training_week], &[training_workout]).unwrap();
+        save_generated_training_plan(
+            &connection,
+            &training_plan,
+            &[training_week],
+            &[training_workout],
+        )
+        .unwrap();
 
         assert!(is_active_plan_exists(&connection, "game-1", "GT3").unwrap());
         assert!(!is_active_plan_exists(&connection, "game-1", "GT4").unwrap());
-        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "not started");
-        assert_eq!(get_training_plan_status(&connection, "missing").unwrap_err(), "Training plan 'missing' was not found");
-        assert!(get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().is_some());
-        assert!(get_next_pending_workout(&connection, "game-1", "car-2", "2026-01-02").unwrap().is_none());
+        assert_eq!(
+            get_training_plan_status(&connection, "plan-1").unwrap(),
+            "not started"
+        );
+        assert_eq!(
+            get_training_plan_status(&connection, "missing").unwrap_err(),
+            "Training plan 'missing' was not found"
+        );
+        assert!(
+            get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02")
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            get_next_pending_workout(&connection, "game-1", "car-2", "2026-01-02")
+                .unwrap()
+                .is_none()
+        );
 
-        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
+        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02")
+            .unwrap()
+            .unwrap();
         assert_eq!(pending.workout_id, "workout-1");
         assert_eq!(pending.duration, 20);
-        assert!(complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").unwrap());
-        assert!(complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").is_err());
-        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "finished");
+        assert!(complete_workout_and_update_progress(
+            &connection,
+            &pending,
+            "2026-01-02",
+            "2026-01-03"
+        )
+        .unwrap());
+        assert!(complete_workout_and_update_progress(
+            &connection,
+            &pending,
+            "2026-01-02",
+            "2026-01-03"
+        )
+        .is_err());
+        assert_eq!(
+            get_training_plan_status(&connection, "plan-1").unwrap(),
+            "finished"
+        );
         assert!(!is_active_plan_exists(&connection, "game-1", "GT3").unwrap());
-        assert_eq!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02").unwrap(), Some(("plan-1".into(), "pace_consistency".into())));
-        assert!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-04").unwrap().is_none());
+        assert_eq!(
+            get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02").unwrap(),
+            Some(("plan-1".into(), "pace_consistency".into()))
+        );
+        assert!(
+            get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-04")
+                .unwrap()
+                .is_none()
+        );
         assert!(set_training_plan_final_score(&connection, "plan-1", 77, "2026-01-04").unwrap());
         assert!(!set_training_plan_final_score(&connection, "plan-1", 80, "2026-01-05").unwrap());
-        assert!(get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02").unwrap().is_none());
+        assert!(
+            get_unscored_finished_plan(&connection, "game-1", "GT3", "2026-01-02")
+                .unwrap()
+                .is_none()
+        );
 
         set_training_plan_result_seen(&connection, "plan-1", "2026-01-05").unwrap();
-        assert!(get_all_training_plans(&state_with_connection(connection)).unwrap()[0].is_result_seen);
+        assert!(
+            get_all_training_plans(&state_with_connection(connection)).unwrap()[0].is_result_seen
+        );
     }
 
     #[test]
@@ -1185,18 +1937,48 @@ mod tests {
         second_week.week_number = 2;
         second_week.scheduled_start_date = "2026-01-08".into();
 
-        save_generated_training_plan(&connection, &training_plan, &[first_week, second_week],
-            &[make_workout("workout-1", "week-1"), make_workout("workout-2", "week-2")]).unwrap();
+        save_generated_training_plan(
+            &connection,
+            &training_plan,
+            &[first_week, second_week],
+            &[
+                make_workout("workout-1", "week-1"),
+                make_workout("workout-2", "week-2"),
+            ],
+        )
+        .unwrap();
 
-        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
-        assert!(!complete_workout_and_update_progress(&connection, &pending, "2026-01-02", "2026-01-03").unwrap());
+        let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02")
+            .unwrap()
+            .unwrap();
+        assert!(!complete_workout_and_update_progress(
+            &connection,
+            &pending,
+            "2026-01-02",
+            "2026-01-03"
+        )
+        .unwrap());
 
         set_training_plan_cancelled(&connection, "plan-1", "2026-01-04").unwrap();
-        assert_eq!(get_training_plan_status(&connection, "plan-1").unwrap(), "cancelled");
-        assert!(get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-10").unwrap().is_none());
+        assert_eq!(
+            get_training_plan_status(&connection, "plan-1").unwrap(),
+            "cancelled"
+        );
+        assert!(
+            get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-10")
+                .unwrap()
+                .is_none()
+        );
 
         let weeks = get_all_training_weeks(&state_with_connection(connection)).unwrap();
-        assert_eq!(weeks.iter().find(|week| week.id == "week-2").unwrap().status, "cancelled");
+        assert_eq!(
+            weeks
+                .iter()
+                .find(|week| week.id == "week-2")
+                .unwrap()
+                .status,
+            "cancelled"
+        );
     }
 
     #[test]
@@ -1222,29 +2004,53 @@ mod tests {
     #[test]
     fn training_options_rank_and_limit_multiple_candidates() {
         let mut connection = database_with_connection();
-        save_sessions_with_metrics(&mut connection, &[
-            ("braking consistency", 59, 1.0), ("pace consistency", 40, 1.0),
-            ("steering smoothness", 50, 1.0), ("throttle smoothness", 55, 1.0),
-            ("racing line consistency", 70, 1.0),
-        ]);
+        save_sessions_with_metrics(
+            &mut connection,
+            &[
+                ("braking consistency", 59, 1.0),
+                ("pace consistency", 40, 1.0),
+                ("steering smoothness", 50, 1.0),
+                ("throttle smoothness", 55, 1.0),
+                ("racing line consistency", 70, 1.0),
+            ],
+        );
 
-        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
-        assert_eq!(options.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(),
-            ["pace consistency", "steering smoothness", "throttle smoothness"]);
+        let options =
+            get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        assert_eq!(
+            options
+                .iter()
+                .map(|item| item.name.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "pace consistency",
+                "steering smoothness",
+                "throttle smoothness"
+            ]
+        );
 
         let mut connection = database_with_connection();
-        save_sessions_with_metrics(&mut connection, &[
-            ("pace consistency", 65, 1.0), ("braking consistency", 66, 1.0),
-            ("steering smoothness", 67, 1.0), ("throttle smoothness", 68, 1.0),
-            ("racing line consistency", 90, 1.0),
-        ]);
+        save_sessions_with_metrics(
+            &mut connection,
+            &[
+                ("pace consistency", 65, 1.0),
+                ("braking consistency", 66, 1.0),
+                ("steering smoothness", 67, 1.0),
+                ("throttle smoothness", 68, 1.0),
+                ("racing line consistency", 90, 1.0),
+            ],
+        );
 
-        let options = get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
+        let options =
+            get_training_plan_option_metrics(&connection, &"game-1".into(), "GT3").unwrap();
         assert_eq!(options.len(), 3);
         assert_eq!(options[0].name, "pace consistency");
         assert_eq!(options[2].name, "steering smoothness");
 
-        assert!(get_training_plan_option_metrics(&connection, &"game-1".into(), "invalid-class").is_err());
+        assert!(
+            get_training_plan_option_metrics(&connection, &"game-1".into(), "invalid-class")
+                .is_err()
+        );
     }
 
     #[test]
@@ -1258,16 +2064,34 @@ mod tests {
         assert_eq!(metrics[0].confidence, 1.0);
         assert_eq!(confidence_weighted_score(metrics.iter()), Some(100.0));
 
-        let mix = [AggregatedMetric { name: "a".into(), score: 20, confidence: 2.0, session_count: 3 },
-            AggregatedMetric { name: "b".into(), score: 80, confidence: -1.0, session_count: 3 }];
+        let mix = [
+            AggregatedMetric {
+                name: "a".into(),
+                score: 20,
+                confidence: 2.0,
+                session_count: 3,
+            },
+            AggregatedMetric {
+                name: "b".into(),
+                score: 80,
+                confidence: -1.0,
+                session_count: 3,
+            },
+        ];
         assert_eq!(confidence_weighted_score(mix.iter()), Some(20.0));
-        assert!(calculate_profile_scores(&recent_metrics(&[("zero", 50, 0.0)])).0.is_none());
+        assert!(
+            calculate_profile_scores(&recent_metrics(&[("zero", 50, 0.0)]))
+                .0
+                .is_none()
+        );
     }
 
     #[test]
     fn training_list_and_metric_queries_reject_invalid_row_types() {
         for (table, list_query) in [
-            ("training_plans", 0), ("training_weeks", 1), ("workouts", 2),
+            ("training_plans", 0),
+            ("training_weeks", 1),
+            ("workouts", 2),
             ("daily_challenges", 3),
         ] {
             let connection = database_with_connection();
@@ -1297,7 +2121,9 @@ mod tests {
 
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("bad", "2026-01-02")).unwrap();
-        connection.execute_batch("UPDATE sessions SET id = NULL WHERE id = 'bad';").unwrap();
+        connection
+            .execute_batch("UPDATE sessions SET id = NULL WHERE id = 'bad';")
+            .unwrap();
 
         assert!(get_recent_session_metrics(&connection, "game-1", None, None).is_err());
     }
@@ -1306,44 +2132,78 @@ mod tests {
     fn completion_reports_each_unavailable_progress_stage() {
         let make_pending = || {
             let connection = database_with_connection();
-            save_generated_training_plan(&connection, &make_training_plan("plan-1"),
-                &[make_training_week("week-1", "plan-1")], &[make_workout("workout-1", "week-1")]).unwrap();
-            let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02").unwrap().unwrap();
+            save_generated_training_plan(
+                &connection,
+                &make_training_plan("plan-1"),
+                &[make_training_week("week-1", "plan-1")],
+                &[make_workout("workout-1", "week-1")],
+            )
+            .unwrap();
+            let pending = get_next_pending_workout(&connection, "game-1", "car-1", "2026-01-02")
+                .unwrap()
+                .unwrap();
 
             (connection, pending)
         };
 
         let (connection, pending) = make_pending();
-        connection.execute_batch("UPDATE workouts SET status = 'finished';").unwrap();
-        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
-            .unwrap_err().contains("no longer available"));
+        connection
+            .execute_batch("UPDATE workouts SET status = 'finished';")
+            .unwrap();
+        assert!(
+            complete_workout_and_update_progress(&connection, &pending, "start", "end")
+                .unwrap_err()
+                .contains("no longer available")
+        );
 
         let (connection, pending) = make_pending();
-        connection.execute_batch("UPDATE training_weeks SET status = 'cancelled';").unwrap();
-        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
-            .unwrap_err().contains("no longer active"));
+        connection
+            .execute_batch("UPDATE training_weeks SET status = 'cancelled';")
+            .unwrap();
+        assert!(
+            complete_workout_and_update_progress(&connection, &pending, "start", "end")
+                .unwrap_err()
+                .contains("no longer active")
+        );
 
         let (connection, pending) = make_pending();
-        connection.execute_batch("UPDATE training_plans SET status = 'cancelled';").unwrap();
-        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end")
-            .unwrap_err().contains("no longer active"));
+        connection
+            .execute_batch("UPDATE training_plans SET status = 'cancelled';")
+            .unwrap();
+        assert!(
+            complete_workout_and_update_progress(&connection, &pending, "start", "end")
+                .unwrap_err()
+                .contains("no longer active")
+        );
 
         let (connection, pending) = make_pending();
         connection.execute_batch("DROP TABLE workouts;").unwrap();
-        assert!(complete_workout_and_update_progress(&connection, &pending, "start", "end").is_err());
+        assert!(
+            complete_workout_and_update_progress(&connection, &pending, "start", "end").is_err()
+        );
     }
 
     #[test]
     fn generated_plan_save_reports_week_and_workout_insert_errors() {
         let connection = database_with_connection();
         let duplicated_week = make_training_week("week-1", "plan-1");
-        assert!(save_generated_training_plan(&connection, &make_training_plan("plan-1"),
-            &[duplicated_week.clone(), duplicated_week], &[]).is_err());
+        assert!(save_generated_training_plan(
+            &connection,
+            &make_training_plan("plan-1"),
+            &[duplicated_week.clone(), duplicated_week],
+            &[]
+        )
+        .is_err());
 
         let connection = database_with_connection();
         let duplicated_workout = make_workout("workout-1", "week-1");
-        assert!(save_generated_training_plan(&connection, &make_training_plan("plan-1"),
-            &[make_training_week("week-1", "plan-1")], &[duplicated_workout.clone(), duplicated_workout]).is_err());
+        assert!(save_generated_training_plan(
+            &connection,
+            &make_training_plan("plan-1"),
+            &[make_training_week("week-1", "plan-1")],
+            &[duplicated_workout.clone(), duplicated_workout]
+        )
+        .is_err());
     }
 
     #[test]
@@ -1356,7 +2216,13 @@ mod tests {
         assert_eq!(scores.current_consistency_score, None);
         assert_eq!(scores.previous_consistency_score, None);
 
-        let feedback = get_overall_feedbacks(&app_state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Balanced).unwrap();
+        let feedback = get_overall_feedbacks(
+            &app_state,
+            "game-1".into(),
+            "GT3".into(),
+            FeedbackDetailLevel::Balanced,
+        )
+        .unwrap();
         assert!(feedback.strengths.is_empty());
         assert!(feedback.weaknesses.is_empty());
         assert!(feedback.tips.is_empty());
@@ -1366,7 +2232,19 @@ mod tests {
             panic!("poison database lock for training query tests");
         }));
 
-        assert_eq!(get_overall_scores(&app_state, "game-1".into()).unwrap_err(), "Database lock was poisoned");
-        assert_eq!(get_overall_feedbacks(&app_state, "game-1".into(), "GT3".into(), FeedbackDetailLevel::Brief).unwrap_err(), "Database lock was poisoned");
+        assert_eq!(
+            get_overall_scores(&app_state, "game-1".into()).unwrap_err(),
+            "Database lock was poisoned"
+        );
+        assert_eq!(
+            get_overall_feedbacks(
+                &app_state,
+                "game-1".into(),
+                "GT3".into(),
+                FeedbackDetailLevel::Brief
+            )
+            .unwrap_err(),
+            "Database lock was poisoned"
+        );
     }
 }

@@ -131,6 +131,16 @@ impl SessionRecorder {
     pub fn process(&mut self, frame: SourceFrame) -> Result<Option<Lap>, String> {
         // if the session identity has not been set, initialize it with the current frame's identity
         if self.identity.is_none() {
+            tracing::info!(
+                session_id = %self.session.id,
+                game = %frame.identity.game_abbreviation,
+                track = %frame.identity.track_abbreviation,
+                layout = %frame.identity.layout_name,
+                car_id = %frame.identity.car_id,
+                session_type = %frame.identity.session_type,
+                is_online = frame.identity.is_online,
+                "Telemetry recording identity detected"
+            );
             self.session.session_type = frame.identity.session_type.clone();
             self.session.is_online = frame.identity.is_online;
             self.identity = Some(frame.identity.clone());
@@ -198,8 +208,9 @@ impl SessionRecorder {
     pub fn finish(self) -> RecorderOutcome {
         // attempt to delete the active lap's telemetry file if it exists
         if let Err(error) = delete_file_if_exists(&self.active_lap.path) {
-            eprintln!(
-                "Failed to delete partial telemetry file '{}': {error}",
+            tracing::warn!(
+                error = %error,
+                "Failed to delete partial telemetry file '{}'",
                 self.active_lap.path.display()
             );
         }

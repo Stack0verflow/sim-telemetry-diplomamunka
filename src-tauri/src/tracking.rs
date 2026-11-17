@@ -53,8 +53,16 @@ pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_ga
             .map_err(|e| e.to_string())?;
 
         let detected_games = track_installed_games(&conn, auto_detect_games)?;
+        let detected_game_count = detected_games.len();
 
-        track_local_setups(&mut conn, detected_games)
+        track_local_setups(&mut conn, detected_games)?;
+
+        tracing::info!(
+            detected_game_count,
+            "Game and setup scan completed"
+        );
+
+        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -63,7 +71,7 @@ pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_ga
 pub fn track_installed_games(conn: &Connection, auto_detect_games: bool) -> Result<Vec<Game>, String> {
     // if auto-detect is disabled, return an empty vector
     if !auto_detect_games {
-        println!("Auto-detect is disabled, skipping game detection");
+        tracing::info!("Auto-detect is disabled, skipping game detection");
         return Ok(Vec::new());
     }
 
@@ -97,8 +105,6 @@ pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> R
         }
     }
 
-    //println!("full list of local setups: {:#?}", local_setups);
-
     for mut loc_setup in local_setups {
         // convert this ACC track id to the base track id, because we need the
         // track here, and does not care about the layout
@@ -130,7 +136,7 @@ pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> R
                     values: loc_setup.values,
                 };
 
-                println!(
+                tracing::info!(
                     "updated setup: {}, {}, {}",
                     setup.id, setup.name, setup.values_hash
                 );
@@ -158,7 +164,7 @@ pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> R
                     values: loc_setup.values,
                 };
 
-                println!(
+                tracing::info!(
                     "new setup: {}, {}, {}",
                     setup.id, setup.name, setup.values_hash
                 );

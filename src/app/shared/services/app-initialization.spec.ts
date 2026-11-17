@@ -12,12 +12,14 @@ import { SessionSynchronizationTriggers } from './session-synchronization-trigge
 import { SetupSynchronization } from './setup-synchronization';
 import { Startup } from './startup';
 import { SystemTray } from './system-tray';
+import { LocalModel } from './local-model';
 
 describe('AppInitialization', () => {
     let service: AppInitialization;
     let authService: jasmine.SpyObj<Auth>;
     let commonService: jasmine.SpyObj<Common>;
     let gameService: jasmine.SpyObj<Game>;
+    let localModelService: jasmine.SpyObj<LocalModel>;
     let sessionSynchronization: jasmine.SpyObj<SessionSynchronization>;
     let sessionSynchronizationTriggers: jasmine.SpyObj<SessionSynchronizationTriggers>;
     let setupSynchronization: jasmine.SpyObj<SetupSynchronization>;
@@ -44,6 +46,9 @@ describe('AppInitialization', () => {
         gameService = jasmine.createSpyObj<Game>('Game', [
             'initializeGameTracking',
         ]);
+        localModelService = jasmine.createSpyObj<LocalModel>('LocalModel', [
+            'configureRuntime',
+        ]);
         sessionSynchronization = jasmine.createSpyObj<SessionSynchronization>(
             'SessionSynchronization',
             ['synchronizeAll'],
@@ -67,6 +72,7 @@ describe('AppInitialization', () => {
 
         authService.me.and.returnValue(of(null));
         gameService.initializeGameTracking.and.resolveTo();
+        localModelService.configureRuntime.and.resolveTo({} as never);
         sessionSynchronization.synchronizeAll.and.resolveTo();
         sessionSynchronizationTriggers.initialize.and.resolveTo();
         setupSynchronization.synchronizeAll.and.resolveTo();
@@ -79,6 +85,7 @@ describe('AppInitialization', () => {
                 { provide: Auth, useValue: authService },
                 { provide: Common, useValue: commonService },
                 { provide: Game, useValue: gameService },
+                { provide: LocalModel, useValue: localModelService },
                 {
                     provide: SessionSynchronization,
                     useValue: sessionSynchronization,
@@ -180,6 +187,17 @@ describe('AppInitialization', () => {
 
         expect(setupSynchronization.synchronizeAll).not.toHaveBeenCalled();
         expect(sessionSynchronization.synchronizeAll).not.toHaveBeenCalled();
+    });
+
+    it('configures local AI with the stored hardware acceleration preference', async () => {
+        await service.initialize({
+            ...DEFAULT_USER_SETTINGS,
+            enable_hardware_acceleration: false,
+        });
+
+        expect(localModelService.configureRuntime).toHaveBeenCalledOnceWith(
+            false,
+        );
     });
 
     it('continues startup and releases the barrier after a task fails', async () => {

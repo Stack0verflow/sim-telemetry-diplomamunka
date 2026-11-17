@@ -1,0 +1,159 @@
+<div
+    class="resize-handle"
+    role="separator"
+    tabindex="0"
+    aria-label="Resize AI Chat panel"
+    aria-orientation="vertical"
+    [attr.aria-valuemin]="minimumPanelWidth()"
+    [attr.aria-valuemax]="maximumPanelWidth()"
+    [attr.aria-valuenow]="panelWidth()"
+    title="Drag left or right to resize"
+    (pointerdown)="startResize($event)"
+    (pointermove)="resize($event)"
+    (pointerup)="finishResize($event)"
+    (pointercancel)="finishResize($event)"
+    (keydown)="onResizeHandleKeydown($event)"
+></div>
+
+<aside id="ai-chat-panel" aria-label="AI Chat">
+    <header>
+        <h2 class="font-h3 text-no-margin">AI Chat</h2>
+        <div class="header-actions">
+            <button
+                mat-icon-button
+                type="button"
+                aria-label="Clear AI chat conversation"
+                title="Clear conversation"
+                [disabled]="chat.messages().length === 0 && !chat.isActive()"
+                (click)="clear()"
+            >
+                <mat-icon>delete_outline</mat-icon>
+            </button>
+            <button
+                mat-icon-button
+                type="button"
+                aria-label="Close AI chat"
+                title="Close chat"
+                (click)="chat.closePanel()"
+            >
+                <mat-icon>close</mat-icon>
+            </button>
+        </div>
+    </header>
+
+    <section
+        #messageLog
+        id="ai-chat-message-log"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+    >
+        @if (chat.messages().length === 0 && !chat.isActive()) {
+            <div class="empty-chat text-secondary">
+                <mat-icon>forum</mat-icon>
+                <p class="font-small text-center">
+                    Ask about your sessions, lap consistency, comparisons, or active training plans.
+                </p>
+            </div>
+        }
+
+        @for (message of chat.messages(); track message.id) {
+            <div
+                class="message"
+                [class.user-message]="message.role === 'user'"
+                [class.assistant-message]="message.role === 'assistant'"
+                [class.incomplete-message]="message.state !== 'complete'"
+            >
+                <span class="message-role font-label">
+                    {{ message.role === 'user' ? 'You' : 'AI Coach' }}
+                </span>
+                <p class="font-small">{{ message.content }}</p>
+                @if (message.state === 'failed') {
+                    <span class="message-state font-label">Not answered</span>
+                } @else if (message.state === 'cancelled') {
+                    <span class="message-state font-label">Cancelled</span>
+                }
+            </div>
+        }
+
+        @if (chat.streamingText()) {
+            <article class="message assistant-message streaming-message">
+                <span class="message-role font-label">AI Coach</span>
+                <p class="font-small">{{ chat.streamingText() }}</p>
+            </article>
+        }
+    </section>
+
+    @if (chat.isActive()) {
+        <div id="ai-chat-live-status" role="status" aria-live="polite">
+            <mat-spinner diameter="18" strokeWidth="3"></mat-spinner>
+            <span class="font-label">{{ statusText(chat.workflowStatus()) }}</span>
+        </div>
+    }
+
+    @if (chat.error(); as error) {
+        <div class="chat-error" role="alert">
+            <p class="font-label text-no-margin">{{ error.message }}</p>
+            @if (error.code === 'model_not_installed') {
+                <a routerLink="/settings" fragment="local-llm-model" (click)="chat.closePanel()">
+                    Install the local LLM model
+                </a>
+            }
+        </div>
+    }
+
+    <footer>
+        <div class="actions">
+            <mat-slide-toggle
+                id="ai-chat-thinking-toggle"
+                [checked]="chat.thinkingMode()"
+                [disabled]="chat.isActive()"
+                aria-describedby="ai-chat-thinking-description"
+                title="Uses additional reasoning for more precise answers, but responses take longer."
+                (change)="chat.setThinkingMode($event.checked)"
+            >
+                Thinking mode
+            </mat-slide-toggle>
+            @if (chat.isActive()) {
+                <button
+                    mat-raised-button
+                    type="button"
+                    class="stop-button"
+                    (click)="stop()"
+                >
+                    <mat-icon fontSet="material-icons-outlined">stop</mat-icon>
+                    Stop
+                </button>
+            } @else {
+                <button
+                    mat-raised-button
+                    type="button"
+                    class="send-button"
+                    [disabled]="!chat.draft().trim()"
+                    (click)="send()"
+                >
+                    <mat-icon>send</mat-icon>
+                    Send
+                </button>
+            }
+        </div>
+
+        <div class="composer">
+            <textarea
+                #messageInput
+                aria-label="Message AI Chat"
+                placeholder="Ask about your driving…"
+                maxlength="4000"
+                rows="3"
+                [value]="chat.draft()"
+                [readOnly]="chat.isActive()"
+                (input)="onInput($event)"
+                (keydown)="onComposerKeydown($event)"
+            ></textarea>
+        </div>
+        <span class="character-count font-label text-secondary">
+            {{ chat.draft().length }} / 4000
+        </span>
+    </footer>
+</aside>
+

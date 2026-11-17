@@ -12,12 +12,17 @@ import {
 } from '../../shared/interfaces/User';
 import { Car as CarService } from '../../shared/services/car';
 import { GeneratedTrainingPlan } from '../../shared/interfaces/TrainingPlan';
+import {
+    TrainingPlanAiEnhancement,
+    TrainingPlanAiStatusEvent,
+} from '../../shared/interfaces/TrainingPlanAiEnhancement';
 
 describe('Training', () => {
     let component: Training;
     let fixture: ComponentFixture<Training>;
     let trainingService: jasmine.SpyObj<TrainingService>;
     let settings: UserSettings;
+    let aiStatusHandler: ((event: TrainingPlanAiStatusEvent) => void) | null;
 
     const emptyFeedback: AnalysisFeedbackGroup = {
         strengths: [],
@@ -144,7 +149,50 @@ describe('Training', () => {
         ],
     };
 
+    const completedEnhancement: TrainingPlanAiEnhancement = {
+        training_plan_id: 'plan-a',
+        status: 'completed',
+        generation_id: 'generation-a',
+        runtime_request_id: 'request-a',
+        error: null,
+        output: {
+            plan_name: 'Personalized Steering Plan',
+            plan_description: 'A plan tailored to recent telemetry.',
+            weeks: [
+                {
+                    week_id: 'week-1',
+                    description: 'Build a repeatable steering rhythm.',
+                    objective: 'Complete five clean laps.',
+                    workouts: [
+                        {
+                            workout_id: 'workout-1',
+                            instructions: 'Use one smooth steering input.',
+                            success_criteria: 'Five laps without corrections.',
+                        },
+                    ],
+                },
+            ],
+        },
+        provenance: {
+            model_id: 'model-a',
+            model_revision: 'revision-a',
+            model_sha256: 'sha256-a',
+            quantization: 'Q4_K_M',
+            prompt_version: 'training_plan.v1',
+            reasoning_mode: 'non_thinking',
+            sampling_seed: null,
+            requested_at: '2026-08-31T12:00:00Z',
+            completed_at: '2026-08-31T12:00:02Z',
+            latency_ms: 2000,
+            load_duration_ms: 500,
+            generation_duration_ms: 1500,
+            prompt_tokens: 500,
+            completion_tokens: 200,
+        },
+    };
+
     beforeEach(async () => {
+        aiStatusHandler = null;
         const gameService = jasmine.createSpyObj<GameService>('Game', [
             'getAllGames',
         ]);
@@ -156,6 +204,9 @@ describe('Training', () => {
         ]);
         trainingService = jasmine.createSpyObj<TrainingService>('Training', [
             'getAllTrainingPlans',
+            'getAllTrainingPlanAiEnhancements',
+            'getTrainingPlanAiEnhancement',
+            'listenToTrainingPlanAiStatusChanges',
             'getAllTrainingWeeks',
             'getAllWorkouts',
             'getAllDailyChallenges',
@@ -192,6 +243,14 @@ describe('Training', () => {
             { game_id: 'game-b', car_id: 'car-b' },
         ] as never);
         trainingService.getAllTrainingPlans.and.resolveTo([]);
+        trainingService.getAllTrainingPlanAiEnhancements.and.resolveTo([]);
+        trainingService.getTrainingPlanAiEnhancement.and.resolveTo(null);
+        trainingService.listenToTrainingPlanAiStatusChanges.and.callFake(
+            async (handler) => {
+                aiStatusHandler = handler;
+                return () => undefined;
+            },
+        );
         trainingService.getAllTrainingWeeks.and.resolveTo([]);
         trainingService.getAllWorkouts.and.resolveTo([]);
         trainingService.getAllDailyChallenges.and.resolveTo([]);
@@ -254,11 +313,66 @@ describe('Training', () => {
         expect(component.workouts).toEqual(generatedPlan.workouts);
     });
 
+    it('overlays completed AI text without changing deterministic training rows', async () => {
+        trainingService.getAllTrainingPlans.and.resolveTo([
+            generatedPlan.training_plan,
+        ]);
+        trainingService.getAllTrainingWeeks.and.resolveTo(generatedPlan.weeks);
+        trainingService.getAllWorkouts.and.resolveTo(generatedPlan.workouts);
+        trainingService.getAllTrainingPlanAiEnhancements.and.resolveTo([
+            completedEnhancement,
+        ]);
+
+        await initializeComponent();
+        const progress = component.getCurrentTrainingProgress()!;
+
+        expect(progress.training_plan.name).toBe('Personalized Steering Plan');
+        expect(progress.training_week.description).toBe(
+            'Build a repeatable steering rhythm.',
+        );
+        expect(progress.training_week.ai_objective).toBe(
+            'Complete five clean laps.',
+        );
+        expect(progress.workouts[0].description).toBe(
+            'Use one smooth steering input.',
+        );
+        expect(progress.workouts[0].ai_success_criteria).toBe(
+            'Five laps without corrections.',
+        );
+        expect(component.trainingPlans[0].name).toBe(
+            'Steering Smoothness Performance Program',
+        );
+        expect(component.getDisplayedTrainingPlanAiStatus()).toBe('completed');
+
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('AI enhanced');
+    });
+
+    it('refreshes only the enhancement named by a status event', async () => {
+        await initializeComponent();
+        trainingService.getTrainingPlanAiEnhancement.and.resolveTo(
+            completedEnhancement,
+        );
+
+        aiStatusHandler?.({
+            training_plan_id: 'plan-a',
+            status: 'completed',
+        });
+        await fixture.whenStable();
+
+        expect(
+            trainingService.getTrainingPlanAiEnhancement,
+        ).toHaveBeenCalledOnceWith('plan-a');
+        expect(component.trainingPlanAiEnhancements).toEqual([
+            completedEnhancement,
+        ]);
+    });
+
     it('displays the first not-started week with ordered workouts', async () => {
         await initializeComponent();
         await component.generateTrainingPlan('steering_smoothness');
 
-        const progress = component.getCurrentTrainingProgress();
+        const progress = component.getCurrentTrainingProgress()!;
 
         expect(progress.training_plan.status).toBe('not started');
         expect(progress.training_week.id).toBe('week-1');
@@ -748,7 +862,7 @@ describe('Training', () => {
             generatedPlan.workouts[3],
         ];
 
-        const progress = component.getCurrentTrainingProgress();
+        const progress = component.getCurrentTrainingProgress()!;
 
         expect(progress.training_week.id).toBe('week-1');
         expect(progress.workouts.map((workout) => workout.id)).toEqual([
@@ -760,11 +874,7 @@ describe('Training', () => {
         component.trainingWeeks = [];
         component.workouts = [];
 
-        expect(component.getCurrentTrainingProgress()).toEqual({
-            training_plan: undefined,
-            training_week: undefined,
-            workouts: [],
-        } as never);
+        expect(component.getCurrentTrainingProgress()).toBeNull();
     });
 
     it('returns no finished review for incomplete selections or absent plans', async () => {
