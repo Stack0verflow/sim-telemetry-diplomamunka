@@ -58,6 +58,30 @@ const HEALTH_CHECK_OUTPUT_TOKENS: u32 = 16;
 const IDLE_UNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /** The timeout for the health check request. */
 const HEALTH_CHECK_TIMEOUT: Duration = Duration::from_secs(2 * 60);
+
+/** The pinned llama.cpp Rust binding version used by the production runtime. */
+#[cfg(feature = "thesis-eval")]
+const LLAMA_CPP_BINDING_VERSION: &str = "0.1.160";
+/** The number of recent tokens considered for repetition penalties. */
+const SAMPLING_PENALTY_LAST_N: i32 = 64;
+/** The multiplier applied to repeated tokens. */
+const SAMPLING_REPEAT_PENALTY: f32 = 1.0;
+/** The penalty applied according to token frequency. */
+const SAMPLING_FREQUENCY_PENALTY: f32 = 0.0;
+/** The penalty applied when a token is already present. */
+const SAMPLING_PRESENCE_PENALTY: f32 = 1.5;
+/** The maximum number of candidate tokens retained by top-k sampling. */
+const SAMPLING_TOP_K: i32 = 20;
+/** The minimum number of candidate tokens retained by top-p sampling. */
+const SAMPLING_MINIMUM_KEEP: usize = 1;
+/** The sampling temperature used for non-thinking requests. */
+const NON_THINKING_TEMPERATURE: f32 = 0.7;
+/** The cumulative probability threshold for non-thinking requests. */
+const NON_THINKING_TOP_P: f32 = 0.8;
+/** The sampling temperature used for thinking requests. */
+const THINKING_TEMPERATURE: f32 = 1.0;
+/** The cumulative probability threshold for thinking requests. */
+const THINKING_TOP_P: f32 = 0.95;
 /**
  * The Tauri event name emitted whenever runtime information changes,
  * e.g. when the model is loaded, unloaded, or encounters an error.
@@ -77,6 +101,34 @@ impl Default for LocalAiRuntimeConfig {
             idle_unload_timeout: IDLE_UNLOAD_TIMEOUT,
         }
     }
+}
+
+/** Returns the production runtime and sampling settings recorded by thesis runs. */
+#[cfg(feature = "thesis-eval")]
+pub(crate) fn evaluation_runtime_settings() -> Value {
+    serde_json::json!({
+        "context_size_tokens": CONTEXT_SIZE,
+        "batch_size_tokens": BATCH_SIZE,
+        "request_queue_capacity": REQUEST_QUEUE_CAPACITY,
+        "idle_unload_timeout_seconds": IDLE_UNLOAD_TIMEOUT.as_secs(),
+        "llama_cpp_binding_version": LLAMA_CPP_BINDING_VERSION,
+        "sampling": {
+            "grammar_constrained_greedy_prompt_versions": [
+                CHAT_TOOL_ROUTER_PROMPT_VERSION_V2,
+                CHAT_QUERY_PLANNER_PROMPT_VERSION_V2
+            ],
+            "penalty_last_n": SAMPLING_PENALTY_LAST_N,
+            "repeat_penalty": SAMPLING_REPEAT_PENALTY,
+            "frequency_penalty": SAMPLING_FREQUENCY_PENALTY,
+            "presence_penalty": SAMPLING_PRESENCE_PENALTY,
+            "top_k": SAMPLING_TOP_K,
+            "minimum_tokens_to_keep": SAMPLING_MINIMUM_KEEP,
+            "non_thinking_temperature": NON_THINKING_TEMPERATURE,
+            "non_thinking_top_p": NON_THINKING_TOP_P,
+            "thinking_temperature": THINKING_TEMPERATURE,
+            "thinking_top_p": THINKING_TOP_P
+        }
+    })
 }
 
 /**
@@ -2012,8 +2064,8 @@ fn create_sampler(
     // Higher top-p means more diversity in the generated text,
     // which means more lower-probability tokens will be considered during generation.
     let (temperature, top_p) = match request.reasoning_mode {
-        AiReasoningMode::Thinking => (1.0, 0.95),
-        AiReasoningMode::NonThinking => (0.7, 0.8),
+        AiReasoningMode::Thinking => (THINKING_TEMPERATURE, THINKING_TOP_P),
+        AiReasoningMode::NonThinking => (NON_THINKING_TEMPERATURE, NON_THINKING_TOP_P),
     };
 
     let mut samplers = Vec::new();
@@ -2037,10 +2089,16 @@ fn create_sampler(
             return Ok(LlamaSampler::chain(samplers, false));
         }
     }
-    samplers.push(LlamaSampler::penalties(model.n_vocab(), 64, 1.0, 0.0, 1.5));
+    samplers.push(LlamaSampler::penalties(
+        model.n_vocab(),
+        SAMPLING_PENALTY_LAST_N,
+        SAMPLING_REPEAT_PENALTY,
+        SAMPLING_FREQUENCY_PENALTY,
+        SAMPLING_PRESENCE_PENALTY,
+    ));
     // top-k sampling: consider only the top 20 tokens at each step
-    samplers.push(LlamaSampler::top_k(20));
-    samplers.push(LlamaSampler::top_p(top_p, 1));
+    samplers.push(LlamaSampler::top_k(SAMPLING_TOP_K));
+    samplers.push(LlamaSampler::top_p(top_p, SAMPLING_MINIMUM_KEEP));
     samplers.push(LlamaSampler::temp(temperature));
     let sampling_seed = request
         .execution

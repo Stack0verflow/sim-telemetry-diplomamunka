@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[cfg(feature = "thesis-eval")]
+mod artifacts;
+#[cfg(feature = "thesis-eval")]
 mod runner;
 #[cfg(feature = "thesis-eval")]
 pub use runner::run_cli;

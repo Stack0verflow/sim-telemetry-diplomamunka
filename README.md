@@ -20,6 +20,12 @@ Sim Telemetry
 `-- Testing: Jasmine/Karma, Python unittest and Cargo test
 ```
 
+## Thesis evaluation
+
+The thesis evaluation uses a frozen 100-case test set and synthetic fixtures to compare the supported local models through the same prompts, parsers and runtime used by the application. The feature-gated evaluation CLI creates an immutable timestamp-and-commit directory for each run, including reproducibility metadata and raw results that can later be scored and reviewed without changing user data.
+
+See the [thesis evaluation guide](evaluation/evaluation.md) for more info.
+
 ## Development tips
 
 ### Adding a telemetry source

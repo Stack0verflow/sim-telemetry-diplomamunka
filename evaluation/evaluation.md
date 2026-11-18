@@ -52,7 +52,7 @@ Validate all 100 requests without loading a model:
 pnpm cargo run --manifest-path src-tauri/Cargo.toml --features thesis-eval --bin model-eval -- \
   --models qwen3.5-2b-q4-k-m,qwen3.5-4b-q4-k-m,qwen3.5-9b-q4-k-m \
   --cases evaluation/cases/final-v1.json \
-  --output evaluation/runs/dry-run \
+  --output evaluation/runs \
   --dry-run
 ```
 
@@ -71,7 +71,20 @@ pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
   --features thesis-eval --bin model-eval -- \
   --models qwen3.5-2b-q4-k-m \
   --cases evaluation/cases/final-v1.json \
-  --output evaluation/runs/2b-initial
+  --output evaluation/runs
 ```
 
-The runner verifies the pinned filename and full SHA-256 before inference. `--attempts` defaults to one and accepts 1 through 10. The deterministic seed is derived from `case_id + attempt`, so a case uses the same seed for every selected model. Production greedy sampling remains greedy; stochastic requests receive the derived seed. The output file is `raw-results.jsonl`, and an existing file is never overwritten.
+The runner verifies the pinned filename and full SHA-256 before inference. `--attempts` defaults to one and accepts 1 through 10. The deterministic seed is derived from `case_id + attempt`, so a case uses the same seed for every selected model. Production greedy sampling remains greedy; stochastic requests receive the derived seed.
+
+For inference runs, `--output` identifies the run root rather than one specific run. The evaluator creates an immutable UTC timestamp-and-commit directory such as:
+
+```text
+evaluation/runs/20261118T143000Z-4a5e5b1ee290/
+  manifest.json
+  raw-results.jsonl
+  charts/
+```
+
+`manifest.json` records the full Git commit and dirty-worktree state, input checksums, UTC timestamps, host hardware, actual compute backend and device, production runtime and sampling settings, model provenance, prompt versions, all requested seeds and execution counts. It starts with `running`, becomes `completed` after all records are flushed, and becomes `failed` if the evaluator terminates with a handled error. A process interruption can leave it as `running`, making an incomplete run distinguishable from a completed one.
+
+The manifest also reserves the standard names for `automatic-scores.csv`, `blinded-outputs.csv`, `blind-map.json`, `human-ratings.csv`, `summary.csv` and `report.md`.

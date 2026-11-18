@@ -8,8 +8,8 @@ use std::{
 
 use serde::Serialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
+use super::artifacts::{deterministic_seed, sha256_bytes, RunArtifacts};
 use super::{
     EvaluationCase, EvaluationCaseSet, EvaluationCategory, EvaluationFixture, EvaluationFixtureSet,
 };
@@ -34,8 +34,6 @@ use crate::{
 };
 
 const DEFAULT_TIME_LOCAL: &str = "2026-09-15T18:30:00+02:00";
-/** The filename for storing raw evaluation results. */
-const RESULT_FILE_NAME: &str = "raw-results.jsonl";
 
 #[derive(Debug)]
 struct CliConfig {
@@ -43,7 +41,7 @@ struct CliConfig {
     model_paths: HashMap<String, PathBuf>,
     cases_path: PathBuf,
     fixtures_path: PathBuf,
-    output_directory: PathBuf,
+    output_root: PathBuf,
     attempts: u32,
     hardware_acceleration: bool,
     dry_run: bool,
@@ -57,7 +55,7 @@ impl CliConfig {
         let mut model_paths = HashMap::new();
         let mut cases_path = None;
         let mut fixtures_path = None;
-        let mut output_directory = None;
+        let mut output_root = None;
         let mut attempts = 1_u32;
         let mut hardware_acceleration = true;
         let mut dry_run = false;
@@ -117,7 +115,7 @@ impl CliConfig {
                     fixtures_path = Some(PathBuf::from(next_value(&mut arguments, "--fixtures")?));
                 }
                 "--output" => {
-                    output_directory = Some(PathBuf::from(next_value(&mut arguments, "--output")?));
+                    output_root = Some(PathBuf::from(next_value(&mut arguments, "--output")?));
                 }
                 "--attempts" => {
                     let value = next_value(&mut arguments, "--attempts")?;
@@ -146,8 +144,7 @@ impl CliConfig {
 
         let model_ids = model_ids.ok_or_else(|| "--models is required".to_string())?;
         let cases_path = cases_path.ok_or_else(|| "--cases is required".to_string())?;
-        let output_directory =
-            output_directory.ok_or_else(|| "--output is required".to_string())?;
+        let output_root = output_root.ok_or_else(|| "--output is required".to_string())?;
         let fixtures_path = fixtures_path.unwrap_or_else(|| {
             cases_path
                 .parent()
@@ -179,7 +176,7 @@ impl CliConfig {
             model_paths,
             cases_path,
             fixtures_path,
-            output_directory,
+            output_root,
             attempts,
             hardware_acceleration,
             dry_run,
@@ -188,10 +185,11 @@ impl CliConfig {
 }
 
 fn usage() -> &'static str {
-    "Usage: model-eval --models ID[,ID...] --cases PATH --output DIRECTORY [options]\n\
+    "Usage: model-eval --models ID[,ID...] --cases PATH --output RUN_ROOT [options]\n\
 Options:\n\
   --fixtures PATH                 Frozen fixture file (defaults beside the case set)\n\
   --model-path ID=PATH            Explicit GGUF path; repeat for multiple models\n\
+  --output RUN_ROOT               Parent for immutable timestamp-and-commit run directories\n\
   --attempts 1..10                Attempts per case and model (default: 1)\n\
   --hardware-acceleration BOOL    Enable Vulkan/Metal with CPU fallback (default: true)\n\
   --dry-run                       Validate inputs and build every production prompt without inference\n\
@@ -340,8 +338,10 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
     let Some(config) = CliConfig::parse(arguments)? else {
         return Ok(());
     };
-    let case_set: EvaluationCaseSet = read_json(&config.cases_path, "case set")?;
-    let fixture_set: EvaluationFixtureSet = read_json(&config.fixtures_path, "fixture set")?;
+    let (case_set, case_set_sha256): (EvaluationCaseSet, _) =
+        read_json(&config.cases_path, "case set")?;
+    let (fixture_set, fixture_set_sha256): (EvaluationFixtureSet, _) =
+        read_json(&config.fixtures_path, "fixture set")?;
     validate_loaded_data(&case_set, &fixture_set)?;
     let fixtures = fixture_set
         .fixtures
@@ -364,91 +364,148 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
     }
 
     let model_paths = resolve_model_paths(&config)?;
-    fs::create_dir_all(&config.output_directory).map_err(|error| {
-        format!(
-            "failed to create output directory '{}': {error}",
-            config.output_directory.display()
-        )
-    })?;
-    let result_path = config.output_directory.join(RESULT_FILE_NAME);
+    let models = config
+        .model_ids
+        .iter()
+        .map(|model_id| model_by_id(model_id).expect("model IDs were validated"))
+        .collect::<Vec<_>>();
+    let mut artifacts = RunArtifacts::create(
+        &config.output_root,
+        &config.cases_path,
+        &case_set,
+        &case_set_sha256,
+        &config.fixtures_path,
+        &fixture_set,
+        &fixture_set_sha256,
+        &models,
+        config.attempts,
+        config.hardware_acceleration,
+    )?;
+    let result_path = artifacts.raw_results_path();
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&result_path)
         .map_err(|error| {
             format!(
-                "failed to create '{}'; use a new output directory: {error}",
+                "failed to create raw results '{}': {error}",
                 result_path.display()
             )
-        })?;
+        });
+    let file = match file {
+        Ok(file) => file,
+        Err(error) => {
+            let _ = artifacts.fail(0, 0, 0, &error);
+            return Err(error);
+        }
+    };
     let mut writer = BufWriter::new(file);
-    let async_runtime = tokio::runtime::Runtime::new()
-        .map_err(|error| format!("failed to create async runtime: {error}"))?;
+    let async_runtime = match tokio::runtime::Runtime::new()
+        .map_err(|error| format!("failed to create async runtime: {error}"))
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            let _ = artifacts.fail(0, 0, 0, &error);
+            return Err(error);
+        }
+    };
     let mut completed = 0_usize;
     let mut failed = 0_usize;
+    let mut records_written = 0_usize;
 
-    for model_id in &config.model_ids {
-        let model = model_by_id(model_id).expect("model IDs were validated");
-        let model_path = model_paths[model_id].clone();
-        let identity = SelectedModelIdentity {
-            model_id: model.id.to_string(),
-            model_revision: model.source_revision.to_string(),
-            model_sha256: model.sha256.to_string(),
-            quantization: model.quantization.to_string(),
-            model_path,
-        };
-        let provenance = identity.provenance();
-        let runtime = LocalAiState::new_for_evaluation(identity, config.hardware_acceleration)?;
-        println!(
-            "Evaluating {} with {} cases",
-            model.display_name,
-            case_set.cases.len()
-        );
+    let evaluation_result = (|| -> Result<(), String> {
+        for model_id in &config.model_ids {
+            let model = model_by_id(model_id).expect("model IDs were validated");
+            let model_path = model_paths[model_id].clone();
+            let identity = SelectedModelIdentity {
+                model_id: model.id.to_string(),
+                model_revision: model.source_revision.to_string(),
+                model_sha256: model.sha256.to_string(),
+                quantization: model.quantization.to_string(),
+                model_path,
+            };
+            let provenance = identity.provenance();
+            let runtime = LocalAiState::new_for_evaluation(identity, config.hardware_acceleration)?;
+            println!(
+                "Evaluating {} with {} cases",
+                model.display_name,
+                case_set.cases.len()
+            );
 
-        for case in &case_set.cases {
-            let fixture = fixtures[case.fixture_id.as_str()];
-            for attempt in 1..=config.attempts {
-                let seed = deterministic_seed(&case.id, attempt);
-                let (request, parser) = build_case_request(case, fixture)?;
-                let record = match runtime.submit(request.bind(provenance.clone(), Some(seed))) {
-                    Ok(handle) => match async_runtime.block_on(handle.result()) {
-                        Ok(result) => {
-                            let parsed = parse_case_output(parser, &result.text);
-                            if parsed.is_ok() {
-                                completed += 1;
-                            } else {
-                                failed += 1;
+            for case in &case_set.cases {
+                let fixture = fixtures[case.fixture_id.as_str()];
+                for attempt in 1..=config.attempts {
+                    let seed = deterministic_seed(&case.id, attempt);
+                    let (request, parser) = build_case_request(case, fixture)?;
+                    let record = match runtime.submit(request.bind(provenance.clone(), Some(seed)))
+                    {
+                        Ok(handle) => match async_runtime.block_on(handle.result()) {
+                            Ok(result) => {
+                                artifacts.record_compute(
+                                    model.id,
+                                    Some(result.compute_backend),
+                                    result.compute_device.as_deref(),
+                                );
+                                let parsed = parse_case_output(parser, &result.text);
+                                if parsed.is_ok() {
+                                    completed += 1;
+                                } else {
+                                    failed += 1;
+                                }
+                                EvaluationResultRecord::completed(
+                                    case, model, attempt, seed, result, parsed,
+                                )
                             }
-                            EvaluationResultRecord::completed(
-                                case, model, attempt, seed, result, parsed,
-                            )
-                        }
+                            Err(error) => {
+                                failed += 1;
+                                EvaluationResultRecord::failed(case, model, attempt, seed, error)
+                            }
+                        },
                         Err(error) => {
                             failed += 1;
                             EvaluationResultRecord::failed(case, model, attempt, seed, error)
                         }
-                    },
-                    Err(error) => {
-                        failed += 1;
-                        EvaluationResultRecord::failed(case, model, attempt, seed, error)
-                    }
-                };
-                serde_json::to_writer(&mut writer, &record)
-                    .map_err(|error| format!("failed to serialize a result: {error}"))?;
-                writer
-                    .write_all(b"\n")
-                    .map_err(|error| format!("failed to write a result: {error}"))?;
-                writer
-                    .flush()
-                    .map_err(|error| format!("failed to flush results: {error}"))?;
+                    };
+                    serde_json::to_writer(&mut writer, &record)
+                        .map_err(|error| format!("failed to serialize a result: {error}"))?;
+                    writer
+                        .write_all(b"\n")
+                        .map_err(|error| format!("failed to write a result: {error}"))?;
+                    writer
+                        .flush()
+                        .map_err(|error| format!("failed to flush results: {error}"))?;
+                    records_written += 1;
+                }
             }
+            let runtime_info = runtime.runtime_info();
+            artifacts.record_compute(
+                model.id,
+                runtime_info.compute_backend,
+                runtime_info.compute_device.as_deref(),
+            );
+            drop(runtime);
         }
-        drop(runtime);
+        writer
+            .get_ref()
+            .sync_all()
+            .map_err(|error| format!("failed to synchronize raw results: {error}"))?;
+
+        Ok(())
+    })();
+
+    if let Err(error) = evaluation_result {
+        if let Err(manifest_error) = artifacts.fail(records_written, completed, failed, &error) {
+            return Err(format!(
+                "{error}; additionally failed to finalize the run manifest: {manifest_error}"
+            ));
+        }
+        return Err(error);
     }
+    artifacts.complete(records_written, completed, failed)?;
 
     println!(
-        "Evaluation finished: {completed} completed, {failed} failed, results: {}",
-        result_path.display()
+        "Evaluation finished: {completed} completed, {failed} failed, run: {}",
+        artifacts.directory().display()
     );
 
     Ok(())
@@ -460,12 +517,21 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
  * # Parameters
  * - `path`: The path to the JSON file.
  * - `label`: A label used to describe the content being read.
+ *
+ * # Returns
+ * A tuple containing the deserialized object and its SHA-256 checksum as a hexadecimal string.
  */
-fn read_json<T: serde::de::DeserializeOwned>(path: &Path, label: &str) -> Result<T, String> {
+fn read_json<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    label: &str,
+) -> Result<(T, String), String> {
     let content = fs::read_to_string(path)
         .map_err(|error| format!("failed to read {label} '{}': {error}", path.display()))?;
-    serde_json::from_str(&content)
-        .map_err(|error| format!("invalid {label} '{}': {error}", path.display()))
+    let checksum = sha256_bytes(content.as_bytes());
+    let parsed = serde_json::from_str(&content)
+        .map_err(|error| format!("invalid {label} '{}': {error}", path.display()))?;
+
+    Ok((parsed, checksum))
 }
 
 /** Validates the loaded evaluation case set and fixture set. */
@@ -603,12 +669,6 @@ fn model_path_environment_variable(model_id: &str) -> Option<&'static str> {
         "qwen3.5-9b-q4-k-m" => Some("SIM_TELEMETRY_MODEL_9B_PATH"),
         _ => None,
     }
-}
-
-/** Generates a deterministic seed based on the case ID and attempt number. */
-fn deterministic_seed(case_id: &str, attempt: u32) -> u32 {
-    let digest = Sha256::digest(format!("{case_id}:{attempt}"));
-    u32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]])
 }
 
 /** Builds an AI generation request and its corresponding result parser for the given evaluation case and fixture. */
@@ -847,19 +907,6 @@ fn engine_error(error: AiEngineError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn deterministic_seed_is_stable_across_models_and_varies_by_attempt() {
-        assert_eq!(deterministic_seed("grounded-001", 1), 73_530_241);
-        assert_eq!(
-            deterministic_seed("grounded-001", 1),
-            deterministic_seed("grounded-001", 1)
-        );
-        assert_ne!(
-            deterministic_seed("grounded-001", 1),
-            deterministic_seed("grounded-001", 2)
-        );
-    }
 
     #[test]
     fn cli_parses_the_documented_shape_and_rejects_duplicates() {
