@@ -908,6 +908,16 @@ fn validate_query(
     Ok(())
 }
 
+/** Validates an evaluation query with the same dataset rules used at runtime. */
+#[cfg(feature = "thesis-eval")]
+pub(crate) fn validate_evaluation_query(
+    dataset: ChatDatasetV2,
+    query: &ChatStructuredQueryV2,
+) -> Result<(), String> {
+    validate_query(definition(dataset), query)
+        .map_err(|error| format!("{}: {}", error.code, error.message))
+}
+
 /** Validates that the specified fields exist in the dataset definition. */
 fn validate_fields(def: DatasetDefinition, values: &[String]) -> Result<(), AiDataError> {
     if let Some(value) = values

@@ -8,8 +8,10 @@ use std::{
 
 use serde::Serialize;
 use serde_json::{json, Value};
+use sysinfo::{get_current_pid, System};
 
 use super::artifacts::{deterministic_seed, sha256_bytes, RunArtifacts};
+use super::scoring;
 use super::{
     EvaluationCase, EvaluationCaseSet, EvaluationCategory, EvaluationFixture, EvaluationFixtureSet,
 };
@@ -186,6 +188,7 @@ impl CliConfig {
 
 fn usage() -> &'static str {
     "Usage: model-eval --models ID[,ID...] --cases PATH --output RUN_ROOT [options]\n\
+       model-eval --finalize-ratings RUN_DIRECTORY\n\
 Options:\n\
   --fixtures PATH                 Frozen fixture file (defaults beside the case set)\n\
   --model-path ID=PATH            Explicit GGUF path; repeat for multiple models\n\
@@ -193,6 +196,7 @@ Options:\n\
   --attempts 1..10                Attempts per case and model (default: 1)\n\
   --hardware-acceleration BOOL    Enable Vulkan/Metal with CPU fallback (default: true)\n\
   --dry-run                       Validate inputs and build every production prompt without inference\n\
+  --finalize-ratings DIRECTORY    Validate ratings, unblind them and calculate rater agreement\n\
 Model paths may instead use SIM_TELEMETRY_MODEL_2B_PATH, _4B_PATH and _9B_PATH."
 }
 
@@ -232,10 +236,12 @@ struct EvaluationResultRecord {
     generation_duration_ms: Option<u64>,
     prompt_tokens: Option<u32>,
     completion_tokens: Option<u32>,
+    maximum_output_tokens: Option<u32>,
     tokens_per_second: Option<f64>,
     compute_backend: Option<crate::local_ai::LocalAiComputeBackend>,
     compute_device: Option<String>,
     cold_start: Option<bool>,
+    process_memory_bytes: Option<u64>,
 }
 
 impl EvaluationResultRecord {
@@ -272,10 +278,12 @@ impl EvaluationResultRecord {
             generation_duration_ms: None,
             prompt_tokens: None,
             completion_tokens: None,
+            maximum_output_tokens: None,
             tokens_per_second: None,
             compute_backend: None,
             compute_device: None,
             cold_start: None,
+            process_memory_bytes: None,
         }
     }
 
@@ -317,10 +325,12 @@ impl EvaluationResultRecord {
             generation_duration_ms: Some(result.generation_duration_ms),
             prompt_tokens: Some(result.prompt_tokens),
             completion_tokens: Some(result.completion_tokens),
+            maximum_output_tokens: None,
             tokens_per_second: Some(result.tokens_per_second),
             compute_backend: Some(result.compute_backend),
             compute_device: result.compute_device,
             cold_start: Some(result.cold_start),
+            process_memory_bytes: None,
         }
     }
 }
@@ -335,6 +345,22 @@ impl EvaluationResultRecord {
  * `Ok(())` if the evaluation completed successfully, or the error which occurred during the evaluation.
  */
 pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), String> {
+    let arguments = arguments.into_iter().collect::<Vec<_>>();
+    if arguments.first().and_then(|argument| argument.to_str()) == Some("--finalize-ratings") {
+        if arguments.len() != 2 {
+            return Err("--finalize-ratings requires exactly one RUN_DIRECTORY".to_string());
+        }
+        let run_directory = PathBuf::from(&arguments[1]);
+        scoring::finalize_human_ratings(&run_directory)?;
+        println!(
+            "Human ratings finalized: {}",
+            run_directory
+                .join(scoring::HUMAN_SCORES_FILE_NAME)
+                .display()
+        );
+        return Ok(());
+    }
+
     let Some(config) = CliConfig::parse(arguments)? else {
         return Ok(());
     };
@@ -437,7 +463,9 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
                 for attempt in 1..=config.attempts {
                     let seed = deterministic_seed(&case.id, attempt);
                     let (request, parser) = build_case_request(case, fixture)?;
-                    let record = match runtime.submit(request.bind(provenance.clone(), Some(seed)))
+                    let maximum_output_tokens = request.maximum_output_tokens();
+                    let mut record = match runtime
+                        .submit(request.bind(provenance.clone(), Some(seed)))
                     {
                         Ok(handle) => match async_runtime.block_on(handle.result()) {
                             Ok(result) => {
@@ -466,6 +494,8 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
                             EvaluationResultRecord::failed(case, model, attempt, seed, error)
                         }
                     };
+                    record.maximum_output_tokens = Some(maximum_output_tokens);
+                    record.process_memory_bytes = current_process_memory_bytes();
                     serde_json::to_writer(&mut writer, &record)
                         .map_err(|error| format!("failed to serialize a result: {error}"))?;
                     writer
@@ -489,6 +519,9 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
             .get_ref()
             .sync_all()
             .map_err(|error| format!("failed to synchronize raw results: {error}"))?;
+        let scoring_files =
+            scoring::generate_scoring_artifacts(artifacts.directory(), &case_set, &fixture_set)?;
+        artifacts.record_scoring_artifacts(&scoring_files)?;
 
         Ok(())
     })();
@@ -504,11 +537,18 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
     artifacts.complete(records_written, completed, failed)?;
 
     println!(
-        "Evaluation finished: {completed} completed, {failed} failed, run: {}",
+        "Evaluation and automatic scoring finished: {completed} completed, {failed} failed, run: {}",
         artifacts.directory().display()
     );
 
     Ok(())
+}
+
+/** Returns the current process resident memory in bytes when the host exposes it. */
+fn current_process_memory_bytes() -> Option<u64> {
+    let pid = get_current_pid().ok()?;
+    let system = System::new_all();
+    system.process(pid).map(|process| process.memory())
 }
 
 /**

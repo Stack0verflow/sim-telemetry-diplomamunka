@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
@@ -12,7 +12,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sysinfo::System;
 
-use super::{EvaluationCaseSet, EvaluationFixtureSet};
+use super::{
+    scoring::{
+        AUTOMATIC_SCORES_FILE_NAME, BLINDED_OUTPUTS_FILE_NAME, BLIND_MAP_FILE_NAME,
+        HUMAN_RATINGS_FILE_NAME, HUMAN_SCORES_FILE_NAME, SUMMARY_FILE_NAME,
+    },
+    EvaluationCaseSet, EvaluationFixtureSet,
+};
 use crate::{
     local_ai::{
         evaluation_runtime_settings,
@@ -30,16 +36,6 @@ use crate::{
 pub(super) const RAW_RESULTS_FILE_NAME: &str = "raw-results.jsonl";
 /** The filename for storing the run manifest. */
 const MANIFEST_FILE_NAME: &str = "manifest.json";
-/** The filename for storing automatic evaluation scores. */
-const AUTOMATIC_SCORES_FILE_NAME: &str = "automatic-scores.csv";
-/** The filename for storing model-blinded outputs. */
-const BLINDED_OUTPUTS_FILE_NAME: &str = "blinded-outputs.csv";
-/** The filename for storing the private model-to-blind-ID mapping. */
-const BLIND_MAP_FILE_NAME: &str = "blind-map.json";
-/** The filename for storing human evaluation ratings. */
-const HUMAN_RATINGS_FILE_NAME: &str = "human-ratings.csv";
-/** The filename for storing aggregated evaluation results. */
-const SUMMARY_FILE_NAME: &str = "summary.csv";
 /** The filename for storing the generated evaluation report. */
 const REPORT_FILE_NAME: &str = "report.md";
 /** The relative directory for storing generated charts. */
@@ -168,10 +164,12 @@ struct ArtifactManifest {
     blinded_outputs: &'static str,
     blind_map: &'static str,
     human_ratings: &'static str,
+    human_scores: &'static str,
     summary: &'static str,
     report: &'static str,
     charts: &'static str,
-    derived_artifacts_status: &'static str,
+    derived_artifacts_status: String,
+    derived_artifacts_sha256: BTreeMap<String, String>,
 }
 
 /** Manages the immutable directory and manifest for one run. */
@@ -282,10 +280,12 @@ impl RunArtifacts {
                 blinded_outputs: BLINDED_OUTPUTS_FILE_NAME,
                 blind_map: BLIND_MAP_FILE_NAME,
                 human_ratings: HUMAN_RATINGS_FILE_NAME,
+                human_scores: HUMAN_SCORES_FILE_NAME,
                 summary: SUMMARY_FILE_NAME,
                 report: REPORT_FILE_NAME,
                 charts: CHARTS_DIRECTORY_PATH,
-                derived_artifacts_status: "unknown",
+                derived_artifacts_status: "pending".to_string(),
+                derived_artifacts_sha256: BTreeMap::new(),
             },
             failure: None,
         };
@@ -332,6 +332,20 @@ impl RunArtifacts {
         if let Some(device) = device.filter(|device| !device.trim().is_empty()) {
             compute.devices.insert(device.to_string());
         }
+    }
+
+    /** Records the generated artifacts and their checksums. */
+    pub(super) fn record_scoring_artifacts(&mut self, file_names: &[&str]) -> Result<(), String> {
+        let checksums = file_names
+            .iter()
+            .map(|file_name| {
+                sha256_file(&self.directory.join(file_name))
+                    .map(|checksum| ((*file_name).to_string(), checksum))
+            })
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        self.manifest.artifacts.derived_artifacts_status = "scoring_complete".to_string();
+        self.manifest.artifacts.derived_artifacts_sha256 = checksums;
+        Ok(())
     }
 
     /** Completes the evaluation run, marking it as completed and recording the final results. */
@@ -626,6 +640,17 @@ mod tests {
             Some("test-device"),
         );
         fs::write(artifacts.raw_results_path(), b"{}\n").unwrap();
+        let scoring_files = [
+            AUTOMATIC_SCORES_FILE_NAME,
+            BLINDED_OUTPUTS_FILE_NAME,
+            BLIND_MAP_FILE_NAME,
+            HUMAN_RATINGS_FILE_NAME,
+            SUMMARY_FILE_NAME,
+        ];
+        for &file_name in &scoring_files {
+            fs::write(artifacts.directory().join(file_name), b"test\n").unwrap();
+        }
+        artifacts.record_scoring_artifacts(&scoring_files).unwrap();
         artifacts.complete(100, 100, 0).unwrap();
 
         let manifest: Value =
@@ -636,6 +661,17 @@ mod tests {
         assert!(manifest["artifacts"]["raw_results_sha256"]
             .as_str()
             .is_some_and(|checksum| checksum.len() == 64));
+        assert_eq!(
+            manifest["artifacts"]["derived_artifacts_status"],
+            "scoring_complete"
+        );
+        assert_eq!(
+            manifest["artifacts"]["derived_artifacts_sha256"]
+                .as_object()
+                .unwrap()
+                .len(),
+            scoring_files.len()
+        );
         assert_eq!(manifest["compute"][0]["backends"][0], "cpu");
         assert_eq!(manifest["compute"][0]["devices"][0], "test-device");
         assert_eq!(manifest["sampling"]["seeds"].as_array().unwrap().len(), 100);

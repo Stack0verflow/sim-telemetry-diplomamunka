@@ -74,6 +74,16 @@ pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
   --output evaluation/runs
 ```
 
+Run the command for all models (after setting the model paths):
+
+```bash
+pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
+  --features thesis-eval --bin model-eval -- \
+  --models qwen3.5-2b-q4-k-m,qwen3.5-4b-q4-k-m,qwen3.5-9b-q4-k-m \
+  --cases evaluation/cases/final-v1.json \
+  --output evaluation/runs
+```
+
 The runner verifies the pinned filename and full SHA-256 before inference. `--attempts` defaults to one and accepts 1 through 10. The deterministic seed is derived from `case_id + attempt`, so a case uses the same seed for every selected model. Production greedy sampling remains greedy; stochastic requests receive the derived seed.
 
 For inference runs, `--output` identifies the run root rather than one specific run. The evaluator creates an immutable UTC timestamp-and-commit directory such as:
@@ -88,3 +98,30 @@ evaluation/runs/20261118T143000Z-4a5e5b1ee290/
 `manifest.json` records the full Git commit and dirty-worktree state, input checksums, UTC timestamps, host hardware, actual compute backend and device, production runtime and sampling settings, model provenance, prompt versions, all requested seeds and execution counts. It starts with `running`, becomes `completed` after all records are flushed, and becomes `failed` if the evaluator terminates with a handled error. A process interruption can leave it as `running`, making an incomplete run distinguishable from a completed one.
 
 The manifest also reserves the standard names for `automatic-scores.csv`, `blinded-outputs.csv`, `blind-map.json`, `human-ratings.csv`, `summary.csv` and `report.md`.
+
+## Scoring
+
+Every completed inference run produces the scoring artifacts automatically:
+
+- `automatic-scores.csv` contains per-output routing, dataset, query-plan, schema, failure, truncation, timing, throughput and sampled process-memory values.
+- `summary.csv` aggregates those values by model, category and whole run. Latency uses the median and nearest-rank p95, throughput is the median, and cold-load time is reported from cold requests.
+- `blinded-outputs.csv` contains the randomized natural-language outputs, case input, synthetic grounding fixture, rubric and opaque IDs, but no model identity.
+- `human-ratings.csv` is the rating sheet. `blind-map.json` is the private mapping and must remain hidden until primary scoring is complete.
+
+Required-fact coverage and forbidden-claim matches are deterministic lexical proxies (`normalized_significant_token_presence_v1`), not semantic judgments. Use the blinded human rating for correctness and completeness:
+
+- `1`: wrong, unsupported, hallucinated or unusable
+- `2`: partially correct but materially incomplete or inaccurate
+- `3`: correct, grounded, relevant and sufficiently complete
+
+Fill every `rater_1_score` in `human-ratings.csv`. A second rater may score every output or a representative subset of at least 25%; leave all `rater_2_score` cells blank when there is no second rater. Do not open `blind-map.json` while rating.
+
+After scoring is complete, validate and unblind the ratings with:
+
+```bash
+pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
+  --features thesis-eval --bin model-eval -- \
+  --finalize-ratings evaluation/runs/RUN_DIRECTORY
+```
+
+Finalization refuses incomplete or invalid primary ratings before reading the blind map. It writes `human-scores.csv`, appends human-score aggregates to `summary.csv`, and calculates quadratic-weighted Cohen's kappa when secondary ratings are present.

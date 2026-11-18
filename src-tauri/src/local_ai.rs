@@ -414,6 +414,12 @@ pub(crate) struct AiExecutionContext {
 }
 
 impl AiGenerationRequest {
+    /** Returns the configured output-token limit for evaluation measurements. */
+    #[cfg(feature = "thesis-eval")]
+    pub(crate) fn maximum_output_tokens(&self) -> u32 {
+        self.maximum_output_tokens
+    }
+
     pub(crate) fn bind(
         mut self,
         expected_model: ModelProvenance,

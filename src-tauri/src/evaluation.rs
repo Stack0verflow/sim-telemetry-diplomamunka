@@ -9,6 +9,8 @@ mod artifacts;
 #[cfg(feature = "thesis-eval")]
 mod runner;
 #[cfg(feature = "thesis-eval")]
+mod scoring;
+#[cfg(feature = "thesis-eval")]
 pub use runner::run_cli;
 
 #[cfg(test)]
