@@ -973,6 +973,42 @@ impl LocalAiState {
         )
     }
 
+    /** Creates the production runtime around one explicit model for the thesis evaluator. */
+    #[cfg(feature = "thesis-eval")]
+    pub(crate) fn new_for_evaluation(
+        identity: SelectedModelIdentity,
+        hardware_acceleration_enabled: bool,
+    ) -> Result<Self, String> {
+        let initial_provenance = identity.provenance();
+        let model_identity_resolver: ModelIdentityResolver = Arc::new(move || Ok(identity.clone()));
+        let backend_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("local-ai-native")
+            .join("backends");
+        let module_paths = BackendModulePaths {
+            cpu: backend_root.join("cpu"),
+            vulkan: backend_root.join("vulkan"),
+        };
+        let backend_factory: InferenceBackendFactory = Box::new(move |enabled| {
+            LlamaCppBackend::new(enabled, module_paths)
+                .map(|backend| Box::new(backend) as Box<dyn InferenceBackend>)
+        });
+        let state = Self::new_with_dependencies_for_model(
+            model_identity_resolver,
+            Arc::new(|_| {}),
+            backend_factory,
+            LocalAiRuntimeConfig::default(),
+            initial_provenance,
+        )?;
+        if !hardware_acceleration_enabled {
+            state
+                .configure_hardware_acceleration(false)
+                .map_err(|error| error.message)?;
+        }
+
+        Ok(state)
+    }
+
     /** Creates a new instance of the local AI state with the specified dependencies.
      *
      * # Parameters

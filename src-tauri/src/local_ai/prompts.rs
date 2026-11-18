@@ -727,7 +727,8 @@ fn default_chat_query_limit() -> u32 {
     20
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AnalysisSessionSummaryV1 {
     pub session_id: String,
     pub game_id: String,
@@ -742,7 +743,8 @@ pub(crate) struct AnalysisSessionSummaryV1 {
     pub reference_lap_id: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct AnalysisPromptInputV1 {
     pub session: AnalysisSessionSummaryV1,
     pub metrics: Vec<AnalysisMetrics>,
@@ -767,7 +769,8 @@ pub(crate) struct AnalysisPromptOutputV1 {
     pub prioritized_actions: Vec<AnalysisCoachingActionV1>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct TrainingFocusMetricV1 {
     pub metric_id: String,
     pub score: i32,
@@ -775,7 +778,8 @@ pub(crate) struct TrainingFocusMetricV1 {
     pub trend: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct TrainingWorkoutDraftV1 {
     pub workout_id: String,
     pub order_number: i32,
@@ -785,7 +789,8 @@ pub(crate) struct TrainingWorkoutDraftV1 {
     pub layout_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct TrainingWeekDraftV1 {
     pub week_id: String,
     pub week_number: i32,
@@ -796,7 +801,8 @@ pub(crate) struct TrainingWeekDraftV1 {
     pub workouts: Vec<TrainingWorkoutDraftV1>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct TrainingPlanDraftV1 {
     pub plan_id: String,
     pub current_name: String,
@@ -804,7 +810,8 @@ pub(crate) struct TrainingPlanDraftV1 {
     pub weeks: Vec<TrainingWeekDraftV1>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct TrainingPlanPromptInputV1 {
     pub focus_metric: TrainingFocusMetricV1,
     pub recent_strengths: Vec<String>,

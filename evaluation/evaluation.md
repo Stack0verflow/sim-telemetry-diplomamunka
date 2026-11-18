@@ -41,3 +41,37 @@ Run it with:
 ```bash
 pnpm cargo test --manifest-path src-tauri/Cargo.toml evaluation::
 ```
+
+## Evaluation CLI
+
+The `model-eval` binary is available only with the `thesis-eval` Cargo feature. It validates the frozen inputs, builds requests through the production prompt contracts, runs the production local-AI runtime and writes one self-contained JSON record per model, case and attempt.
+
+Validate all 100 requests without loading a model:
+
+```bash
+pnpm cargo run --manifest-path src-tauri/Cargo.toml --features thesis-eval --bin model-eval -- \
+  --models qwen3.5-2b-q4-k-m,qwen3.5-4b-q4-k-m,qwen3.5-9b-q4-k-m \
+  --cases evaluation/cases/final-v1.json \
+  --output evaluation/runs/dry-run \
+  --dry-run
+```
+
+For an inference run, provide each pinned GGUF either with a repeatable `--model-path MODEL_ID=PATH` argument or with these environment variables:
+
+- `SIM_TELEMETRY_MODEL_2B_PATH`
+- `SIM_TELEMETRY_MODEL_4B_PATH`
+- `SIM_TELEMETRY_MODEL_9B_PATH`
+
+Git Bash example:
+
+```bash
+export SIM_TELEMETRY_MODEL_2B_PATH='/h/Qwen/ai/models/qwen3.5-2b-q4-k-m/Qwen3.5-2B-Q4_K_M.gguf'
+
+pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
+  --features thesis-eval --bin model-eval -- \
+  --models qwen3.5-2b-q4-k-m \
+  --cases evaluation/cases/final-v1.json \
+  --output evaluation/runs/2b-initial
+```
+
+The runner verifies the pinned filename and full SHA-256 before inference. `--attempts` defaults to one and accepts 1 through 10. The deterministic seed is derived from `case_id + attempt`, so a case uses the same seed for every selected model. Production greedy sampling remains greedy; stochastic requests receive the derived seed. The output file is `raw-results.jsonl`, and an existing file is never overwritten.

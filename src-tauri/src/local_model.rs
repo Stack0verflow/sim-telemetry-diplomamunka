@@ -1536,6 +1536,26 @@ fn sha256_file(path: &Path, cancellation: &CancellationToken) -> Result<String, 
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+/** Verifies an evaluator-supplied model without mutating the artifact. */
+#[cfg(feature = "thesis-eval")]
+pub(crate) fn verify_evaluation_model_artifact(
+    path: &Path,
+    model: &ModelDescriptor,
+) -> Result<(), String> {
+    let checksum = sha256_file(path, &CancellationToken::new())
+        .map_err(|error| format!("{}: {}", error.code, error.message))?;
+    if checksum.eq_ignore_ascii_case(model.sha256) {
+        Ok(())
+    } else {
+        Err(format!(
+            "{} at '{}' has SHA-256 {checksum}, expected {}",
+            model.display_name,
+            path.display(),
+            model.sha256
+        ))
+    }
+}
+
 /** Verifies one downloaded artifact and removes only that model's partial files on mismatch. */
 fn verify_downloaded_artifact(
     paths: &ModelPaths,

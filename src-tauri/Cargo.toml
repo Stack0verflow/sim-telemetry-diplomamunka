@@ -11,6 +11,9 @@ edition = "2021"
 default = ["acc"]
 acc = ["dep:acc_shared_memory_rs"]
 
+# Enables the thesis evaluation runner without including it in normal application builds.
+thesis-eval = []
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
@@ -19,6 +22,12 @@ acc = ["dep:acc_shared_memory_rs"]
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "sim_telemetry_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Standalone thesis evaluation CLI. Available only when the `thesis-eval` feature is enabled.
+[[bin]]
+name = "model-eval"
+path = "src/bin/model_eval.rs"
+required-features = ["thesis-eval"]
 
 [build-dependencies]
 embed-resource = "3.0"

@@ -1,9 +1,17 @@
+#[cfg(test)]
 use std::collections::{HashMap, HashSet};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[cfg(feature = "thesis-eval")]
+mod runner;
+#[cfg(feature = "thesis-eval")]
+pub use runner::run_cli;
+
+#[cfg(test)]
 const FINAL_CASE_SET: &str = include_str!("../../evaluation/cases/final-v1.json");
+#[cfg(test)]
 const FROZEN_FIXTURE_SET: &str = include_str!("../../evaluation/fixtures/synthetic-v1.json");
 
 #[derive(Debug, Deserialize)]
@@ -40,6 +48,7 @@ enum EvaluationCategory {
 }
 
 impl EvaluationCategory {
+    #[cfg(test)]
     fn id_prefix(self) -> &'static str {
         match self {
             Self::ToolRouting => "routing-",
@@ -47,6 +56,17 @@ impl EvaluationCategory {
             Self::GroundedChat => "grounded-",
             Self::SessionAnalysisCoaching => "analysis-",
             Self::TrainingPlanPersonalization => "training-",
+        }
+    }
+
+    #[cfg(feature = "thesis-eval")]
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::ToolRouting => "tool_routing",
+            Self::QueryPlanningRetrieval => "query_planning_retrieval",
+            Self::GroundedChat => "grounded_chat",
+            Self::SessionAnalysisCoaching => "session_analysis_coaching",
+            Self::TrainingPlanPersonalization => "training_plan_personalization",
         }
     }
 }
@@ -71,7 +91,20 @@ enum EvaluationDifficulty {
     Difficult,
 }
 
-#[derive(Debug, Deserialize)]
+#[cfg(feature = "thesis-eval")]
+impl EvaluationDifficulty {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Straightforward => "straightforward",
+            Self::Ambiguous => "ambiguous",
+            Self::MissingData => "missing_data",
+            Self::MultiTurn => "multi_turn",
+            Self::Difficult => "difficult",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct EvaluationExpectation {
     required_facts: Vec<String>,
@@ -99,6 +132,7 @@ struct EvaluationFixture {
 }
 
 /** The list of supported actions for evaluation cases. */
+#[cfg(test)]
 const ACTIONS: [&str; 5] = [
     "respond",
     "query_user_data",
@@ -108,6 +142,7 @@ const ACTIONS: [&str; 5] = [
 ];
 
 /** The list of supported datasets (tables or collections) for evaluation cases. */
+#[cfg(test)]
 const DATASETS: [&str; 14] = [
     "sessions",
     "laps",
@@ -126,6 +161,7 @@ const DATASETS: [&str; 14] = [
 ];
 
 /** Assert that the given slice of strings contains non-empty and unique values. */
+#[cfg(test)]
 fn assert_non_empty_unique_strings(values: &[String], context: &str) {
     let mut unique = HashSet::new();
     for value in values {
@@ -144,6 +180,7 @@ fn assert_non_empty_unique_strings(values: &[String], context: &str) {
  * Assert that the given evaluation case has valid actions and datasets,
  * and they conform to the expected category constraints.
  */
+#[cfg(test)]
 fn assert_supported_expectation(case: &EvaluationCase) {
     if let Some(action) = case.expected.expected_action.as_deref() {
         assert!(

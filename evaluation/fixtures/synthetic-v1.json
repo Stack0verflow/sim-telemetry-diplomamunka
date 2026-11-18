@@ -65,8 +65,8 @@
       "kind": "session_analysis_input",
       "data": {
         "session":{"session_id":"session-spa-dry","game_id":"acc","layout_id":"spa-gp","car_id":"gt3-r","session_type":"practice","conditions":"dry","lap_count":14,"valid_lap_count":12,"best_lap_time_ms":150420,"average_lap_time_ms":152180.0,"reference_lap_id":"lap-spa-a"},
-        "metrics":[{"metrics_type":"pace_consistency","value":88,"confidence":0.94,"sample_count":12},{"metrics_type":"braking_stability","value":62,"confidence":0.88,"sample_count":12}],
-        "feedback":[{"feedback_type":"strength","message":"Throttle application was consistent on corner exits.","confidence":0.91,"estimated_time_loss":null,"corner":null},{"feedback_type":"weakness","message":"Braking into La Source varied between valid laps.","confidence":0.88,"estimated_time_loss":0.45,"corner":"La Source"}]
+        "metrics":[{"metrics_type":"pace_consistency","value":88,"raw_value":1.8,"unit":"percent","confidence":0.94,"sample_count":12},{"metrics_type":"braking_stability","value":62,"raw_value":4.2,"unit":"percent","confidence":0.88,"sample_count":12}],
+        "feedback":[{"feedback_type":"strength","message":"Throttle application was consistent on corner exits.","corner":null,"severity":null,"confidence":0.91,"estimated_time_loss":null,"evidence":"Exit throttle variation remained low across valid laps.","supporting_lap_ids":["lap-spa-a","lap-spa-b"],"track_position_start":null,"track_position_end":null},{"feedback_type":"weakness","message":"Braking into La Source varied between valid laps.","corner":1,"severity":"medium","confidence":0.88,"estimated_time_loss":450,"evidence":"Brake onset varied near La Source.","supporting_lap_ids":["lap-spa-a","lap-spa-b"],"track_position_start":0.01,"track_position_end":0.05}]
       }
     },
     {
@@ -74,8 +74,8 @@
       "kind": "session_analysis_input",
       "data": {
         "session":{"session_id":"session-spa-wet","game_id":"acc","layout_id":"spa-gp","car_id":"gt3-r","session_type":"practice","conditions":"wet","lap_count":12,"valid_lap_count":10,"best_lap_time_ms":164800,"average_lap_time_ms":168250.0,"reference_lap_id":"lap-wet-4"},
-        "metrics":[{"metrics_type":"pace_consistency","value":54,"confidence":0.86,"sample_count":10},{"metrics_type":"throttle_control","value":71,"confidence":0.82,"sample_count":10}],
-        "feedback":[{"feedback_type":"strength","message":"Throttle application remained progressive in wet conditions.","confidence":0.82,"estimated_time_loss":null,"corner":null},{"feedback_type":"weakness","message":"Entry speed at Les Combes was inconsistent.","confidence":0.84,"estimated_time_loss":0.72,"corner":"Les Combes"}]
+        "metrics":[{"metrics_type":"pace_consistency","value":54,"raw_value":4.9,"unit":"percent","confidence":0.86,"sample_count":10},{"metrics_type":"throttle_control","value":71,"raw_value":3.1,"unit":"percent","confidence":0.82,"sample_count":10}],
+        "feedback":[{"feedback_type":"strength","message":"Throttle application remained progressive in wet conditions.","corner":null,"severity":null,"confidence":0.82,"estimated_time_loss":null,"evidence":"Throttle traces rose smoothly on wet exits.","supporting_lap_ids":["lap-wet-3","lap-wet-4"],"track_position_start":null,"track_position_end":null},{"feedback_type":"weakness","message":"Entry speed at Les Combes was inconsistent.","corner":5,"severity":"high","confidence":0.84,"estimated_time_loss":720,"evidence":"Minimum entry speed varied across valid laps.","supporting_lap_ids":["lap-wet-3","lap-wet-4"],"track_position_start":0.38,"track_position_end":0.43}]
       }
     },
     {
@@ -83,8 +83,8 @@
       "kind": "session_analysis_input",
       "data": {
         "session":{"session_id":"session-short","game_id":"acc","layout_id":"monza-gp","car_id":"gt3-r","session_type":"practice","conditions":"dry","lap_count":3,"valid_lap_count":2,"best_lap_time_ms":112400,"average_lap_time_ms":113050.0,"reference_lap_id":"lap-short-2"},
-        "metrics":[{"metrics_type":"pace_consistency","value":67,"confidence":0.35,"sample_count":2}],
-        "feedback":[{"feedback_type":"weakness","message":"The small sample supports only tentative conclusions.","confidence":0.35,"estimated_time_loss":null,"corner":null}]
+        "metrics":[{"metrics_type":"pace_consistency","value":67,"raw_value":2.7,"unit":"percent","confidence":0.35,"sample_count":2}],
+        "feedback":[{"feedback_type":"weakness","message":"The small sample supports only tentative conclusions.","corner":null,"severity":"low","confidence":0.35,"estimated_time_loss":null,"evidence":"Only two valid laps were available.","supporting_lap_ids":["lap-short-1","lap-short-2"],"track_position_start":null,"track_position_end":null}]
       }
     },
     {

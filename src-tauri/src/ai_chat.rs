@@ -1240,6 +1240,27 @@ fn bound_tool_result(result: &mut ChatToolResult) -> Result<(), WorkflowEnd> {
     }
 }
 
+/** Applies the production result-size policy to frozen thesis fixture data. */
+#[cfg(feature = "thesis-eval")]
+pub(crate) fn bound_evaluation_tool_result(
+    result: &mut ChatToolResult,
+) -> Result<(), AiEngineError> {
+    bound_tool_result(result).map_err(|error| match error {
+        WorkflowEnd::Cancelled => {
+            AiEngineError::new("cancelled", "The local AI request was cancelled.", true)
+        }
+        WorkflowEnd::Error(error) => error,
+    })
+}
+
+/** Applies the production chat-history validation policy to thesis cases. */
+#[cfg(feature = "thesis-eval")]
+pub(crate) fn validate_evaluation_chat_history(
+    turns: Vec<ChatTurnV1>,
+) -> Result<Vec<ChatTurnV1>, AiEngineError> {
+    validate_chat_history(turns)
+}
+
 /**
  * Trims one child item from a multi-row structured comparison while preserving
  * both parent records and the original item totals in metadata.

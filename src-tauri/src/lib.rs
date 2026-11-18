@@ -2,8 +2,8 @@ mod ai_chat;
 mod analysis;
 mod corner_maps;
 mod database;
-#[cfg(test)]
-mod evaluation;
+#[cfg(any(test, feature = "thesis-eval"))]
+pub mod evaluation;
 mod game_launch;
 mod local_ai;
 mod local_model;
