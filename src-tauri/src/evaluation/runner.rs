@@ -11,12 +11,14 @@ use serde_json::{json, Value};
 use sysinfo::{get_current_pid, System};
 
 use super::artifacts::{deterministic_seed, sha256_bytes, RunArtifacts};
+use super::report;
 use super::scoring;
 use super::{
     EvaluationCase, EvaluationCaseSet, EvaluationCategory, EvaluationFixture, EvaluationFixtureSet,
 };
 use crate::{
     ai_chat::{bound_evaluation_tool_result, validate_evaluation_chat_history},
+    evaluation::artifacts,
     local_ai::{
         prompts::{
             build_analysis_request_v1, build_chat_grounded_request_v2,
@@ -189,6 +191,7 @@ impl CliConfig {
 fn usage() -> &'static str {
     "Usage: model-eval --models ID[,ID...] --cases PATH --output RUN_ROOT [options]\n\
        model-eval --finalize-ratings RUN_DIRECTORY\n\
+       model-eval --generate-report RUN_DIRECTORY\n\
 Options:\n\
   --fixtures PATH                 Frozen fixture file (defaults beside the case set)\n\
   --model-path ID=PATH            Explicit GGUF path; repeat for multiple models\n\
@@ -197,6 +200,7 @@ Options:\n\
   --hardware-acceleration BOOL    Enable Vulkan/Metal with CPU fallback (default: true)\n\
   --dry-run                       Validate inputs and build every production prompt without inference\n\
   --finalize-ratings DIRECTORY    Validate ratings, unblind them and calculate rater agreement\n\
+  --generate-report DIRECTORY     Generate statistical tables, charts and the thesis report\n\
 Model paths may instead use SIM_TELEMETRY_MODEL_2B_PATH, _4B_PATH and _9B_PATH."
 }
 
@@ -357,6 +361,18 @@ pub fn run_cli(arguments: impl IntoIterator<Item = OsString>) -> Result<(), Stri
             run_directory
                 .join(scoring::HUMAN_SCORES_FILE_NAME)
                 .display()
+        );
+        return Ok(());
+    }
+    if arguments.first().and_then(|argument| argument.to_str()) == Some("--generate-report") {
+        if arguments.len() != 2 {
+            return Err("--generate-report requires exactly one RUN_DIRECTORY".to_string());
+        }
+        let run_directory = PathBuf::from(&arguments[1]);
+        report::generate_report(&run_directory)?;
+        println!(
+            "Evaluation report generated: {}",
+            run_directory.join(artifacts::REPORT_FILE_NAME).display()
         );
         return Ok(());
     }

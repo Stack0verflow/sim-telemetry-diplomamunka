@@ -125,3 +125,25 @@ pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
 ```
 
 Finalization refuses incomplete or invalid primary ratings before reading the blind map. It writes `human-scores.csv`, appends human-score aggregates to `summary.csv`, and calculates quadratic-weighted Cohen's kappa when secondary ratings are present.
+
+## Reporting
+
+Generate the thesis report only after rating finalization succeeds:
+
+```bash
+pnpm cargo run --release --manifest-path src-tauri/Cargo.toml \
+  --features thesis-eval --bin model-eval -- \
+  --generate-report evaluation/runs/RUN_DIRECTORY
+```
+
+The command requires one finalized run containing exactly three models. It creates:
+
+- `report.md` with model, environment, human-score, automatic-score and performance tables
+- `statistics.json` with the reproducible paired ordinal analysis
+- `charts/quality-vs-speed.svg`
+- `charts/quality-vs-model-size.svg`
+- `charts/human-score-by-category.svg`
+
+The report includes 1/2/3 score distributions, median human scores, category-level results, automatic accuracy and schema validity, median and p95 generation latency, median throughput, cold model-load time and peak sampled process memory. The primary three-model comparison uses the Friedman test with Kendall's W and a deterministic bootstrap confidence interval. Only when the Friedman test is significant, it runs paired Wilcoxon signed-rank comparisons with Holm correction, rank-biserial effect sizes and deterministic bootstrap confidence intervals.
+
+Report artifacts are immutable: generation refuses to overwrite any existing report, statistics or chart file. The manifest records their SHA-256 checksums and changes its derived-artifact status to `report_complete`.

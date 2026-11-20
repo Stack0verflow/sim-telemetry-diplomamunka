@@ -35,11 +35,13 @@ use crate::{
 /** The filename for storing raw evaluation results. */
 pub(super) const RAW_RESULTS_FILE_NAME: &str = "raw-results.jsonl";
 /** The filename for storing the run manifest. */
-const MANIFEST_FILE_NAME: &str = "manifest.json";
+pub(super) const MANIFEST_FILE_NAME: &str = "manifest.json";
 /** The filename for storing the generated evaluation report. */
-const REPORT_FILE_NAME: &str = "report.md";
+pub(super) const REPORT_FILE_NAME: &str = "report.md";
+/** The filename for storing reproducible statistical test results. */
+pub(super) const STATISTICS_FILE_NAME: &str = "statistics.json";
 /** The relative directory for storing generated charts. */
-const CHARTS_DIRECTORY_PATH: &str = "charts/";
+pub(super) const CHARTS_DIRECTORY_PATH: &str = "charts/";
 
 /** Records all metadata needed to reproduce one evaluation run. */
 #[derive(Serialize)]
@@ -166,6 +168,7 @@ struct ArtifactManifest {
     human_ratings: &'static str,
     human_scores: &'static str,
     summary: &'static str,
+    statistics: &'static str,
     report: &'static str,
     charts: &'static str,
     derived_artifacts_status: String,
@@ -282,6 +285,7 @@ impl RunArtifacts {
                 human_ratings: HUMAN_RATINGS_FILE_NAME,
                 human_scores: HUMAN_SCORES_FILE_NAME,
                 summary: SUMMARY_FILE_NAME,
+                statistics: STATISTICS_FILE_NAME,
                 report: REPORT_FILE_NAME,
                 charts: CHARTS_DIRECTORY_PATH,
                 derived_artifacts_status: "pending".to_string(),
