@@ -1,16 +1,19 @@
+use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
 };
-use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use tauri::{AppHandle, Manager};
 
 use crate::telemetry::model;
 use model::{StoredTelemetrySample, TelemetryTimestamp};
 
 #[tauri::command]
-pub fn load_lap_telemetry(app_handle: AppHandle, lap_id: String) -> Result<Vec<StoredTelemetrySample>, String> {
+pub fn load_lap_telemetry(
+    app_handle: AppHandle,
+    lap_id: String,
+) -> Result<Vec<StoredTelemetrySample>, String> {
     let path = find_timed_lap_telemetry_path(&app_handle, &lap_id)?
         .ok_or_else(|| format!("Telemetry file not found for lap {lap_id}"))?;
 
@@ -56,7 +59,10 @@ fn load_telemetry_file(path: &Path) -> Result<Vec<StoredTelemetrySample>, String
  * An `Option` containing a tuple of the first and last timestamps if telemetry data exists, or `None` if no telemetry data is found.
  * Returns an error message on failure.
  */
-pub(crate) fn get_session_telemetry_time_range(app_handle: &AppHandle, session_id: &str) -> Result<Option<(u64, u64)>, String> {
+pub(crate) fn get_session_telemetry_time_range(
+    app_handle: &AppHandle,
+    session_id: &str,
+) -> Result<Option<(u64, u64)>, String> {
     let directory = get_telemetry_directory(app_handle)?;
 
     get_session_telemetry_time_range_in_directory(&directory, session_id)
@@ -73,7 +79,10 @@ pub(crate) fn get_session_telemetry_time_range(app_handle: &AppHandle, session_i
  * An `Option` containing a tuple of the first and last timestamps if telemetry data exists, or `None` if no telemetry data is found.
  * Returns an error message on failure.
  */
-fn get_session_telemetry_time_range_in_directory(directory: &Path, session_id: &str) -> Result<Option<(u64, u64)>, String> {
+fn get_session_telemetry_time_range_in_directory(
+    directory: &Path,
+    session_id: &str,
+) -> Result<Option<(u64, u64)>, String> {
     if !directory.exists() {
         return Ok(None);
     }
@@ -120,12 +129,10 @@ fn get_session_telemetry_time_range_in_directory(directory: &Path, session_id: &
             })?;
 
             // if the current sample is smaller/bigger than the existing first/last timestamp, update them accordingly
-            first_timestamp = Some(
-                first_timestamp.map_or(sample.timestamp, |value| value.min(sample.timestamp))
-            );
-            last_timestamp = Some(
-                last_timestamp.map_or(sample.timestamp, |value| value.max(sample.timestamp))
-            );
+            first_timestamp =
+                Some(first_timestamp.map_or(sample.timestamp, |value| value.min(sample.timestamp)));
+            last_timestamp =
+                Some(last_timestamp.map_or(sample.timestamp, |value| value.max(sample.timestamp)));
         }
     }
 
@@ -137,7 +144,7 @@ fn get_session_telemetry_time_range_in_directory(directory: &Path, session_id: &
  * Gets the path to the telemetry file for a specific lap within a session.
  *
  * # Arguments
- * * `app_handle` - A reference to the application handle.
+ * * `directory` - The telemetry directory.
  * * `session_id` - The ID of the session.
  * * `lap_type` - The type of the lap.
  * * `lap_id` - The ID of the lap.
@@ -145,13 +152,12 @@ fn get_session_telemetry_time_range_in_directory(directory: &Path, session_id: &
  * # Returns
  * The path to the lap telemetry file, or an error message if the path cannot be determined.
  */
-pub(crate) fn get_lap_telemetry_path(
-    app_handle: &AppHandle,
+pub(crate) fn get_lap_telemetry_path_in_directory(
+    directory: &Path,
     session_id: &str,
     lap_type: &str,
     lap_id: &str,
 ) -> Result<PathBuf, String> {
-    let directory = get_telemetry_directory(app_handle)?;
     fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
 
     Ok(directory.join(get_lap_telemetry_file_name(session_id, lap_type, lap_id)))
@@ -167,7 +173,10 @@ pub(crate) fn get_lap_telemetry_path(
  * # Returns
  * The path to the telemetry file if it exists, `None` if it does not, or an error message if the path cannot be determined.
  */
-pub(crate) fn find_timed_lap_telemetry_path(app_handle: &AppHandle, lap_id: &str) -> Result<Option<PathBuf>, String> {
+pub(crate) fn find_timed_lap_telemetry_path(
+    app_handle: &AppHandle,
+    lap_id: &str,
+) -> Result<Option<PathBuf>, String> {
     let directory = get_telemetry_directory(app_handle)?;
 
     if !directory.exists() {
@@ -207,7 +216,7 @@ pub(crate) fn find_timed_lap_telemetry_path(app_handle: &AppHandle, lap_id: &str
  * # Returns
  * The path to the telemetry directory, or an error message if the path cannot be determined.
  */
-fn get_telemetry_directory(app_handle: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn get_telemetry_directory(app_handle: &AppHandle) -> Result<PathBuf, String> {
     app_handle
         .path()
         .app_data_dir()
@@ -226,7 +235,11 @@ fn get_telemetry_directory(app_handle: &AppHandle) -> Result<PathBuf, String> {
  * # Returns
  * The file name (with extension) for the lap telemetry file.
  */
-pub(crate) fn get_lap_telemetry_file_name(session_id: &str, lap_type: &str, lap_id: &str) -> String {
+pub(crate) fn get_lap_telemetry_file_name(
+    session_id: &str,
+    lap_type: &str,
+    lap_id: &str,
+) -> String {
     format!("session_{session_id}_lap_{lap_type}_{lap_id}.jsonl")
 }
 
@@ -240,7 +253,10 @@ pub(crate) fn get_lap_telemetry_file_name(session_id: &str, lap_type: &str, lap_
  * # Returns
  * `Ok(())` if the operation was successful, or an error message if it failed.
  */
-pub(crate) fn append_telemetry_to_file(path: &Path, telemetry: &StoredTelemetrySample) -> Result<(), String> {
+pub(crate) fn append_telemetry_to_file(
+    path: &Path,
+    telemetry: &StoredTelemetrySample,
+) -> Result<(), String> {
     let mut file = fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -272,10 +288,7 @@ pub(crate) fn compress_file(path: &Path) -> Result<PathBuf, String> {
     encoder.finish().map_err(|e| e.to_string())?;
     fs::remove_file(path).map_err(|e| e.to_string())?;
 
-    tracing::info!(
-        "Telemetry file {} compressed",
-        compressed_path.display()
-    );
+    tracing::info!("Telemetry file {} compressed", compressed_path.display());
 
     Ok(compressed_path)
 }
@@ -308,8 +321,8 @@ mod tests {
      * The path to the created temporary directory.
      */
     fn create_temp_directory() -> PathBuf {
-        let directory = std::env::temp_dir()
-            .join(format!("sim-telemetry-test-{}", uuid::Uuid::new_v4()));
+        let directory =
+            std::env::temp_dir().join(format!("sim-telemetry-test-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&directory).unwrap();
 
         directory
@@ -410,10 +423,8 @@ mod tests {
         assert_eq!(file_name, "session_session_lap_timed_lap.jsonl");
 
         let path = directory.join(file_name);
-        let sample: StoredTelemetrySample = serde_json::from_str(
-            include_str!("fixtures/acc_stored_sample.jsonl").trim(),
-        )
-        .unwrap();
+        let sample: StoredTelemetrySample =
+            serde_json::from_str(include_str!("fixtures/acc_stored_sample.jsonl").trim()).unwrap();
 
         append_telemetry_to_file(&path, &sample).unwrap();
         append_telemetry_to_file(&path, &sample).unwrap();
@@ -461,10 +472,7 @@ mod tests {
         );
         assert!(append_telemetry_to_file(
             &directory,
-            &serde_json::from_str(
-                include_str!("fixtures/acc_stored_sample.jsonl").trim()
-            )
-            .unwrap()
+            &serde_json::from_str(include_str!("fixtures/acc_stored_sample.jsonl").trim()).unwrap()
         )
         .is_err());
         assert!(delete_file_if_exists(&directory).is_err());
@@ -487,8 +495,7 @@ mod tests {
         writeln!(encoder, "not-json").unwrap();
         encoder.finish().unwrap();
 
-        let error = get_session_telemetry_time_range_in_directory(&directory, "test")
-            .unwrap_err();
+        let error = get_session_telemetry_time_range_in_directory(&directory, "test").unwrap_err();
         assert!(error.contains("line 2"));
         assert!(error.contains("session_test_lap_timed_bad.jsonl.gz"));
 

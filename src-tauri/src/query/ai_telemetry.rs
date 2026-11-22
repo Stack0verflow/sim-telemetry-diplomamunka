@@ -1,7 +1,7 @@
 use std::{
     fs::File,
     io::{BufRead, BufReader},
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -75,6 +75,28 @@ struct LapContext {
     lap_time_ms: i32,
 }
 
+trait TelemetryAccess {
+    fn corners(&self, layout_id: &str) -> Vec<CornerDefinition>;
+    fn timed_lap_path(&self, lap_id: &str) -> Result<Option<PathBuf>, String>;
+}
+
+struct AppTelemetryAccess<'a>(&'a AppHandle);
+
+impl TelemetryAccess for AppTelemetryAccess<'_> {
+    /** Returns the corner definitions for the given layout. */
+    fn corners(&self, layout_id: &str) -> Vec<CornerDefinition> {
+        load_corner_map_record(self.0.clone())
+            .unwrap_or_default()
+            .remove(layout_id)
+            .unwrap_or_default()
+    }
+
+    /** Returns the path to the timed lap telemetry file for the given lap ID, if available. */
+    fn timed_lap_path(&self, lap_id: &str) -> Result<Option<PathBuf>, String> {
+        find_timed_lap_telemetry_path(self.0, lap_id)
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 struct RegionSummary {
     kind: &'static str,
@@ -127,13 +149,20 @@ pub(crate) fn summarize_lap(
     lap_id: &str,
     cancellation: &CancellationToken,
 ) -> Result<Value, AiTelemetryError> {
+    summarize_lap_with_access(&AppTelemetryAccess(app), conn, lap_id, cancellation)
+}
+
+/** Summarizes the telemetry data for a single lap with the given access. */
+fn summarize_lap_with_access(
+    access: &impl TelemetryAccess,
+    conn: &Connection,
+    lap_id: &str,
+    cancellation: &CancellationToken,
+) -> Result<Value, AiTelemetryError> {
     let deadline = Instant::now() + TELEMETRY_DEADLINE;
     let context = lap_context(conn, lap_id)?;
-    let corners = load_corner_map_record(app.clone())
-        .unwrap_or_default()
-        .remove(&context.layout_id)
-        .unwrap_or_default();
-    let summary = summarize_context(app, &context, &corners, cancellation, deadline)?;
+    let corners = access.corners(&context.layout_id);
+    let summary = summarize_context(access, &context, &corners, cancellation, deadline)?;
 
     serde_json::to_value(summary)
         .map_err(|error| AiTelemetryError::internal("serialization_failed", error.to_string()))
@@ -147,6 +176,16 @@ pub(crate) fn summarize_lap(
  */
 pub(crate) fn compare_laps(
     app: &AppHandle,
+    conn: &Connection,
+    lap_ids: &[String],
+    cancellation: &CancellationToken,
+) -> Result<Value, AiTelemetryError> {
+    compare_laps_with_access(&AppTelemetryAccess(app), conn, lap_ids, cancellation)
+}
+
+/** Compares the telemetry data for two laps with the given access. */
+fn compare_laps_with_access(
+    access: &impl TelemetryAccess,
     conn: &Connection,
     lap_ids: &[String],
     cancellation: &CancellationToken,
@@ -168,12 +207,9 @@ pub(crate) fn compare_laps(
         ));
     }
 
-    let corners = load_corner_map_record(app.clone())
-        .unwrap_or_default()
-        .remove(&first.layout_id)
-        .unwrap_or_default();
-    let a = summarize_context(app, &first, &corners, cancellation, deadline)?;
-    let b = summarize_context(app, &second, &corners, cancellation, deadline)?;
+    let corners = access.corners(&first.layout_id);
+    let a = summarize_context(access, &first, &corners, cancellation, deadline)?;
+    let b = summarize_context(access, &second, &corners, cancellation, deadline)?;
     let deltas = lap_comparison_deltas(&a, &b);
 
     Ok(json!({
@@ -190,6 +226,16 @@ pub(crate) fn compare_laps(
  */
 pub(crate) fn summarize_session(
     app: &AppHandle,
+    conn: &Connection,
+    session_id: &str,
+    cancellation: &CancellationToken,
+) -> Result<Value, AiTelemetryError> {
+    summarize_session_with_access(&AppTelemetryAccess(app), conn, session_id, cancellation)
+}
+
+/** Summarizes the telemetry data for the given session with the specified access. */
+fn summarize_session_with_access(
+    access: &impl TelemetryAccess,
     conn: &Connection,
     session_id: &str,
     cancellation: &CancellationToken,
@@ -231,14 +277,11 @@ pub(crate) fn summarize_session(
 
     let selected = select_session_laps(&eligible);
     let processed_lap_count = selected.len();
-    let corners = load_corner_map_record(app.clone())
-        .unwrap_or_default()
-        .remove(&layout_id)
-        .unwrap_or_default();
+    let corners = access.corners(&layout_id);
     let mut summaries = Vec::new();
     let mut skipped = Vec::new();
     for context in selected {
-        match summarize_context(app, context, &corners, cancellation, deadline) {
+        match summarize_context(access, context, &corners, cancellation, deadline) {
             Ok(value) => summaries.push(value),
             Err(error) if !error.internal => {
                 skipped.push(json!({"lap_id":context.lap_id,"reason":error.message}))
@@ -363,13 +406,14 @@ fn select_session_laps(values: &[LapContext]) -> Vec<&LapContext> {
 
 /** Summarizes the telemetry context for the given lap, extracting key metrics and region information. */
 fn summarize_context(
-    app: &AppHandle,
+    access: &impl TelemetryAccess,
     context: &LapContext,
     corners: &[CornerDefinition],
     cancellation: &CancellationToken,
     deadline: Instant,
 ) -> Result<LapTelemetrySummary, AiTelemetryError> {
-    let path = find_timed_lap_telemetry_path(app, &context.lap_id)
+    let path = access
+        .timed_lap_path(&context.lap_id)
         .map_err(|error| AiTelemetryError::internal("telemetry_io_error", error))?
         .ok_or_else(|| {
             AiTelemetryError::semantic(
@@ -886,7 +930,12 @@ fn region_comparison_deltas(first: &[RegionSummary], second: &[RegionSummary]) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::query::{
+        sessions::save_session,
+        test_support::{database_with_connection, make_lap, make_session},
+    };
     use flate2::{write::GzEncoder, Compression};
+    use std::collections::HashMap;
     use std::io::Write;
     use uuid::Uuid;
 
@@ -920,6 +969,88 @@ mod tests {
         }
         encoder.finish().unwrap();
         path
+    }
+
+    struct TestTelemetryAccess {
+        paths: HashMap<String, PathBuf>,
+    }
+
+    impl TelemetryAccess for TestTelemetryAccess {
+        /** Returns an empty vector of corner definitions, this function is not used in the tests. */
+        fn corners(&self, _layout_id: &str) -> Vec<CornerDefinition> {
+            Vec::new()
+        }
+
+        /** Returns the path to the timed lap telemetry file for the given lap ID, if available. */
+        fn timed_lap_path(&self, lap_id: &str) -> Result<Option<PathBuf>, String> {
+            Ok(self.paths.get(lap_id).cloned())
+        }
+    }
+
+    #[test]
+    fn telemetry_facade_queries_database_and_summarizes_real_gzip_laps() {
+        let mut connection = database_with_connection();
+        let mut session = make_session("telemetry-session", "2026-01-01T00:10:00Z");
+        let first_lap = make_lap("telemetry-lap-1", &session.id);
+        let mut second_lap = make_lap("telemetry-lap-2", &session.id);
+        second_lap.lap_number = 2;
+        second_lap.lap_time = 91_000;
+        session.laps = vec![first_lap, second_lap];
+        save_session(&mut connection, session).unwrap();
+
+        let first_samples = complete_samples();
+        let mut second_samples = complete_samples();
+        for sample in &mut second_samples {
+            sample.physics.speed += 5.0;
+        }
+        let first_path = compressed_lines(
+            &first_samples
+                .iter()
+                .map(|sample| serde_json::to_string(sample).unwrap())
+                .collect::<Vec<_>>(),
+        );
+        let second_path = compressed_lines(
+            &second_samples
+                .iter()
+                .map(|sample| serde_json::to_string(sample).unwrap())
+                .collect::<Vec<_>>(),
+        );
+        let access = TestTelemetryAccess {
+            paths: HashMap::from([
+                ("telemetry-lap-1".to_string(), first_path.clone()),
+                ("telemetry-lap-2".to_string(), second_path.clone()),
+            ]),
+        };
+        let cancellation = CancellationToken::new();
+
+        let lap = summarize_lap_with_access(&access, &connection, "telemetry-lap-1", &cancellation)
+            .unwrap();
+        assert_eq!(lap["lap_id"], "telemetry-lap-1");
+        assert_eq!(lap["sample_count"], 100);
+
+        let comparison = compare_laps_with_access(
+            &access,
+            &connection,
+            &["telemetry-lap-1".into(), "telemetry-lap-2".into()],
+            &cancellation,
+        )
+        .unwrap();
+        assert_eq!(comparison["laps"].as_array().unwrap().len(), 2);
+        assert_eq!(comparison["delta_second_minus_first"]["lap_time_ms"], 1_000);
+        assert_eq!(
+            comparison["delta_second_minus_first"]["average_speed_kmh"],
+            5.0
+        );
+
+        let session =
+            summarize_session_with_access(&access, &connection, "telemetry-session", &cancellation)
+                .unwrap();
+        assert_eq!(session["eligible_lap_count"], 2);
+        assert_eq!(session["summarized_lap_count"], 2);
+        assert_eq!(session["skipped_laps"].as_array().unwrap().len(), 0);
+
+        std::fs::remove_file(first_path).unwrap();
+        std::fs::remove_file(second_path).unwrap();
     }
 
     #[test]

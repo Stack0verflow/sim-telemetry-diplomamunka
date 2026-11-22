@@ -1,11 +1,16 @@
+use std::path::Path;
 use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::{
     structs::{Lap, Session},
-    telemetry::model::{ActiveTelemetryLap, LapTracker, LapTransition, RecorderOutcome, SessionRecorder, SourceFrame},
+    telemetry::model::{
+        ActiveTelemetryLap, LapTracker, LapTransition, RecorderOutcome, SessionRecorder,
+        SourceFrame,
+    },
     telemetry::storage::{
-        append_telemetry_to_file, compress_file, delete_file_if_exists, get_lap_telemetry_path,
+        append_telemetry_to_file, compress_file, delete_file_if_exists,
+        get_lap_telemetry_path_in_directory, get_telemetry_directory,
     },
 };
 
@@ -21,9 +26,14 @@ impl ActiveTelemetryLap {
      * # Returns
      * A `Result` containing the new `ActiveTelemetryLap` instance if successful, or an error message otherwise.
      */
-    fn new(app_handle: &AppHandle, session_id: &str, lap_type: &str) -> Result<Self, String> {
+    fn new(telemetry_directory: &Path, session_id: &str, lap_type: &str) -> Result<Self, String> {
         let lap_id = Uuid::new_v4().to_string();
-        let path = get_lap_telemetry_path(app_handle, session_id, lap_type, &lap_id)?;
+        let path = get_lap_telemetry_path_in_directory(
+            telemetry_directory,
+            session_id,
+            lap_type,
+            &lap_id,
+        )?;
 
         Ok(Self {
             lap_id,
@@ -108,10 +118,19 @@ impl SessionRecorder {
      * A `Result` containing the new `SessionRecorder` instance if successful, or an error message otherwise.
      */
     pub fn new(app_handle: AppHandle, session: Session) -> Result<Self, String> {
-        let active_lap = ActiveTelemetryLap::new(&app_handle, &session.id, "out")?;
+        let telemetry_directory = get_telemetry_directory(&app_handle)?;
+        Self::new_in_directory(telemetry_directory, session)
+    }
+
+    fn new_in_directory(
+        telemetry_directory: impl Into<std::path::PathBuf>,
+        session: Session,
+    ) -> Result<Self, String> {
+        let telemetry_directory = telemetry_directory.into();
+        let active_lap = ActiveTelemetryLap::new(&telemetry_directory, &session.id, "out")?;
 
         Ok(Self {
-            app_handle,
+            telemetry_directory,
             active_lap,
             tracker: LapTracker::default(),
             session,
@@ -152,7 +171,8 @@ impl SessionRecorder {
         // if the first timed lap has started and the current active lap is an out lap, finish the active lap and start a new timed lap
         if transition.first_timed_lap_started && self.active_lap.lap_type == "out" {
             self.finish_active_lap()?;
-            self.active_lap = ActiveTelemetryLap::new(&self.app_handle, &self.session.id, "timed")?;
+            self.active_lap =
+                ActiveTelemetryLap::new(&self.telemetry_directory, &self.session.id, "timed")?;
         }
 
         // if a lap has been completed, create a new Lap instance with the relevant data and update the session's lap list
@@ -179,7 +199,8 @@ impl SessionRecorder {
 
             self.session.laps.push(lap.clone());
             self.finish_active_lap()?;
-            self.active_lap = ActiveTelemetryLap::new(&self.app_handle, &self.session.id, "timed")?;
+            self.active_lap =
+                ActiveTelemetryLap::new(&self.telemetry_directory, &self.session.id, "timed")?;
 
             Some(lap)
         } else {
@@ -269,10 +290,13 @@ fn cardinal_wind_direction(radians: Option<f32>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::query::test_support::make_session;
     use crate::telemetry::model::{
         FlagType, GameStatus, LapEnvironment, LapProgress, LiveTelemetrySample, PhysicsData,
         SessionData, SessionIdentity, SourceFrame, StaticData,
     };
+    use flate2::read::GzDecoder;
+    use std::{fs, io::Read};
 
     /**
      * Creates a new `SourceFrame` with the specified current time, completed laps, and validity status.
@@ -457,5 +481,52 @@ mod tests {
         let transition = tracker.observe(&frame(100, 0, true));
         assert!(transition.first_timed_lap_started);
         assert_eq!(transition.completed_lap, None);
+    }
+
+    #[test]
+    fn recorder_writes_transitions_compresses_completed_laps_and_cleans_partial_lap() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut recorder = SessionRecorder::new_in_directory(
+            directory.path(),
+            make_session("recorded-session", "2026-01-01T00:10:00Z"),
+        )
+        .unwrap();
+        let out_path = recorder.active_lap.path.clone();
+
+        assert!(recorder.process(frame(5_000, 0, true)).unwrap().is_none());
+        assert!(out_path.exists());
+
+        assert!(recorder.process(frame(100, 0, true)).unwrap().is_none());
+
+        let timed_path = recorder.active_lap.path.clone();
+        let timed_lap_id = recorder.active_lap.lap_id.clone();
+        assert!(!out_path.exists());
+        assert!(out_path.with_extension("jsonl.gz").exists());
+
+        recorder.process(frame(40_000, 0, false)).unwrap();
+        let completed = recorder.process(frame(50, 1, true)).unwrap().unwrap();
+        assert_eq!(completed.id, timed_lap_id);
+        assert!(!completed.is_valid);
+        assert_eq!(recorder.session.session_type, "practice");
+        assert_eq!(recorder.identity.as_ref().unwrap().car_id, "car");
+        assert!(!timed_path.exists());
+
+        let mut compressed = String::new();
+        GzDecoder::new(fs::File::open(timed_path.with_extension("jsonl.gz")).unwrap())
+            .read_to_string(&mut compressed)
+            .unwrap();
+        assert_eq!(compressed.lines().count(), 2);
+        assert!(compressed.lines().all(|line| {
+            let value: serde_json::Value = serde_json::from_str(line).unwrap();
+            value["lap_id"] == timed_lap_id && value["lap_type"] == "timed"
+        }));
+
+        let partial_path = recorder.active_lap.path.clone();
+        assert!(partial_path.exists());
+
+        let outcome = recorder.finish();
+        assert!(!partial_path.exists());
+        assert_eq!(outcome.session.laps.len(), 1);
+        assert_eq!(outcome.identity.unwrap().track_abbreviation, "track");
     }
 }

@@ -24,7 +24,11 @@ pub use storage::load_lap_telemetry;
 pub(crate) use storage::{find_timed_lap_telemetry_path, get_session_telemetry_time_range};
 
 #[tauri::command]
-pub async fn start_session(state: State<'_, AppState>, app_handle: AppHandle, sampling_rate: SamplingRate) -> Result<(), String> {
+pub async fn start_session(
+    state: State<'_, AppState>,
+    app_handle: AppHandle,
+    sampling_rate: SamplingRate,
+) -> Result<(), String> {
     // finalize any previously finished telemetry session before starting a new one
     if let Some(finished) = state.telemetry.take_finished().await? {
         finalize_listener_output(&state, &app_handle, finished)?;
@@ -77,23 +81,65 @@ pub async fn stop_session(state: State<'_, AppState>, app_handle: AppHandle) -> 
     Ok(())
 }
 
-// finalizes the listener output by processing the recorded session and saving it to the database
-fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle, output: ListenerTaskOutput) -> Result<(), String> {
+/** Finalizes the listener output by processing the recorded session and saving it to the database. */
+fn finalize_listener_output(
+    state: &State<'_, AppState>,
+    app_handle: &AppHandle,
+    output: ListenerTaskOutput,
+) -> Result<(), String> {
+    finalize_listener_output_with_dependencies(
+        state.inner(),
+        output,
+        Utc::now(),
+        |session_id| {
+            app_handle.emit(
+                "session_finalized",
+                SessionFinalizedEvent {
+                    session_id: session_id.to_string(),
+                },
+            )
+        },
+        |session| {
+            spawn_session_analysis(
+                app_handle.clone(),
+                state.db_connection.clone(),
+                session.clone(),
+            );
+            spawn_workout_progress_check(app_handle.clone(), state.db_connection.clone(), session);
+        },
+    )?;
+    Ok(())
+}
+
+/** Finalizes and persists a recording while keeping notification/background boundaries injectable. */
+fn finalize_listener_output_with_dependencies<E, N, B>(
+    state: &AppState,
+    output: ListenerTaskOutput,
+    ended_at: DateTime<Utc>,
+    notify: N,
+    background_work: B,
+) -> Result<Option<Session>, String>
+where
+    E: Display,
+    N: FnOnce(&str) -> Result<(), E>,
+    B: FnOnce(Session),
+{
     // if there is no recording, return
     let Some(recording) = output.recorder else {
-        return Ok(());
+        return Ok(None);
     };
 
     let mut session = recording.session;
     // if there are no completed laps, return
     if session.laps.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
 
     // prepare session for finalization
-    let identity = recording.identity
+    let identity = recording
+        .identity
         .ok_or_else(|| "Recorded telemetry is missing its game identity".to_string())?;
-    session.ended_at = Utc::now().to_rfc3339();
+    session.ended_at = ended_at.to_rfc3339();
     session.status = "finished".to_string();
     session.session_type = identity.session_type;
     session.is_online = identity.is_online;
@@ -107,7 +153,8 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
     session.length = (end - start).num_milliseconds();
 
     let first_conditions = session.laps[0].track_conditions.clone();
-    session.conditions = if session.laps
+    session.conditions = if session
+        .laps
         .iter()
         .all(|lap| lap.track_conditions == first_conditions)
     {
@@ -116,7 +163,8 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
         "changable".to_string()
     };
 
-    session.average_temperature = session.laps
+    session.average_temperature = session
+        .laps
         .iter()
         .map(|lap| lap.air_temperature)
         .sum::<f32>()
@@ -125,9 +173,7 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
 
     // save session to the database
     {
-        let mut db_connection = state.db_connection
-            .lock()
-            .map_err(|e| e.to_string())?;
+        let mut db_connection = state.db_connection.lock().map_err(|e| e.to_string())?;
 
         let game: Game = get_game_by_state(&db_connection, &identity.game_abbreviation)?;
         let layout: TrackLayout = get_track_layout_by_state(
@@ -147,32 +193,10 @@ fn finalize_listener_output(state: &State<'_, AppState>, app_handle: &AppHandle,
 
     // after the session has been saved to the database, run post-commit tasks
     let session_id = session.id.clone();
-    run_post_commit_tasks(
-        &session_id,
-        |session_id| {
-            app_handle.emit(
-                "session_finalized",
-                SessionFinalizedEvent {
-                    session_id: session_id.to_string(),
-                },
-            )
-        },
-        || {
-            // spawn analysis and progress check tasks after the finalized event
-            spawn_session_analysis(
-                app_handle.clone(),
-                state.db_connection.clone(),
-                session.clone(),
-            );
-            spawn_workout_progress_check(
-                app_handle.clone(),
-                state.db_connection.clone(),
-                session,
-            );
-        },
-    );
+    let completed_session = session.clone();
+    run_post_commit_tasks(&session_id, notify, || background_work(session));
 
-    Ok(())
+    Ok(Some(completed_session))
 }
 
 /**
@@ -198,8 +222,78 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::run_post_commit_tasks;
-    use std::cell::{Cell, RefCell};
+    use super::{finalize_listener_output_with_dependencies, run_post_commit_tasks};
+    use crate::{
+        query::{
+            sessions::get_session_by_id,
+            test_support::{
+                database_with_connection, make_lap, make_session, state_with_connection,
+            },
+        },
+        telemetry::model::{ListenerTaskOutput, RecorderOutcome, SessionIdentity},
+    };
+    use chrono::{TimeZone, Utc};
+    use std::{
+        cell::{Cell, RefCell},
+        sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        },
+    };
+
+    /** Returns a new session finalization state for testing. */
+    fn finalization_state() -> crate::structs::AppState {
+        let connection = database_with_connection();
+        connection
+            .execute_batch(
+                "CREATE TABLE tracks (
+                    id TEXT PRIMARY KEY, name TEXT, abbreviation TEXT, is_clockwise INTEGER
+                 );
+                 INSERT INTO tracks VALUES ('track-1', 'Test Track', 'TRACK', 1);
+                 CREATE TABLE track_layouts (
+                    id TEXT PRIMARY KEY, track_id TEXT, name TEXT, length INTEGER, turns INTEGER
+                 );
+                 INSERT INTO track_layouts VALUES ('layout-1', 'track-1', 'Layout', 5000, 10);",
+            )
+            .unwrap();
+        state_with_connection(connection)
+    }
+
+    /** Returns a listener task output with the specified number of recorded laps for testing. */
+    fn recording(laps: usize) -> ListenerTaskOutput {
+        let mut session = make_session("session-final", "");
+        session.started_at = "2026-01-01T12:00:00Z".into();
+        session.status = "started".into();
+        session.analysis_status = "not_started".into();
+        session.game_id.clear();
+        session.layout_id.clear();
+        session.car_id.clear();
+        session.laps = (0..laps)
+            .map(|index| {
+                let mut lap = make_lap(&format!("lap-{index}"), "session-final");
+                lap.lap_number = index as i32 + 1;
+                lap.air_temperature = 20.0 + index as f32 * 4.0;
+                if index > 0 {
+                    lap.track_conditions = "wet".into();
+                }
+                lap
+            })
+            .collect();
+        ListenerTaskOutput {
+            recorder: Some(RecorderOutcome {
+                session,
+                identity: Some(SessionIdentity {
+                    game_abbreviation: "ACC".into(),
+                    track_abbreviation: "TRACK".into(),
+                    layout_name: "Layout".into(),
+                    car_id: "car-1".into(),
+                    session_type: "practice".into(),
+                    is_online: true,
+                }),
+            }),
+            error: None,
+        }
+    }
 
     #[test]
     fn post_commit_tasks_notify_once_before_starting_background_work() {
@@ -231,5 +325,189 @@ mod tests {
         );
 
         assert!(background_started.get());
+    }
+
+    #[test]
+    fn finalization_persists_complete_session_before_notification_and_background_work() {
+        let state = finalization_state();
+        let order = RefCell::new(Vec::new());
+        let completed = finalize_listener_output_with_dependencies(
+            &state,
+            recording(2),
+            Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+            |session_id| {
+                let stored =
+                    get_session_by_id(&state.db_connection.lock().unwrap(), session_id).unwrap();
+                order.borrow_mut().push(format!("event:{}", stored.status));
+                Ok::<_, String>(())
+            },
+            |session| {
+                order
+                    .borrow_mut()
+                    .push(format!("background:{}", session.laps.len()))
+            },
+        )
+        .unwrap()
+        .unwrap();
+
+        assert_eq!(completed.length, 300_000);
+        assert_eq!(completed.status, "finished");
+        assert_eq!(completed.session_type, "practice");
+        assert!(completed.is_online);
+        assert_eq!(completed.game_id, "game-1");
+        assert_eq!(completed.layout_id, "layout-1");
+        assert_eq!(completed.car_id, "car-1");
+        assert_eq!(completed.conditions, "changable");
+        assert_eq!(completed.average_temperature, 22.0);
+        assert_eq!(completed.analysis_status, "queued");
+        assert_eq!(
+            order.into_inner(),
+            ["event:finished".to_string(), "background:2".to_string()]
+        );
+
+        let stored =
+            get_session_by_id(&state.db_connection.lock().unwrap(), "session-final").unwrap();
+        assert_eq!(stored.laps.len(), 2);
+        assert_eq!(stored.analysis_status, "queued");
+    }
+
+    #[test]
+    fn empty_recordings_and_outputs_are_ignored_without_side_effects() {
+        let state = finalization_state();
+        let calls = Arc::new(AtomicUsize::new(0));
+        for output in [
+            ListenerTaskOutput {
+                recorder: None,
+                error: Some("connection failed".into()),
+            },
+            recording(0),
+        ] {
+            let notify_calls = Arc::clone(&calls);
+            let background_calls = Arc::clone(&calls);
+            assert!(finalize_listener_output_with_dependencies(
+                &state,
+                output,
+                Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+                move |_| {
+                    notify_calls.fetch_add(1, Ordering::SeqCst);
+                    Ok::<_, String>(())
+                },
+                move |_| {
+                    background_calls.fetch_add(1, Ordering::SeqCst);
+                },
+            )
+            .unwrap()
+            .is_none());
+        }
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn identity_and_persistence_failures_do_not_notify_or_start_background_work() {
+        let state = finalization_state();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let mut missing_identity = recording(1);
+        missing_identity.recorder.as_mut().unwrap().identity = None;
+
+        for output in [missing_identity, {
+            let mut unknown_game = recording(1);
+            unknown_game
+                .recorder
+                .as_mut()
+                .unwrap()
+                .identity
+                .as_mut()
+                .unwrap()
+                .game_abbreviation = "UNKNOWN".into();
+            unknown_game
+        }] {
+            let notify_calls = Arc::clone(&calls);
+            let background_calls = Arc::clone(&calls);
+            assert!(finalize_listener_output_with_dependencies(
+                &state,
+                output,
+                Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+                move |_| {
+                    notify_calls.fetch_add(1, Ordering::SeqCst);
+                    Ok::<_, String>(())
+                },
+                move |_| {
+                    background_calls.fetch_add(1, Ordering::SeqCst);
+                },
+            )
+            .is_err());
+        }
+
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        let stored: i64 = state
+            .db_connection
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(stored, 0);
+    }
+
+    #[test]
+    fn duplicate_finalization_notifies_only_after_the_successful_commit() {
+        let state = finalization_state();
+        let notifications = Arc::new(AtomicUsize::new(0));
+        let first_notifications = Arc::clone(&notifications);
+        finalize_listener_output_with_dependencies(
+            &state,
+            recording(1),
+            Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+            move |_| {
+                first_notifications.fetch_add(1, Ordering::SeqCst);
+                Ok::<_, String>(())
+            },
+            |_| {},
+        )
+        .unwrap();
+
+        let second_notifications = Arc::clone(&notifications);
+        assert!(finalize_listener_output_with_dependencies(
+            &state,
+            recording(1),
+            Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+            move |_| {
+                second_notifications.fetch_add(1, Ordering::SeqCst);
+                Ok::<_, String>(())
+            },
+            |_| {},
+        )
+        .is_err());
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn poisoned_database_lock_does_not_notify_or_start_background_work() {
+        let state = finalization_state();
+        let connection = Arc::clone(&state.db_connection);
+        let _ = std::thread::spawn(move || {
+            let _guard = connection.lock().unwrap();
+            panic!("poison database lock");
+        })
+        .join();
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let notify_calls = Arc::clone(&calls);
+        let background_calls = Arc::clone(&calls);
+        let error = finalize_listener_output_with_dependencies(
+            &state,
+            recording(1),
+            Utc.with_ymd_and_hms(2026, 1, 1, 12, 5, 0).unwrap(),
+            move |_| {
+                notify_calls.fetch_add(1, Ordering::SeqCst);
+                Ok::<_, String>(())
+            },
+            move |_| {
+                background_calls.fetch_add(1, Ordering::SeqCst);
+            },
+        )
+        .unwrap_err();
+
+        assert!(error.contains("poison"));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 }

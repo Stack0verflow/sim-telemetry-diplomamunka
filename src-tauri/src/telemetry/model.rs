@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, sync::Mutex, time::Duration};
-use tauri::AppHandle;
 use tokio::{sync::oneshot, task::JoinHandle};
 
 use crate::structs::Session;
@@ -70,7 +69,6 @@ pub enum FlagType {
  * With using `Box<dyn TelemetrySource>`, the caller can work with different telemetry sources through a common interface.
  */
 pub type ConnectSource = fn() -> Result<Box<dyn TelemetrySource>, TelemetrySourceError>;
-
 
 /* Telemetry-related traits */
 
@@ -222,14 +220,14 @@ pub struct RecorderOutcome {
 /**
  * Represents the session recorder, which manages the recording of telemetry data.
  *
- * `app_handle` is the handle to the application.
+ * `telemetry_directory` is the directory where lap telemetry is written.
  * `active_lap` is the currently active telemetry lap.
  * `tracker` is the lap tracker that keeps track of lap states.
  * `session` is the current session data.
  * `identity` is the optional identity of the session.
  */
 pub struct SessionRecorder {
-    pub app_handle: AppHandle,
+    pub telemetry_directory: PathBuf,
     pub active_lap: ActiveTelemetryLap,
     pub tracker: LapTracker,
     pub session: Session,
@@ -384,7 +382,12 @@ impl LiveTelemetrySample {
      * # Returns
      * A `StoredTelemetrySample` containing the converted data.
      */
-    pub fn into_stored(self, session_id: String, lap_id: String, lap_type: String) -> StoredTelemetrySample {
+    pub fn into_stored(
+        self,
+        session_id: String,
+        lap_id: String,
+        lap_type: String,
+    ) -> StoredTelemetrySample {
         StoredTelemetrySample {
             physics: self.physics,
             session: StoredSessionData {
@@ -506,7 +509,8 @@ mod tests {
 
     #[test]
     fn live_sample_conversion_keeps_only_stored_fields_and_identity() {
-        let live: LiveTelemetrySample = serde_json::from_str(include_str!("fixtures/acc_live_sample.json")).unwrap();
+        let live: LiveTelemetrySample =
+            serde_json::from_str(include_str!("fixtures/acc_live_sample.json")).unwrap();
         let expected_physics = live.physics.clone();
         let expected_status = live.session.game_status;
         let expected_position = live.session.normalized_track_position;

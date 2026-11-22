@@ -1657,8 +1657,179 @@ async fn install_model(
 mod tests {
     use super::*;
     use std::collections::HashSet;
+    use std::net::TcpListener;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::thread::JoinHandle;
     use uuid::Uuid;
+
+    /** Creates a new accepting channel for model install events. */
+    fn accepting_channel() -> Channel<ModelInstallEvent> {
+        Channel::new(|_| Ok(()))
+    }
+
+    /** Leaks a string value to a static lifetime. */
+    fn leaked(value: impl Into<String>) -> &'static str {
+        Box::leak(value.into().into_boxed_str())
+    }
+
+    /** Creates a new HTTP test model descriptor. */
+    fn http_test_model(repository_url: String, download_size: u64) -> &'static ModelDescriptor {
+        http_test_model_with_sha(repository_url, download_size, "unused".to_string())
+    }
+
+    /** Creates an HTTP test model descriptor with a verifiable artifact checksum. */
+    fn http_test_model_with_sha(
+        repository_url: String,
+        download_size: u64,
+        sha256: String,
+    ) -> &'static ModelDescriptor {
+        Box::leak(Box::new(ModelDescriptor {
+            id: leaked(format!("http-test-{}", Uuid::new_v4())),
+            display_name: "HTTP Test Model",
+            creator: "test",
+            parameter_count: "tiny",
+            tier: ModelTier::Lightweight,
+            format: "GGUF",
+            quantization: "test",
+            license: "test",
+            file_name: "model test.gguf",
+            download_size,
+            sha256: leaked(sha256),
+            source_revision: "revision",
+            source_url: "http://127.0.0.1",
+            repository_url: leaked(repository_url),
+            notice_text: "test",
+        }))
+    }
+
+    /** A simple HTTP test server for serving model files. */
+    struct HttpTestServer {
+        repository_url: String,
+        request: Arc<Mutex<String>>,
+        request_count: Arc<AtomicUsize>,
+        thread: Option<JoinHandle<()>>,
+    }
+
+    impl HttpTestServer {
+        /** Starts a new HTTP test server with the given response status, headers and chunks. */
+        fn start(
+            status: &str,
+            extra_headers: &[(&str, String)],
+            chunks: Vec<(Vec<u8>, Duration)>,
+        ) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let request = Arc::new(Mutex::new(String::new()));
+            let captured_request = Arc::clone(&request);
+            let request_count = Arc::new(AtomicUsize::new(0));
+            let captured_count = Arc::clone(&request_count);
+            let status = status.to_string();
+            let headers = extra_headers
+                .iter()
+                .map(|(name, value)| ((*name).to_string(), value.clone()))
+                .collect::<Vec<_>>();
+            let content_length: usize = chunks.iter().map(|(chunk, _)| chunk.len()).sum();
+            let thread = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut bytes = Vec::new();
+                let mut buffer = [0_u8; 1024];
+                while !bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+                    let read = stream.read(&mut buffer).unwrap();
+                    if read == 0 {
+                        break;
+                    }
+                    bytes.extend_from_slice(&buffer[..read]);
+                }
+                *captured_request.lock().unwrap() = String::from_utf8_lossy(&bytes).into_owned();
+                captured_count.fetch_add(1, Ordering::SeqCst);
+
+                let mut response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {content_length}\r\nConnection: close\r\n"
+                );
+                for (name, value) in headers {
+                    response.push_str(&format!("{name}: {value}\r\n"));
+                }
+                response.push_str("\r\n");
+                stream.write_all(response.as_bytes()).unwrap();
+                stream.flush().unwrap();
+                for (chunk, delay) in chunks {
+                    if !delay.is_zero() {
+                        std::thread::sleep(delay);
+                    }
+                    if stream.write_all(&chunk).is_err() {
+                        break;
+                    }
+                    let _ = stream.flush();
+                }
+            });
+
+            Self {
+                repository_url: format!("http://{address}"),
+                request,
+                request_count,
+                thread: Some(thread),
+            }
+        }
+
+        /** Starts a server that returns the same empty error response repeatedly. */
+        fn start_repeated_error(status: &str, response_count: usize) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let request = Arc::new(Mutex::new(String::new()));
+            let captured_request = Arc::clone(&request);
+            let request_count = Arc::new(AtomicUsize::new(0));
+            let captured_count = Arc::clone(&request_count);
+            let status = status.to_string();
+            let thread = std::thread::spawn(move || {
+                for _ in 0..response_count {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    let mut bytes = Vec::new();
+                    let mut buffer = [0_u8; 1024];
+                    while !bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+                        let read = stream.read(&mut buffer).unwrap();
+                        if read == 0 {
+                            break;
+                        }
+                        bytes.extend_from_slice(&buffer[..read]);
+                    }
+                    *captured_request.lock().unwrap() =
+                        String::from_utf8_lossy(&bytes).into_owned();
+                    captured_count.fetch_add(1, Ordering::SeqCst);
+                    write!(
+                        stream,
+                        "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                    .unwrap();
+                }
+            });
+
+            Self {
+                repository_url: format!("http://{address}"),
+                request,
+                request_count,
+                thread: Some(thread),
+            }
+        }
+
+        /** Returns the captured HTTP request as a string. */
+        fn request(&self) -> String {
+            self.request.lock().unwrap().clone()
+        }
+
+        /** Returns the number of captured HTTP requests. */
+        fn request_count(&self) -> usize {
+            self.request_count.load(Ordering::SeqCst)
+        }
+    }
+
+    impl Drop for HttpTestServer {
+        /** Cleans up the HTTP test server. */
+        fn drop(&mut self) {
+            if let Some(thread) = self.thread.take() {
+                thread.join().unwrap();
+            }
+        }
+    }
 
     /** Generates temporary model paths. */
     fn temporary_paths() -> ModelPaths {
@@ -2493,6 +2664,239 @@ mod tests {
         assert_eq!(error.code, "filesystem_error");
         assert_eq!(*availability_updates.lock().unwrap(), [true]);
         assert!(paths.model.is_dir());
+
+        fs::remove_dir_all(paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn model_download_http_boundary_handles_fresh_and_resumed_downloads() {
+        let fresh_bytes = b"complete model".to_vec();
+        let fresh_server = HttpTestServer::start(
+            "200 OK",
+            &[("Content-Type", "application/octet-stream".into())],
+            vec![(fresh_bytes.clone(), Duration::ZERO)],
+        );
+        let fresh_model = http_test_model(
+            fresh_server.repository_url.clone(),
+            fresh_bytes.len() as u64,
+        );
+        let fresh_paths = temporary_paths_for(fresh_model);
+        fs::create_dir_all(&fresh_paths.directory).unwrap();
+        let fresh_operation = InstallOperation::new(fresh_model, 0);
+        let client = Client::builder().no_proxy().build().unwrap();
+
+        assert_eq!(
+            download_attempt(
+                &client,
+                fresh_model,
+                &fresh_paths,
+                &fresh_operation,
+                &accepting_channel(),
+            )
+            .await
+            .unwrap(),
+            fresh_bytes.len() as u64
+        );
+        assert_eq!(fs::read(&fresh_paths.partial).unwrap(), fresh_bytes);
+        assert!(!fresh_server
+            .request()
+            .to_ascii_lowercase()
+            .contains("range:"));
+        assert_eq!(
+            fresh_operation.snapshot().downloaded_bytes,
+            fresh_model.download_size
+        );
+
+        let complete = b"resumed model data".to_vec();
+        let prefix_length = 7;
+        let resume_server = HttpTestServer::start(
+            "206 Partial Content",
+            &[(
+                "Content-Range",
+                format!(
+                    "bytes {}-{}/{}",
+                    prefix_length,
+                    complete.len() - 1,
+                    complete.len()
+                ),
+            )],
+            vec![(complete[prefix_length..].to_vec(), Duration::ZERO)],
+        );
+        let resume_model =
+            http_test_model(resume_server.repository_url.clone(), complete.len() as u64);
+        let resume_paths = temporary_paths_for(resume_model);
+        fs::create_dir_all(&resume_paths.directory).unwrap();
+        fs::write(&resume_paths.partial, &complete[..prefix_length]).unwrap();
+        let resume_operation = InstallOperation::new(resume_model, prefix_length as u64);
+
+        download_attempt(
+            &client,
+            resume_model,
+            &resume_paths,
+            &resume_operation,
+            &accepting_channel(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(fs::read(&resume_paths.partial).unwrap(), complete);
+        assert!(resume_server
+            .request()
+            .to_ascii_lowercase()
+            .contains(&format!("range: bytes={prefix_length}-")));
+
+        fs::remove_dir_all(fresh_paths.directory).unwrap();
+        fs::remove_dir_all(resume_paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn model_install_completes_verified_atomic_lifecycle() {
+        let bytes = b"complete verified model artifact".to_vec();
+        let checksum = format!("{:x}", Sha256::digest(&bytes));
+        let server = HttpTestServer::start(
+            "200 OK",
+            &[("Content-Type", "application/octet-stream".into())],
+            vec![(bytes.clone(), Duration::ZERO)],
+        );
+        let model =
+            http_test_model_with_sha(server.repository_url.clone(), bytes.len() as u64, checksum);
+        let paths = temporary_paths_for(model);
+        let operation = Arc::new(InstallOperation::new(model, 0));
+
+        install_model(model, &paths, &operation, &accepting_channel())
+            .await
+            .unwrap();
+
+        assert_eq!(fs::read(&paths.model).unwrap(), bytes);
+        assert!(!paths.partial.exists());
+        assert!(!paths.partial_metadata.exists());
+        assert!(!paths.install_metadata_temporary.exists());
+
+        let metadata = metadata_from(&paths.install_metadata).unwrap();
+        assert!(metadata.matches_model(model));
+        assert!(metadata.installed_at.is_some());
+        assert_eq!(
+            fs::read_to_string(&paths.license).unwrap(),
+            include_str!("../licenses/LICENSE-QWEN.txt")
+        );
+        assert_eq!(
+            fs::read_to_string(&paths.notice).unwrap(),
+            model.notice_text
+        );
+        assert_eq!(operation.snapshot().status, LocalModelStatus::Installed);
+        assert_eq!(
+            inspect_files_with_expected_size(&paths, model, model.download_size).status,
+            LocalModelStatus::Installed
+        );
+
+        fs::remove_dir_all(paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn model_install_retries_transient_download_failures_to_the_limit() {
+        let server =
+            HttpTestServer::start_repeated_error("503 Service Unavailable", MAX_DOWNLOAD_ATTEMPTS);
+        let model = http_test_model(server.repository_url.clone(), 1);
+        let paths = temporary_paths_for(model);
+        let operation = Arc::new(InstallOperation::new(model, 0));
+
+        let error = install_model(model, &paths, &operation, &accepting_channel())
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code, "download_failed");
+        assert_eq!(server.request_count(), MAX_DOWNLOAD_ATTEMPTS);
+        assert!(!paths.model.exists());
+        assert!(!paths.install_metadata.exists());
+        fs::remove_dir_all(paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn model_download_restarts_when_server_ignores_range_and_rejects_truncation() {
+        let complete = b"replacement artifact".to_vec();
+        let restart_server =
+            HttpTestServer::start("200 OK", &[], vec![(complete.clone(), Duration::ZERO)]);
+        let model = http_test_model(restart_server.repository_url.clone(), complete.len() as u64);
+        let paths = temporary_paths_for(model);
+        fs::create_dir_all(&paths.directory).unwrap();
+        fs::write(&paths.partial, b"stale").unwrap();
+        let operation = InstallOperation::new(model, 5);
+        let client = Client::builder().no_proxy().build().unwrap();
+
+        download_attempt(&client, model, &paths, &operation, &accepting_channel())
+            .await
+            .unwrap();
+        assert_eq!(fs::read(&paths.partial).unwrap(), complete);
+        assert!(restart_server
+            .request()
+            .to_ascii_lowercase()
+            .contains("range: bytes=5-"));
+
+        let truncated_server =
+            HttpTestServer::start("200 OK", &[], vec![(b"short".to_vec(), Duration::ZERO)]);
+        let truncated_model = http_test_model(truncated_server.repository_url.clone(), 10);
+        let truncated_paths = temporary_paths_for(truncated_model);
+        fs::create_dir_all(&truncated_paths.directory).unwrap();
+        let truncated_operation = InstallOperation::new(truncated_model, 0);
+        assert_eq!(
+            download_attempt(
+                &client,
+                truncated_model,
+                &truncated_paths,
+                &truncated_operation,
+                &accepting_channel(),
+            )
+            .await
+            .unwrap_err()
+            .code,
+            "incomplete_download"
+        );
+        assert_eq!(fs::read(&truncated_paths.partial).unwrap(), b"short");
+
+        fs::remove_dir_all(paths.directory).unwrap();
+        fs::remove_dir_all(truncated_paths.directory).unwrap();
+    }
+
+    #[tokio::test]
+    async fn cancelling_an_in_flight_model_download_preserves_the_partial_file() {
+        let server = HttpTestServer::start(
+            "200 OK",
+            &[],
+            vec![
+                (b"first".to_vec(), Duration::ZERO),
+                (b"second".to_vec(), Duration::from_millis(300)),
+            ],
+        );
+        let model = http_test_model(server.repository_url.clone(), 11);
+        let paths = temporary_paths_for(model);
+        fs::create_dir_all(&paths.directory).unwrap();
+        let operation = Arc::new(InstallOperation::new(model, 0));
+        let task_operation = Arc::clone(&operation);
+        let task_paths = paths.clone();
+        let task = tokio::spawn(async move {
+            let client = Client::builder().no_proxy().build().unwrap();
+            download_attempt(
+                &client,
+                model,
+                &task_paths,
+                &task_operation,
+                &accepting_channel(),
+            )
+            .await
+        });
+
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if file_size(&paths.partial).unwrap_or(0) >= 5 {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        operation.cancellation.cancel();
+        assert_eq!(task.await.unwrap().unwrap_err().code, "cancelled");
+        assert_eq!(fs::read(&paths.partial).unwrap(), b"first");
 
         fs::remove_dir_all(paths.directory).unwrap();
     }

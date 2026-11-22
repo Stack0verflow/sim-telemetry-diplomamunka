@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
+    ffi::{OsStr, OsString},
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -1057,7 +1058,11 @@ fn run_analyzer_request<T: Serialize, O: serde::de::DeserializeOwned>(
     let _ = fs::remove_file(&request_path);
 
     // parse the successful process output into the response type expected by the caller
-    serde_json::from_slice(&output?).map_err(|e| format!("Invalid analyzer output: {e}"))
+    parse_analyzer_output(&output?)
+}
+
+fn parse_analyzer_output<O: serde::de::DeserializeOwned>(output: &[u8]) -> Result<O, String> {
+    serde_json::from_slice(output).map_err(|e| format!("Invalid analyzer output: {e}"))
 }
 
 fn execute_analyzer(
@@ -1076,33 +1081,47 @@ fn execute_analyzer(
     );
 
     // if the packaged executable exists, run it directly in the requested CLI mode
-    let output = if let Some(executable) = executable.filter(|path| path.is_file()) {
-        Command::new(executable)
-            .arg("--mode")
-            .arg(mode)
-            .arg("--input")
-            .arg(request_path)
-            .output()
+    if let Some(executable) = executable.filter(|path| path.is_file()) {
+        execute_analyzer_program(executable.as_os_str(), &[], mode, request_path)
     }
     // otherwise, run the Python script using the system's Python interpreter
     else {
         let script = resolve_analysis_file(app_handle, "session_analyzer.py")
             .ok_or_else(|| "Session analyzer script was not found".to_string())?;
-        Command::new(if cfg!(windows) { "python" } else { "python3" })
-            .arg(script)
-            .arg("--mode")
-            .arg(mode)
-            .arg("--input")
-            .arg(request_path)
-            .output()
+        execute_analyzer_program(
+            OsStr::new(if cfg!(windows) { "python" } else { "python3" }),
+            &[script.into_os_string()],
+            mode,
+            request_path,
+        )
     }
-    .map_err(|e| format!("Failed to start session analyzer: {e}"))?;
+}
+
+/** Executes the analyzer CLI while preserving native argument boundaries and paths. */
+fn execute_analyzer_program(
+    program: &OsStr,
+    prefix_arguments: &[OsString],
+    mode: &str,
+    request_path: &Path,
+) -> Result<Vec<u8>, String> {
+    let output = Command::new(program)
+        .args(prefix_arguments)
+        .arg("--mode")
+        .arg(mode)
+        .arg("--input")
+        .arg(request_path)
+        .output()
+        .map_err(|e| format!("Failed to start session analyzer: {e}"))?;
 
     // return stderr as the failure reason for a non-zero exit status
     // successful diagnostics are logged without treating a version 1 fallback warning as failure
     let diagnostics = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if !output.status.success() {
-        return Err(diagnostics);
+        return Err(if diagnostics.is_empty() {
+            format!("Session analyzer exited with status {}", output.status)
+        } else {
+            diagnostics
+        });
     }
     if !diagnostics.is_empty() {
         tracing::warn!(
@@ -1140,7 +1159,36 @@ pub(crate) fn resolve_analysis_file(app_handle: &AppHandle, file_name: &str) -> 
 mod tests {
     use super::*;
     use crate::query::test_support::{make_lap, make_session};
-    use std::cell::Cell;
+    use std::{cell::Cell, io::Write};
+
+    /**
+     * Creates a fake analyzer executable for testing purposes.
+     * `/D` disables any configured AutoRun commands in cmd.exe,
+     * `/C` carries out the command specified by the string and then terminate.
+     */
+    #[cfg(windows)]
+    fn analyzer_test_command(directory: &Path, body: &str) -> (OsString, Vec<OsString>) {
+        let script = directory.join("fake_analyzer.cmd");
+        fs::write(&script, body).unwrap();
+        (
+            OsString::from("cmd"),
+            vec![
+                OsString::from("/D"),
+                OsString::from("/C"),
+                script.into_os_string(),
+            ],
+        )
+    }
+
+    /**
+     * Creates a fake analyzer executable for testing purposes on non-Windows platforms.
+     */
+    #[cfg(not(windows))]
+    fn analyzer_test_command(directory: &Path, body: &str) -> (OsString, Vec<OsString>) {
+        let script = directory.join("fake analyzer.sh");
+        fs::write(&script, body).unwrap();
+        (OsString::from("/bin/sh"), vec![script.into_os_string()])
+    }
 
     /** Returns a valid `AnalysisPromptOutputV1` instance. */
     fn valid_session_ai_prompt_output() -> AnalysisPromptOutputV1 {
@@ -1539,5 +1587,167 @@ mod tests {
 
         assert!(finish_or_continue_training(&first_key).is_none());
         assert!(finish_or_continue_training(&second_key).is_none());
+    }
+
+    #[test]
+    fn analyzer_process_boundary_preserves_mode_and_unicode_input_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let request_path = directory.path().join("request with spaces ü.json");
+        fs::write(&request_path, br#"{"request":true}"#).unwrap();
+
+        #[cfg(windows)]
+        let body = r#"@echo off
+            if not "%~1"=="--mode" goto bad
+            if not "%~2"=="analyze" goto bad
+            if not "%~3"=="--input" goto bad
+            if not exist "%~4" goto bad
+            >&2 echo expected diagnostic
+            <nul set /p ={"ok":true}
+            exit /b 0
+            :bad
+            >&2 echo bad arguments
+            exit /b 9"#;
+        #[cfg(not(windows))]
+        let body = r#"if [ "$1" != "--mode" ] || [ "$2" != "analyze" ] || [ "$3" != "--input" ] || [ ! -f "$4" ]; then echo "bad arguments" >&2; exit 9; fi
+            echo "expected diagnostic" >&2
+            printf '{"ok":true}'"#;
+
+        let (program, prefix) = analyzer_test_command(directory.path(), body);
+        let output =
+            execute_analyzer_program(program.as_os_str(), &prefix, "analyze", &request_path)
+                .unwrap();
+        let parsed: serde_json::Value = parse_analyzer_output(&output).unwrap();
+        assert_eq!(parsed, serde_json::json!({ "ok": true }));
+    }
+
+    #[test]
+    fn analyzer_process_boundary_surfaces_stderr_and_start_failures() {
+        let directory = tempfile::tempdir().unwrap();
+        let request_path = directory.path().join("request.json");
+        fs::write(&request_path, b"{}").unwrap();
+
+        #[cfg(windows)]
+        let body = "@echo off\r\n>&2 echo analyzer exploded\r\nexit /b 7";
+        #[cfg(not(windows))]
+        let body = "echo 'analyzer exploded' >&2; exit 7";
+        let (program, prefix) = analyzer_test_command(directory.path(), body);
+        assert_eq!(
+            execute_analyzer_program(program.as_os_str(), &prefix, "train", &request_path)
+                .unwrap_err(),
+            "analyzer exploded"
+        );
+
+        let missing = directory.path().join("missing-analyzer-executable");
+        assert!(
+            execute_analyzer_program(missing.as_os_str(), &[], "train", &request_path)
+                .unwrap_err()
+                .contains("Failed to start session analyzer")
+        );
+    }
+
+    #[test]
+    fn analyzer_output_parser_rejects_invalid_json() {
+        let error = parse_analyzer_output::<serde_json::Value>(b"not-json").unwrap_err();
+        assert!(error.starts_with("Invalid analyzer output:"));
+    }
+
+    #[test]
+    fn bundled_python_analyzer_cli_preserves_analyze_and_train_schema_contracts() {
+        let directory = tempfile::tempdir().unwrap();
+        let telemetry_path = directory.path().join("lap.jsonl.gz");
+        let telemetry_file = fs::File::create(&telemetry_path).unwrap();
+        let mut telemetry =
+            flate2::write::GzEncoder::new(telemetry_file, flate2::Compression::default());
+        for index in 0..=200 {
+            let position = index as f64 / 200.0;
+            writeln!(
+                telemetry,
+                "{}",
+                serde_json::json!({
+                    "timestamp": index * 450,
+                    "physics": {
+                        "steering_angle": if (0.2..0.4).contains(&position) { 0.2 } else { 0.0 },
+                        "brake": if (0.2..0.25).contains(&position) { 0.7 } else { 0.0 },
+                        "throttle": if (0.2..0.35).contains(&position) { 0.3 } else { 1.0 },
+                        "speed": 120.0,
+                        "gear": 4,
+                        "fuel": 40.0,
+                        "road_temp": 30.0,
+                        "is_pit_limiter_on": false
+                    },
+                    "session": {
+                        "normalized_track_position": position,
+                        "is_pitting": false,
+                        "is_in_pit_lane": false,
+                        "flag_type": "none"
+                    }
+                })
+            )
+            .unwrap();
+        }
+        telemetry.finish().unwrap();
+
+        let analyze_request = AnalysisInput {
+            session_id: "cli-session".into(),
+            game_id: "game".into(),
+            layout_id: "layout".into(),
+            car_id: "car".into(),
+            layout_length: 5_000,
+            conditions: "dry".into(),
+            ended_at: "2026-01-01T00:00:00Z".into(),
+            corner_map_path: None,
+            model_directory: directory
+                .path()
+                .join("models")
+                .to_string_lossy()
+                .into_owned(),
+            laps: vec![AnalysisLapInput {
+                id: "cli-lap".into(),
+                lap_number: 1,
+                lap_time: 90_000,
+                is_valid: true,
+                track_conditions: "dry".into(),
+                weather: "dry".into(),
+                air_temperature: 20.0,
+                track_temperature: 30.0,
+                grip_level: "optimum".into(),
+                telemetry_path: telemetry_path.to_string_lossy().into_owned(),
+            }],
+        };
+        let analyze_path = directory.path().join("analyze.json");
+        fs::write(&analyze_path, serde_json::to_vec(&analyze_request).unwrap()).unwrap();
+
+        let script = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("analysis")
+            .join("session_analyzer.py");
+        let python = OsStr::new(if cfg!(windows) { "python" } else { "python3" });
+        let prefix = [script.into_os_string()];
+        let output = execute_analyzer_program(python, &prefix, "analyze", &analyze_path).unwrap();
+        let analyzed: AnalysisOutput = parse_analyzer_output(&output).unwrap();
+
+        assert_eq!(analyzed.reference_lap_id.as_deref(), Some("cli-lap"));
+        assert!(!analyzed.metrics.is_empty());
+        assert!(!analyzed.feedback.is_empty());
+
+        let train_request = AnalysisTrainingInput {
+            game_id: "game".into(),
+            layout_id: "layout".into(),
+            car_id: "car".into(),
+            layout_length: 5_000,
+            corner_map_path: None,
+            model_directory: directory
+                .path()
+                .join("models")
+                .to_string_lossy()
+                .into_owned(),
+            sessions: Vec::new(),
+        };
+        let train_path = directory.path().join("train.json");
+        fs::write(&train_path, serde_json::to_vec(&train_request).unwrap()).unwrap();
+        let output = execute_analyzer_program(python, &prefix, "train", &train_path).unwrap();
+        let trained: AnalysisTrainingOutput = parse_analyzer_output(&output).unwrap();
+
+        assert!(!trained.trained);
+        assert_eq!(trained.reason.as_deref(), Some("corner map is unavailable"));
     }
 }

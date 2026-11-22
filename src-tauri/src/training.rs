@@ -345,6 +345,20 @@ fn check_workout_progress(
     db_connection: &Arc<Mutex<Connection>>,
     session: &Session,
 ) -> Result<(), String> {
+    check_workout_progress_with_time_range(
+        db_connection,
+        session,
+        |session_id| get_session_telemetry_time_range(app_handle, session_id),
+        || Ok(()),
+    )
+}
+
+fn check_workout_progress_with_time_range(
+    db_connection: &Arc<Mutex<Connection>>,
+    session: &Session,
+    telemetry_time_range: impl FnOnce(&str) -> Result<Option<(u64, u64)>, String>,
+    before_workout_recheck: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
     // if the session does not have the required number of laps, skip the workout progress check
     if session.laps.len() < REQUIRED_LAP_COUNT {
         return Ok(());
@@ -375,9 +389,7 @@ fn check_workout_progress(
     }
 
     // get the time range of the session telemetry
-    let Some((first_timestamp, last_timestamp)) =
-        get_session_telemetry_time_range(app_handle, &session.id)?
-    else {
+    let Some((first_timestamp, last_timestamp)) = telemetry_time_range(&session.id)? else {
         return Ok(());
     };
 
@@ -392,6 +404,7 @@ fn check_workout_progress(
 
     let workout_started_at = telemetry_timestamp_to_rfc3339(first_timestamp)?;
     let current_time = Utc::now().to_rfc3339();
+    before_workout_recheck()?;
 
     let mut conn = db_connection
         .lock()
@@ -1460,7 +1473,8 @@ mod tests {
     use super::*;
     use crate::query::sessions::save_session;
     use crate::query::test_support::{
-        database_with_connection, make_session, make_training_plan, state_with_connection,
+        database_with_connection, make_lap, make_session, make_training_plan, make_training_week,
+        make_workout, state_with_connection,
     };
     use crate::structs::AnalysisMetrics;
 
@@ -1570,6 +1584,148 @@ mod tests {
         assert!(telemetry_timestamp_to_rfc3339(i64::MAX as u64)
             .unwrap_err()
             .contains("invalid"));
+    }
+
+    #[test]
+    fn workout_progress_uses_session_telemetry_duration_and_updates_the_saved_hierarchy() {
+        let mut connection = database_with_connection();
+        let plan = make_training_plan("progress-plan");
+        let week = make_training_week("progress-week", &plan.id);
+        let mut workout = make_workout("progress-workout", &week.id);
+        workout.duration = 20;
+        save_generated_training_plan(&connection, &plan, &[week], &[workout]).unwrap();
+
+        let mut session = make_session("progress-session", "2026-01-02T12:00:00Z");
+        session.laps = vec![
+            make_lap("progress-lap-1", &session.id),
+            make_lap("progress-lap-2", &session.id),
+        ];
+        save_session(&mut connection, session.clone()).unwrap();
+        let db_connection = Arc::new(Mutex::new(connection));
+        let first_timestamp = 1_767_355_200_000_u64;
+        let last_timestamp = first_timestamp + 20 * 60_000;
+
+        check_workout_progress_with_time_range(
+            &db_connection,
+            &session,
+            |session_id| {
+                assert_eq!(session_id, "progress-session");
+                Ok(Some((first_timestamp, last_timestamp)))
+            },
+            || Ok(()),
+        )
+        .unwrap();
+
+        let connection = db_connection.lock().unwrap();
+        let (status, started_at, ended_at): (String, String, String) = connection
+            .query_row(
+                "SELECT status, started_at, ended_at FROM workouts WHERE id = 'progress-workout'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(status, "finished");
+        assert_eq!(
+            started_at,
+            telemetry_timestamp_to_rfc3339(first_timestamp).unwrap()
+        );
+        assert!(!ended_at.is_empty());
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT status FROM training_weeks WHERE id = 'progress-week'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .unwrap(),
+            "finished"
+        );
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT status FROM training_plans WHERE id = 'progress-plan'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .unwrap(),
+            "finished"
+        );
+    }
+
+    #[test]
+    fn workout_progress_skips_completion_when_the_pending_workout_changes() {
+        let mut connection = database_with_connection();
+        let plan = make_training_plan("race-plan");
+        let week = make_training_week("race-week", &plan.id);
+        let first_workout = make_workout("race-workout-1", &week.id);
+        let mut second_workout = make_workout("race-workout-2", &week.id);
+        second_workout.order_number = 2;
+        save_generated_training_plan(
+            &connection,
+            &plan,
+            &[week],
+            &[first_workout, second_workout],
+        )
+        .unwrap();
+
+        let mut session = make_session("race-session", "2026-01-02T12:00:00Z");
+        session.laps = vec![
+            make_lap("race-lap-1", &session.id),
+            make_lap("race-lap-2", &session.id),
+        ];
+        save_session(&mut connection, session.clone()).unwrap();
+        let db_connection = Arc::new(Mutex::new(connection));
+        let changed_connection = Arc::clone(&db_connection);
+
+        check_workout_progress_with_time_range(
+            &db_connection,
+            &session,
+            |_| Ok(Some((1_767_355_200_000, 1_767_356_400_000))),
+            move || {
+                changed_connection
+                    .lock()
+                    .map_err(|_| "Database lock was poisoned".to_string())?
+                    .execute(
+                        "UPDATE workouts SET status = 'finished' WHERE id = 'race-workout-1'",
+                        [],
+                    )
+                    .map_err(|error| error.to_string())?;
+                Ok(())
+            },
+        )
+        .unwrap();
+
+        let connection = db_connection.lock().unwrap();
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT status FROM workouts WHERE id = 'race-workout-2'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .unwrap(),
+            "not started"
+        );
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT status FROM training_weeks WHERE id = 'race-week'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .unwrap(),
+            "not started"
+        );
+        assert_eq!(
+            connection
+                .query_row(
+                    "SELECT status FROM training_plans WHERE id = 'race-plan'",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .unwrap(),
+            "not started"
+        );
     }
 
     #[test]
