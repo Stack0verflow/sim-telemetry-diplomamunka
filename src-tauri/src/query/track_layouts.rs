@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 
-use crate::structs::{AppState, Track, TrackLayout};
 use super::tracks::get_track_by_abbreviation;
+use crate::structs::{AppState, Track, TrackLayout};
 
 pub fn get_all_track_layouts(state: &AppState) -> Result<Vec<TrackLayout>, String> {
     let conn = state.db_connection.lock().unwrap();
@@ -27,7 +27,11 @@ pub fn get_all_track_layouts(state: &AppState) -> Result<Vec<TrackLayout>, Strin
     Ok(track_layouts)
 }
 
-pub fn get_track_layout_by_state(conn: &Connection, track_abbreviation: &String, layout_name: Option<String>) -> Result<TrackLayout, String> {
+pub fn get_track_layout_by_state(
+    conn: &Connection,
+    track_abbreviation: &String,
+    layout_name: Option<String>,
+) -> Result<TrackLayout, String> {
     let name = layout_name.unwrap_or("GP".to_string());
 
     let track: Track = get_track_by_abbreviation(conn, track_abbreviation)?;

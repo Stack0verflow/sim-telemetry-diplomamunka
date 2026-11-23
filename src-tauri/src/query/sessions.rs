@@ -30,18 +30,10 @@ fn session_from_row(row: &Row<'_>) -> rusqlite::Result<Session> {
         analysis_generated_at: row.get(14)?,
         reference_lap_id: row.get(15)?,
         analysis_metrics: serde_json::from_str(&row.get::<_, String>(16)?).map_err(|e| {
-            rusqlite::Error::FromSqlConversionFailure(
-                16,
-                rusqlite::types::Type::Text,
-                Box::new(e),
-            )
+            rusqlite::Error::FromSqlConversionFailure(16, rusqlite::types::Type::Text, Box::new(e))
         })?,
         analysis_feedback: serde_json::from_str(&row.get::<_, String>(17)?).map_err(|e| {
-            rusqlite::Error::FromSqlConversionFailure(
-                17,
-                rusqlite::types::Type::Text,
-                Box::new(e),
-            )
+            rusqlite::Error::FromSqlConversionFailure(17, rusqlite::types::Type::Text, Box::new(e))
         })?,
         is_synced: row.get(18)?,
         sync_excluded: row.get(19)?,
@@ -54,14 +46,14 @@ fn session_from_row(row: &Row<'_>) -> rusqlite::Result<Session> {
 }
 
 pub fn get_all_sessions(state: &AppState) -> Result<Vec<Session>, String> {
-    let conn = state.db_connection.lock()
+    let conn = state
+        .db_connection
+        .lock()
         .map_err(|_| "Database lock was poisoned".to_string())?;
 
     let mut sessions = {
         let sql = format!("SELECT {} FROM sessions", SESSION_COLUMNS);
-        let mut statement = conn
-            .prepare(&sql)
-            .map_err(|e| e.to_string())?;
+        let mut statement = conn.prepare(&sql).map_err(|e| e.to_string())?;
 
         let sessions = statement
             .query_map([], session_from_row)
@@ -81,9 +73,7 @@ pub fn get_all_sessions(state: &AppState) -> Result<Vec<Session>, String> {
 
 pub fn get_session_by_id(conn: &Connection, session_id: &str) -> Result<Session, String> {
     let sql = format!("SELECT {} FROM sessions WHERE id = ?1", SESSION_COLUMNS);
-    let mut statement = conn
-        .prepare(&sql)
-        .map_err(|e| e.to_string())?;
+    let mut statement = conn.prepare(&sql).map_err(|e| e.to_string())?;
 
     let mut session = statement
         .query_row([session_id], session_from_row)
@@ -93,7 +83,11 @@ pub fn get_session_by_id(conn: &Connection, session_id: &str) -> Result<Session,
     Ok(session)
 }
 
-pub fn update_analysis_status(conn: &Connection, session_id: &str, status: &str) -> Result<(), String> {
+pub fn update_analysis_status(
+    conn: &Connection,
+    session_id: &str,
+    status: &str,
+) -> Result<(), String> {
     conn.execute(
         "UPDATE sessions SET analysis_status = ?1, is_synced = 0 WHERE id = ?2",
         (status, session_id),
@@ -103,7 +97,10 @@ pub fn update_analysis_status(conn: &Connection, session_id: &str, status: &str)
     Ok(())
 }
 
-pub(crate) fn is_session_analysis_completed(conn: &Connection, session_id: &str) -> Result<bool, String> {
+pub(crate) fn is_session_analysis_completed(
+    conn: &Connection,
+    session_id: &str,
+) -> Result<bool, String> {
     conn.query_row(
         "SELECT analysis_status = 'completed' FROM sessions WHERE id = ?1",
         [session_id],
@@ -120,10 +117,8 @@ pub fn save_analysis_result(
     metrics: &[crate::structs::AnalysisMetrics],
     feedback: &[crate::structs::AnalysisFeedback],
 ) -> Result<(), String> {
-    let metrics = serde_json::to_string(metrics)
-        .map_err(|e| e.to_string())?;
-    let feedback = serde_json::to_string(feedback)
-        .map_err(|e| e.to_string())?;
+    let metrics = serde_json::to_string(metrics).map_err(|e| e.to_string())?;
+    let feedback = serde_json::to_string(feedback).map_err(|e| e.to_string())?;
 
     conn.execute(
         "UPDATE sessions SET analysis_status = 'completed', analysis_generated_at = ?1, reference_lap_id = ?2, analysis_metrics = ?3, analysis_feedback = ?4, is_synced = 0 WHERE id = ?5",
@@ -178,13 +173,12 @@ fn get_all_laps_for_session(conn: &Connection, session: &Session) -> Result<Vec<
  * `Ok(())` if the session was successfully saved, or the error occurred during the operation.
  */
 pub fn save_session(conn: &mut Connection, session: Session) -> Result<(), String> {
-    let analysis_metrics = serde_json::to_string(&session.analysis_metrics)
-        .map_err(|e| e.to_string())?;
-    let analysis_feedback = serde_json::to_string(&session.analysis_feedback)
-        .map_err(|e| e.to_string())?;
+    let analysis_metrics =
+        serde_json::to_string(&session.analysis_metrics).map_err(|e| e.to_string())?;
+    let analysis_feedback =
+        serde_json::to_string(&session.analysis_feedback).map_err(|e| e.to_string())?;
 
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     transaction
         .execute(
@@ -245,8 +239,7 @@ pub fn save_session(conn: &mut Connection, session: Session) -> Result<(), Strin
 
     save_laps(&transaction, session.laps)?;
 
-    transaction.commit()
-        .map_err(|e| e.to_string())
+    transaction.commit().map_err(|e| e.to_string())
 }
 
 /**
@@ -263,10 +256,8 @@ pub fn update_session_sync_metadata(
     state: &AppState,
     updates: Vec<SessionSyncMetadataUpdate>,
 ) -> Result<(), String> {
-    let mut conn = state.db_connection.lock()
-        .map_err(|e| e.to_string())?;
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let mut conn = state.db_connection.lock().map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     for update in updates {
         let updated_rows = transaction
@@ -296,11 +287,16 @@ pub fn update_session_sync_metadata(
         }
     }
 
-    transaction.commit()
-        .map_err(|e| e.to_string())
+    transaction.commit().map_err(|e| e.to_string())
 }
 
-pub fn has_newer_completed_session(conn: &Connection, game_id: &str, layout_id: &str, car_id: &str, ended_at: &str) -> Result<bool, String> {
+pub fn has_newer_completed_session(
+    conn: &Connection,
+    game_id: &str,
+    layout_id: &str,
+    car_id: &str,
+    ended_at: &str,
+) -> Result<bool, String> {
     // restrict the check to the exact game/layout/car model group
     conn.query_row(
         "SELECT EXISTS(
@@ -320,7 +316,7 @@ pub fn get_training_session_headers(
     layout_id: &str,
     car_id: &str,
     ended_at: &str,
-    limit: i64
+    limit: i64,
 ) -> Result<Vec<(String, String, String)>, String> {
     // return only completed sessions that existed by the target session's cutoff
     let mut statement = conn
@@ -352,7 +348,11 @@ pub fn get_training_session_headers(
 
 // gets the number of existing sessions for each layout, filtered by game_id and car_class
 // returns a HashMap where the key is the layout_id and the value is the count of sessions for that layout
-pub fn get_layout_session_counts_by_game_and_car_class(conn: &Connection, game_id: &str, car_class: &str) -> Result<HashMap<String, i64>, String> {
+pub fn get_layout_session_counts_by_game_and_car_class(
+    conn: &Connection,
+    game_id: &str,
+    car_class: &str,
+) -> Result<HashMap<String, i64>, String> {
     let mut statement = conn
         .prepare(
             "SELECT sessions.layout_id, COUNT(*)
@@ -377,7 +377,9 @@ pub fn get_layout_session_counts_by_game_and_car_class(conn: &Connection, game_i
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::query::test_support::{database_with_connection, make_lap, make_session, state_with_connection};
+    use crate::query::test_support::{
+        database_with_connection, make_lap, make_session, state_with_connection,
+    };
     use crate::structs::{AnalysisFeedback, AnalysisMetrics, SessionSyncMetadataUpdate};
 
     /**
@@ -389,7 +391,12 @@ mod tests {
     fn database_with_invalid_metrics() -> Connection {
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("bad", "2026-01-03")).unwrap();
-        connection.execute("UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'bad'", []).unwrap();
+        connection
+            .execute(
+                "UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'bad'",
+                [],
+            )
+            .unwrap();
 
         connection
     }
@@ -403,7 +410,12 @@ mod tests {
     fn database_with_invalid_feedback() -> Connection {
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("bad", "2026-01-03")).unwrap();
-        connection.execute("UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'bad'", []).unwrap();
+        connection
+            .execute(
+                "UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'bad'",
+                [],
+            )
+            .unwrap();
 
         connection
     }
@@ -428,19 +440,41 @@ mod tests {
         assert!(found.server_is_public.is_none());
         assert!(found.last_synced_metadata_hash.is_none());
         assert!(!found.needs_setup_link_refresh);
-        assert_eq!(get_all_laps_for_session(&connection, &found).unwrap().len(), 2);
+        assert_eq!(
+            get_all_laps_for_session(&connection, &found).unwrap().len(),
+            2
+        );
 
         let metrics = [AnalysisMetrics {
-            metrics_type: "pace consistency".into(), value: 82, raw_value: None,
-            unit: None, confidence: 0.9, sample_count: 3,
+            metrics_type: "pace consistency".into(),
+            value: 82,
+            raw_value: None,
+            unit: None,
+            confidence: 0.9,
+            sample_count: 3,
         }];
         let feedback = [AnalysisFeedback {
-            feedback_type: "strength".into(), message: "Good pace".into(), corner: None,
-            severity: None, confidence: 0.9, estimated_time_loss: None, evidence: None,
-            supporting_lap_ids: vec![], track_position_start: None, track_position_end: None,
+            feedback_type: "strength".into(),
+            message: "Good pace".into(),
+            corner: None,
+            severity: None,
+            confidence: 0.9,
+            estimated_time_loss: None,
+            evidence: None,
+            supporting_lap_ids: vec![],
+            track_position_start: None,
+            track_position_end: None,
         }];
 
-        save_analysis_result(&connection, "session-1", Some("lap-1"), "2026-01-04", &metrics, &feedback).unwrap();
+        save_analysis_result(
+            &connection,
+            "session-1",
+            Some("lap-1"),
+            "2026-01-04",
+            &metrics,
+            &feedback,
+        )
+        .unwrap();
 
         assert!(is_session_analysis_completed(&connection, "session-1").unwrap());
 
@@ -495,7 +529,10 @@ mod tests {
         .unwrap();
 
         let sessions = get_all_sessions(&state).unwrap();
-        let first_session = sessions.iter().find(|session| session.id == "session-1").unwrap();
+        let first_session = sessions
+            .iter()
+            .find(|session| session.id == "session-1")
+            .unwrap();
         assert!(first_session.is_synced);
         assert!(!first_session.sync_excluded);
         assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
@@ -506,7 +543,10 @@ mod tests {
         );
         assert!(!first_session.needs_setup_link_refresh);
 
-        let second_session = sessions.iter().find(|session| session.id == "session-2").unwrap();
+        let second_session = sessions
+            .iter()
+            .find(|session| session.id == "session-2")
+            .unwrap();
         assert!(!second_session.is_synced);
         assert!(second_session.sync_excluded);
         assert_eq!(second_session.sync_owner_id.as_deref(), Some("owner-2"));
@@ -546,7 +586,10 @@ mod tests {
 
         // verify that the first session's sync metadata remains unchanged after the failed update
         let sessions = get_all_sessions(&state).unwrap();
-        let first_session = sessions.iter().find(|session| session.id == "session-1").unwrap();
+        let first_session = sessions
+            .iter()
+            .find(|session| session.id == "session-1")
+            .unwrap();
         assert!(first_session.is_synced);
         assert!(!first_session.sync_excluded);
         assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
@@ -575,19 +618,18 @@ mod tests {
         assert!(session.needs_setup_link_refresh);
 
         connection
-            .execute("UPDATE sessions SET is_synced = 1 WHERE id = 'session-1'", [])
+            .execute(
+                "UPDATE sessions SET is_synced = 1 WHERE id = 'session-1'",
+                [],
+            )
             .unwrap();
-        assert!(get_session_by_id(&connection, "session-1").unwrap().is_synced);
+        assert!(
+            get_session_by_id(&connection, "session-1")
+                .unwrap()
+                .is_synced
+        );
 
-        save_analysis_result(
-            &connection,
-            "session-1",
-            None,
-            "2026-01-04",
-            &[],
-            &[],
-        )
-        .unwrap();
+        save_analysis_result(&connection, "session-1", None, "2026-01-04", &[], &[]).unwrap();
 
         let session = get_session_by_id(&connection, "session-1").unwrap();
         assert!(!session.is_synced);
@@ -599,8 +641,12 @@ mod tests {
     fn session_queries_filter_by_model_date_status_and_car_class() {
         let mut connection = database_with_connection();
 
-        for (id, ended_at) in [("old", "2026-01-02"), ("middle", "2026-01-03"),
-            ("new", "2026-01-04"), ("latest", "2026-01-05")] {
+        for (id, ended_at) in [
+            ("old", "2026-01-02"),
+            ("middle", "2026-01-03"),
+            ("new", "2026-01-04"),
+            ("latest", "2026-01-05"),
+        ] {
             save_session(&mut connection, make_session(id, ended_at)).unwrap();
         }
 
@@ -614,18 +660,67 @@ mod tests {
 
         update_analysis_status(&connection, "latest", "queued").unwrap();
 
-        assert!(has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "2026-01-02").unwrap());
-        assert!(!has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "2026-01-04").unwrap());
-        assert!(!has_newer_completed_session(&connection, "other-game", "layout-1", "car-1", "2026-01-02").unwrap());
+        assert!(has_newer_completed_session(
+            &connection,
+            "game-1",
+            "layout-1",
+            "car-1",
+            "2026-01-02"
+        )
+        .unwrap());
+        assert!(!has_newer_completed_session(
+            &connection,
+            "game-1",
+            "layout-1",
+            "car-1",
+            "2026-01-04"
+        )
+        .unwrap());
+        assert!(!has_newer_completed_session(
+            &connection,
+            "other-game",
+            "layout-1",
+            "car-1",
+            "2026-01-02"
+        )
+        .unwrap());
 
-        let headers = get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "2026-01-03", 2).unwrap();
-        assert_eq!(headers.iter().map(|header| header.0.as_str()).collect::<Vec<_>>(), ["middle", "old"]);
-        assert!(get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "2026-01-01", 2).unwrap().is_empty());
+        let headers = get_training_session_headers(
+            &connection,
+            "game-1",
+            "layout-1",
+            "car-1",
+            "2026-01-03",
+            2,
+        )
+        .unwrap();
+        assert_eq!(
+            headers
+                .iter()
+                .map(|header| header.0.as_str())
+                .collect::<Vec<_>>(),
+            ["middle", "old"]
+        );
+        assert!(get_training_session_headers(
+            &connection,
+            "game-1",
+            "layout-1",
+            "car-1",
+            "2026-01-01",
+            2
+        )
+        .unwrap()
+        .is_empty());
 
-        let counts = get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").unwrap();
+        let counts =
+            get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").unwrap();
         assert_eq!(counts.get("layout-1"), Some(&4));
         assert_eq!(counts.get("layout-2"), Some(&1));
-        assert!(get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "unknown").unwrap().is_empty());
+        assert!(
+            get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "unknown")
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -636,22 +731,36 @@ mod tests {
         assert!(is_session_analysis_completed(&connection, "missing").is_err());
 
         save_session(&mut connection, make_session("session-1", "2026-01-03")).unwrap();
-        connection.execute("UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'session-1'", []).unwrap();
+        connection
+            .execute(
+                "UPDATE sessions SET analysis_metrics = 'not-json' WHERE id = 'session-1'",
+                [],
+            )
+            .unwrap();
 
         assert!(get_session_by_id(&connection, "session-1").is_err());
         assert!(get_all_sessions(&state_with_connection(database_with_invalid_metrics())).is_err());
 
         let mut connection = database_with_connection();
-        connection.execute_batch("DROP TABLE sessions; DROP TABLE laps;").unwrap();
+        connection
+            .execute_batch("DROP TABLE sessions; DROP TABLE laps;")
+            .unwrap();
 
         let sample = make_session("missing", "2026-01-03");
         assert!(get_session_by_id(&connection, "missing").is_err());
         assert!(save_session(&mut connection, sample.clone()).is_err());
         assert!(update_analysis_status(&connection, "missing", "queued").is_err());
         assert!(save_analysis_result(&connection, "missing", None, "now", &[], &[]).is_err());
-        assert!(has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "now").is_err());
-        assert!(get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "now", 1).is_err());
-        assert!(get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").is_err());
+        assert!(
+            has_newer_completed_session(&connection, "game-1", "layout-1", "car-1", "now").is_err()
+        );
+        assert!(
+            get_training_session_headers(&connection, "game-1", "layout-1", "car-1", "now", 1)
+                .is_err()
+        );
+        assert!(
+            get_layout_session_counts_by_game_and_car_class(&connection, "game-1", "GT3").is_err()
+        );
         assert!(get_all_laps_for_session(&connection, &sample).is_err());
         assert!(get_all_sessions(&state_with_connection(connection)).is_err());
     }
@@ -689,14 +798,23 @@ mod tests {
     fn session_queries_reject_invalid_feedback_and_lap_rows() {
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("session-1", "2026-01-03")).unwrap();
-        connection.execute("UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'session-1'", []).unwrap();
+        connection
+            .execute(
+                "UPDATE sessions SET analysis_feedback = 'invalid' WHERE id = 'session-1'",
+                [],
+            )
+            .unwrap();
 
         assert!(get_session_by_id(&connection, "session-1").is_err());
-        assert!(get_all_sessions(&state_with_connection(database_with_invalid_feedback())).is_err());
+        assert!(
+            get_all_sessions(&state_with_connection(database_with_invalid_feedback())).is_err()
+        );
 
         let mut connection = database_with_connection();
         save_session(&mut connection, make_session("session-1", "2026-01-03")).unwrap();
-        connection.execute_batch("INSERT INTO laps (id, session_id) VALUES ('bad-lap', 'session-1');").unwrap();
+        connection
+            .execute_batch("INSERT INTO laps (id, session_id) VALUES ('bad-lap', 'session-1');")
+            .unwrap();
 
         let sample = make_session("session-1", "2026-01-03");
         assert!(get_all_laps_for_session(&connection, &sample).is_err());
@@ -714,7 +832,18 @@ mod tests {
         stored.laps.push(make_lap("lap-1", "session-1"));
 
         assert!(save_session(&mut connection, stored).is_err());
-        assert_eq!(connection.query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get::<_, i64>(0)).unwrap(), 0);
-        assert_eq!(connection.query_row("SELECT COUNT(*) FROM laps", [], |row| row.get::<_, i64>(0)).unwrap(), 0);
+        assert_eq!(
+            connection
+                .query_row("SELECT COUNT(*) FROM sessions", [], |row| row
+                    .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            connection
+                .query_row("SELECT COUNT(*) FROM laps", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
     }
 }

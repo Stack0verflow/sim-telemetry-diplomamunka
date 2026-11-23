@@ -29,6 +29,7 @@
     <p id="session-counter" class="font-small text-secondary">Showing {{ getSessions().length }} of {{ sessions.length }} sessions</p>
     @for (session of getSessions(); track session.id) {
         <app-session-card
+            [attr.data-testid]="'session-' + session.id"
             [session]="session"
             [gameName]="getGameAbbreviationById(session.game_id)"
             [trackName]="getTrackAbbreviationByLayoutId(session.layout_id)"

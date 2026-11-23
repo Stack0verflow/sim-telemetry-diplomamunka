@@ -105,6 +105,7 @@
                     @for (theme of themeOptions; track theme) {
                         <button
                             class="theme-option"
+                            [attr.data-testid]="'theme-' + theme"
                             [class.selected]="settings.theme === theme"
                             (click)="updateSetting('theme', theme)"
                         >
@@ -949,6 +950,6 @@
 @if (hasUnsavedChanges) {
     <div class="unsaved-changes-popup">
         <span class="font-small">Unsaved changes were made</span>
-        <button mat-button (click)="saveSettings()">Save</button>
+        <button id="save-settings-button" mat-button (click)="saveSettings()">Save</button>
     </div>
 }

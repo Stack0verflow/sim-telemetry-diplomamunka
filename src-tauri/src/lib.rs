@@ -2,6 +2,8 @@ mod ai_chat;
 mod analysis;
 mod corner_maps;
 mod database;
+#[cfg(feature = "e2e")]
+mod e2e_support;
 mod game_launch;
 mod local_ai;
 mod local_model;
@@ -297,7 +299,14 @@ fn generate_training_plan(
         training_plan_intensity,
         selected.provenance(),
     )?;
+
+    #[cfg(not(feature = "e2e"))]
     training::spawn_training_plan_ai_enhancement(app_handle, ai_job);
+
+    // in E2E mode, we don't spawn the AI enhancement job, but we still need to keep the variables to
+    // prevent unused variable warnings
+    #[cfg(feature = "e2e")]
+    let _ = (app_handle, ai_job);
 
     Ok(generated)
 }
@@ -343,7 +352,14 @@ fn mark_training_plan_result_seen(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(feature = "e2e")]
+    let builder = builder
+        .plugin(tauri_plugin_wdio::init())
+        .plugin(tauri_plugin_wdio_webdriver::init());
+
+    let app = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -444,7 +460,15 @@ pub fn run() {
             test_local_ai_runtime,
             cancel_local_ai_request,
             send_ai_chat_message,
-            cancel_ai_chat_generation
+            cancel_ai_chat_generation,
+            #[cfg(feature = "e2e")]
+            e2e_support::e2e_reset_fixture,
+            #[cfg(feature = "e2e")]
+            e2e_support::e2e_fail_next_telemetry_connection,
+            #[cfg(feature = "e2e")]
+            e2e_support::e2e_prepare_training_scenario,
+            #[cfg(feature = "e2e")]
+            e2e_support::e2e_shutdown_application
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application");

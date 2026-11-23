@@ -83,7 +83,12 @@
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;" (click)="selectSetup(row)"></tr>
+        <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns;"
+            [attr.data-testid]="'setup-row-' + row.id"
+            (click)="selectSetup(row)"
+        ></tr>
     </table>
 
     @if (selectedSetup) {

@@ -28,13 +28,11 @@ pub const CARS: &[SeedCar] = &[
         name: "Porsche 911 GT2 RS Evo",
         class: "GT2",
     },
-
     SeedCar {
         id: "porsche_935",
         name: "Porsche 935",
         class: "GT2",
     },
-
     // GT3
     SeedCar {
         id: "amr_v12_vantage_gt3",
@@ -211,7 +209,6 @@ pub const CARS: &[SeedCar] = &[
         name: "Porsche 911 GT3 R",
         class: "GT3",
     },
-
     // GT4
     SeedCar {
         id: "alpine_a110_gt4",

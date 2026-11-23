@@ -1,6 +1,16 @@
+packages:
+  - .
+
+overrides:
+  '@tauri-apps/api': 2.11.0
+  '@wdio/globals': 9.31.3
+  expect-webdriverio: 6.0.10
+
 allowBuilds:
   '@parcel/watcher': true
+  edgedriver: false
   esbuild: true
+  geckodriver: false
   lmdb: true
   msgpackr-extract: true
 minimumReleaseAgeExclude:

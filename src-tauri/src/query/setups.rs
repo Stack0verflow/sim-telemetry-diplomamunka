@@ -1,9 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::collections::BTreeSet;
 
-use crate::structs::{
-    AppState, Setup, SetupSyncMetadataUpdate, SetupValue, SetupValueWithoutId,
-};
+use crate::structs::{AppState, Setup, SetupSyncMetadataUpdate, SetupValue, SetupValueWithoutId};
 
 /**
  * Converts a database row into a `Setup` struct.
@@ -75,18 +73,17 @@ pub fn get_setup_by_source_path(
     conn: &Connection,
     source_path: &str,
 ) -> Result<Option<Setup>, String> {
-    conn
-        .query_row(
-            "SELECT id, name, user_id, game_id, track_id, car_id, conditions,
+    conn.query_row(
+        "SELECT id, name, user_id, game_id, track_id, car_id, conditions,
                     source_path, values_hash, created_at, last_updated_at, is_synced,
                     sync_excluded, sync_owner_id, server_is_public
              FROM setups
              WHERE source_path = ?1",
-            [source_path],
-            setup_from_row,
-        )
-        .optional()
-        .map_err(|e| e.to_string())
+        [source_path],
+        setup_from_row,
+    )
+    .optional()
+    .map_err(|e| e.to_string())
 }
 
 pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
@@ -111,7 +108,7 @@ pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
             ) VALUES (
                 ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
                 ?9, ?10, ?11, ?12, ?13, ?14, ?15
-            )"
+            )",
         )
         .map_err(|e| e.to_string())?;
 
@@ -150,12 +147,8 @@ pub fn save_setup(conn: &Connection, setup: Setup) -> Result<(), String> {
  * # Returns
  * * `Ok(())` if the update was successful, or an error message if the update failed.
  */
-pub fn update_setup_from_source(
-    conn: &mut Connection,
-    setup: Setup,
-) -> Result<(), String> {
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+pub fn update_setup_from_source(conn: &mut Connection, setup: Setup) -> Result<(), String> {
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     let updated_rows = transaction
         .execute(
@@ -197,8 +190,7 @@ pub fn update_setup_from_source(
     // save the new setup values
     save_setup_values(&transaction, setup.id, setup.values)?;
 
-    transaction.commit()
-        .map_err(|e| e.to_string())
+    transaction.commit().map_err(|e| e.to_string())
 }
 
 /**
@@ -216,10 +208,8 @@ pub fn update_setup_sync_metadata(
     state: &AppState,
     updates: Vec<SetupSyncMetadataUpdate>,
 ) -> Result<Vec<String>, String> {
-    let mut conn = state.db_connection.lock()
-        .map_err(|e| e.to_string())?;
-    let transaction = conn.transaction()
-        .map_err(|e| e.to_string())?;
+    let mut conn = state.db_connection.lock().map_err(|e| e.to_string())?;
+    let transaction = conn.transaction().map_err(|e| e.to_string())?;
 
     let mut affected_session_ids = BTreeSet::new();
 
@@ -280,17 +270,16 @@ pub fn update_setup_sync_metadata(
         }
     }
 
-    transaction.commit()
-        .map_err(|e| e.to_string())?;
+    transaction.commit().map_err(|e| e.to_string())?;
 
-    Ok(
-        affected_session_ids
-            .into_iter()
-            .collect()
-    )
+    Ok(affected_session_ids.into_iter().collect())
 }
 
-pub fn save_setup_values(conn: &Connection, setup_id: String, setup_values: Vec<SetupValueWithoutId>) -> Result<(), String> {
+pub fn save_setup_values(
+    conn: &Connection,
+    setup_id: String,
+    setup_values: Vec<SetupValueWithoutId>,
+) -> Result<(), String> {
     let mut statement = conn
         .prepare(
             "INSERT INTO setup_values (
@@ -300,27 +289,30 @@ pub fn save_setup_values(conn: &Connection, setup_id: String, setup_values: Vec<
                 value,
                 additional_value,
                 unit
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )
         .map_err(|e| e.to_string())?;
 
     for setup_value in setup_values {
         statement
-        .execute((
-            setup_id.clone(),
-            setup_value.category,
-            setup_value.key,
-            setup_value.value,
-            setup_value.additional_value,
-            setup_value.unit
-        ))
-        .map_err(|e| e.to_string())?;
+            .execute((
+                setup_id.clone(),
+                setup_value.category,
+                setup_value.key,
+                setup_value.value,
+                setup_value.additional_value,
+                setup_value.unit,
+            ))
+            .map_err(|e| e.to_string())?;
     }
 
     Ok(())
 }
 
-fn get_all_values_for_setup(conn: &Connection, setup: &Setup) -> Result<Vec<SetupValueWithoutId>, String> {
+fn get_all_values_for_setup(
+    conn: &Connection,
+    setup: &Setup,
+) -> Result<Vec<SetupValueWithoutId>, String> {
     let mut statement = conn
         .prepare("SELECT setup_id, category, key, value, additional_value, unit FROM setup_values WHERE setup_id = ?1")
         .map_err(|e| e.to_string())?;
@@ -364,8 +356,7 @@ mod tests {
     use crate::query::{
         sessions::{get_session_by_id, save_session},
         test_support::{
-            database_with_connection, make_lap, make_session, make_setup,
-            state_with_connection,
+            database_with_connection, make_lap, make_session, make_setup, state_with_connection,
         },
     };
 
@@ -472,7 +463,10 @@ mod tests {
         assert!(!stored_setup.is_synced);
         assert_eq!(stored_setup.sync_excluded, original_setup.sync_excluded);
         assert_eq!(stored_setup.sync_owner_id, original_setup.sync_owner_id);
-        assert_eq!(stored_setup.server_is_public, original_setup.server_is_public);
+        assert_eq!(
+            stored_setup.server_is_public,
+            original_setup.server_is_public
+        );
         assert_eq!(stored_setup.name, "Updated setup");
         assert_eq!(stored_setup.game_id, "game-2");
         assert_eq!(stored_setup.track_id, "track-2");
@@ -680,7 +674,10 @@ mod tests {
         assert!(first_session.sync_excluded);
         assert_eq!(first_session.sync_owner_id.as_deref(), Some("owner-1"));
         assert_eq!(first_session.server_is_public, Some(true));
-        assert_eq!(first_session.last_synced_metadata_hash.as_deref(), Some("hash-b"));
+        assert_eq!(
+            first_session.last_synced_metadata_hash.as_deref(),
+            Some("hash-b")
+        );
 
         let second_session = get_session_by_id(&conn, "session-a").unwrap();
         assert!(!second_session.is_synced);
@@ -726,8 +723,12 @@ mod tests {
         assert!(convert_values_to_values_without_ids(vec![]).is_empty());
 
         let converted = convert_values_to_values_without_ids(vec![SetupValue {
-            setup_id: "setup-1".into(), category: "suspension".into(), key: "camber".into(),
-            value: -2.0, additional_value: Some("front".into()), unit: Some("degrees".into()),
+            setup_id: "setup-1".into(),
+            category: "suspension".into(),
+            key: "camber".into(),
+            value: -2.0,
+            additional_value: Some("front".into()),
+            unit: Some("degrees".into()),
         }]);
 
         assert_eq!(converted.len(), 1);
@@ -738,12 +739,14 @@ mod tests {
     #[test]
     fn setup_queries_report_missing_tables_and_duplicate_values() {
         let connection = database_with_connection();
-        assert!(get_all_setups(&state_with_connection(Connection::open_in_memory().unwrap())).is_err());
-        assert!(get_setup_by_source_path(
-            &Connection::open_in_memory().unwrap(),
-            "setup.json",
-        )
+        assert!(get_all_setups(&state_with_connection(
+            Connection::open_in_memory().unwrap()
+        ))
         .is_err());
+        assert!(
+            get_setup_by_source_path(&Connection::open_in_memory().unwrap(), "setup.json",)
+                .is_err()
+        );
 
         save_setup(&connection, make_setup("setup-1", None)).unwrap();
         assert!(save_setup(&connection, make_setup("setup-1", None)).is_err());
@@ -751,7 +754,9 @@ mod tests {
         let duplicate_value = make_setup("another", None).values.remove(0);
         assert!(save_setup_values(&connection, "setup-1".into(), vec![duplicate_value]).is_err());
 
-        connection.execute_batch("DROP TABLE setup_values;").unwrap();
+        connection
+            .execute_batch("DROP TABLE setup_values;")
+            .unwrap();
         assert!(save_setup_values(&connection, "setup-1".into(), vec![]).is_err());
         assert!(save_setup(&connection, make_setup("setup-2", None)).is_err());
         assert!(get_all_values_for_setup(&connection, &make_setup("setup-1", None)).is_err());
@@ -764,20 +769,28 @@ mod tests {
     #[test]
     fn setup_queries_report_invalid_column_types() {
         let connection = database_with_connection();
-        connection.execute_batch("DROP TABLE setups; CREATE TABLE setups (
+        connection
+            .execute_batch(
+                "DROP TABLE setups; CREATE TABLE setups (
             id INTEGER, name TEXT, user_id TEXT, game_id TEXT, track_id TEXT, car_id TEXT,
             conditions TEXT, source_path TEXT, values_hash TEXT, created_at TEXT,
             last_updated_at TEXT, is_synced INTEGER, sync_excluded INTEGER,
             sync_owner_id TEXT, server_is_public INTEGER
         ); INSERT INTO setups VALUES (1, 'Name', NULL, 'game-1', 'track-1', NULL, 'dry',
-            'setup.json', 'hash-1', 'now', 'now', 0, 0, NULL, NULL);").unwrap();
+            'setup.json', 'hash-1', 'now', 'now', 0, 0, NULL, NULL);",
+            )
+            .unwrap();
 
         assert!(get_all_setups(&state_with_connection(connection)).is_err());
 
         let connection = database_with_connection();
-        connection.execute_batch("DROP TABLE setup_values; CREATE TABLE setup_values (
+        connection
+            .execute_batch(
+                "DROP TABLE setup_values; CREATE TABLE setup_values (
             setup_id TEXT, category INTEGER, key TEXT, value REAL, additional_value TEXT, unit TEXT
-        ); INSERT INTO setup_values VALUES ('setup-1', 1, 'pressure', 25.5, NULL, 'psi');").unwrap();
+        ); INSERT INTO setup_values VALUES ('setup-1', 1, 'pressure', 25.5, NULL, 'psi');",
+            )
+            .unwrap();
 
         assert!(get_all_values_for_setup(&connection, &make_setup("setup-1", None)).is_err());
     }

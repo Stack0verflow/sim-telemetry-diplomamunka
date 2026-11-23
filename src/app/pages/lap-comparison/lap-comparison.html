@@ -13,6 +13,7 @@
         </ng-container>
 
         <app-selector
+            data-testid="lap-a-session"
             [options]="getFilteredSessionStrings(true)"
             [dataObjects]="getFilteredSessions(true)"
             [selectedOption]="getSelectedSessionString(selectedSessionA)"
@@ -23,6 +24,7 @@
 
         @if (selectedSessionA) {
             <app-selector
+                data-testid="lap-a-lap"
                 [options]="getLapsInSessionStrings(selectedSessionA)"
                 [dataObjects]="selectedSessionA.laps"
                 [selectedOption]="getSelectedLapString(selectedLapA)"
@@ -39,6 +41,7 @@
         </ng-container>
 
         <app-selector
+            data-testid="lap-b-session"
             [options]="getFilteredSessionStrings()"
             [dataObjects]="getFilteredSessions()"
             [selectedOption]="getSelectedSessionString(selectedSessionB)"
@@ -49,6 +52,7 @@
 
         @if (selectedSessionB) {
             <app-selector
+                data-testid="lap-b-lap"
                 [options]="getLapsInSessionStrings(selectedSessionB)"
                 [dataObjects]="selectedSessionB.laps"
                 [selectedOption]="getSelectedLapString(selectedLapB)"

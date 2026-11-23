@@ -5,7 +5,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::analysis::resolve_analysis_file;
 
 use crate::structs;
-use structs::{CornerMapRecord};
+use structs::CornerMapRecord;
 
 #[tauri::command]
 pub fn load_corner_map_record(app: AppHandle) -> Result<CornerMapRecord, String> {
@@ -26,8 +26,7 @@ pub fn import_corner_map_record(app: AppHandle) -> Result<Option<CornerMapRecord
 
     selected_path
         .map(|file| {
-            let path = file.into_path()
-                .map_err(|e| e.to_string())?;
+            let path = file.into_path().map_err(|e| e.to_string())?;
             let record = read_record(&path)?;
             tracing::info!(
                 path = %path.display(),
@@ -40,7 +39,10 @@ pub fn import_corner_map_record(app: AppHandle) -> Result<Option<CornerMapRecord
 }
 
 #[tauri::command]
-pub fn export_corner_map_record(app: AppHandle, record: CornerMapRecord) -> Result<Option<String>, String> {
+pub fn export_corner_map_record(
+    app: AppHandle,
+    record: CornerMapRecord,
+) -> Result<Option<String>, String> {
     validate_corner_map_record(&record)?;
 
     let selected_path = app
@@ -53,10 +55,8 @@ pub fn export_corner_map_record(app: AppHandle, record: CornerMapRecord) -> Resu
 
     selected_path
         .map(|file| {
-            let path = file.into_path()
-                .map_err(|e| e.to_string())?;
-            let mut content = serde_json::to_string_pretty(&record)
-                .map_err(|e| e.to_string())?;
+            let path = file.into_path().map_err(|e| e.to_string())?;
+            let mut content = serde_json::to_string_pretty(&record).map_err(|e| e.to_string())?;
             content.push('\n');
 
             fs::write(&path, content)
@@ -257,8 +257,9 @@ mod tests {
             make_corner_definition(1, "First", f64::NAN, 0.1),
             make_corner_definition(1, "First", 0.0, f64::INFINITY),
         ] {
-            let error = validate_corner_map_record(&make_corner_map_record("layout-1", vec![invalid]))
-                .unwrap_err();
+            let error =
+                validate_corner_map_record(&make_corner_map_record("layout-1", vec![invalid]))
+                    .unwrap_err();
             assert!(error.contains("non-finite boundary"));
         }
 
@@ -268,8 +269,9 @@ mod tests {
             make_corner_definition(1, "First", 0.5, 0.5),
             make_corner_definition(1, "First", 0.6, 0.5),
         ] {
-            let error = validate_corner_map_record(&make_corner_map_record("layout-1", vec![invalid]))
-                .unwrap_err();
+            let error =
+                validate_corner_map_record(&make_corner_map_record("layout-1", vec![invalid]))
+                    .unwrap_err();
             assert!(error.contains("invalid boundaries"));
         }
 

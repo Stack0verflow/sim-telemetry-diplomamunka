@@ -44,7 +44,10 @@ pub fn get_track_by_id(conn: &Connection, track_id: &String) -> Result<Track, St
     Ok(track)
 }
 
-pub fn get_track_by_abbreviation(conn: &Connection, abbreviation: &String) -> Result<Track, String> {
+pub fn get_track_by_abbreviation(
+    conn: &Connection,
+    abbreviation: &String,
+) -> Result<Track, String> {
     match query_track_by_abbreviation(conn, abbreviation) {
         Ok(track) => return Ok(track),
         Err(Error::QueryReturnedNoRows) => {}
@@ -66,28 +69,34 @@ pub fn get_track_by_abbreviation(conn: &Connection, abbreviation: &String) -> Re
         .map_err(|e| e.to_string())?;
 
     let track = statement
-        .query_row(params![normalized_abbreviation, fallback_abbreviation], |row| {
-            Ok(Track {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                abbreviation: row.get(2)?,
-                is_clockwise: row.get(3)?,
-            })
-        })
+        .query_row(
+            params![normalized_abbreviation, fallback_abbreviation],
+            |row| {
+                Ok(Track {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    abbreviation: row.get(2)?,
+                    is_clockwise: row.get(3)?,
+                })
+            },
+        )
         .map_err(|e| match e {
-            Error::QueryReturnedNoRows => format!(
-                "No track found for abbreviation '{}'",
-                abbreviation
-            ),
+            Error::QueryReturnedNoRows => {
+                format!("No track found for abbreviation '{}'", abbreviation)
+            }
             _ => e.to_string(),
         })?;
 
     Ok(track)
 }
 
-fn query_track_by_abbreviation(conn: &Connection, abbreviation: &String) -> rusqlite::Result<Track> {
-    let mut statement = conn
-        .prepare("SELECT id, name, abbreviation, is_clockwise FROM tracks WHERE abbreviation = ?1")?;
+fn query_track_by_abbreviation(
+    conn: &Connection,
+    abbreviation: &String,
+) -> rusqlite::Result<Track> {
+    let mut statement = conn.prepare(
+        "SELECT id, name, abbreviation, is_clockwise FROM tracks WHERE abbreviation = ?1",
+    )?;
 
     statement.query_row([abbreviation], |row| {
         Ok(Track {
@@ -107,10 +116,7 @@ fn track_abbreviation_alias(normalized_abbreviation: &str) -> Option<&'static st
 }
 
 pub fn normalize_track_abbreviation(abbreviation: &str) -> String {
-    abbreviation
-        .trim()
-        .to_lowercase()
-        .replace([' ', '-'], "_")
+    abbreviation.trim().to_lowercase().replace([' ', '-'], "_")
 }
 
 #[cfg(test)]
@@ -242,22 +248,13 @@ mod tests {
 
     #[test]
     fn track_abbreviation_helpers_cover_aliases_and_normalization() {
-        assert_eq!(
-            track_abbreviation_alias("nurburgring"),
-            Some("Nürburgring")
-        );
+        assert_eq!(track_abbreviation_alias("nurburgring"), Some("Nürburgring"));
         assert_eq!(
             track_abbreviation_alias("nuerburgring"),
             Some("Nürburgring")
         );
-        assert_eq!(
-            track_abbreviation_alias("nürburgring"),
-            Some("Nürburgring")
-        );
-        assert_eq!(
-            track_abbreviation_alias("spa"),
-            None
-        );
+        assert_eq!(track_abbreviation_alias("nürburgring"), Some("Nürburgring"));
+        assert_eq!(track_abbreviation_alias("spa"), None);
         assert_eq!(
             normalize_track_abbreviation("  Red Bull-Ring  "),
             "red_bull_ring"

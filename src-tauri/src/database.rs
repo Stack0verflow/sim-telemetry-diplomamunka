@@ -76,7 +76,7 @@ fn database_path(app_handle: &AppHandle) -> Result<std::path::PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-fn run_migrations(conn: &Connection) -> Result<(), String> {
+pub(crate) fn run_migrations(conn: &Connection) -> Result<(), String> {
     let sql = "
         CREATE TABLE IF NOT EXISTS users (
             id BLOB PRIMARY KEY,
@@ -459,7 +459,7 @@ pub(crate) fn recover_orphaned_session_ai_analyses(conn: &Connection) -> Result<
     .map_err(|e| e.to_string())
 }
 
-fn run_seeding(conn: &Connection) -> Result<(), String> {
+pub(crate) fn run_seeding(conn: &Connection) -> Result<(), String> {
     // insert seed games into the database if they don't already exist
     for game in GAMES {
         conn.execute(

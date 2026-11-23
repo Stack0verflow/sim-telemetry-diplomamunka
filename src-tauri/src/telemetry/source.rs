@@ -81,6 +81,8 @@ impl std::error::Error for TelemetrySourceError {}
  */
 pub fn registered_sources() -> &'static [TelemetrySourceDescriptor] {
     &[
+        #[cfg(feature = "e2e")]
+        super::sources::e2e::DESCRIPTOR,
         #[cfg(feature = "acc")]
         super::sources::acc::DESCRIPTOR,
     ]
@@ -158,12 +160,12 @@ pub fn is_source_process_running(descriptor: TelemetrySourceDescriptor) -> bool 
 
 #[cfg(test)]
 mod tests {
-    use crate::telemetry::model::TelemetrySource;
     use super::*;
+    use crate::telemetry::model::TelemetrySource;
 
     /**
      * Returns an error indicating that the telemetry source is unavailable.
-    */
+     */
     fn unavailable_source() -> Result<Box<dyn TelemetrySource>, TelemetrySourceError> {
         Err(TelemetrySourceError::unavailable("not used"))
     }

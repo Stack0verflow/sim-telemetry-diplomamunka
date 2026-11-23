@@ -109,6 +109,7 @@
             <p class="font-small">No training in progress.</p>
             @if (showGeneratePlanButton) {
                 <button
+                    data-testid="generate-training-plan"
                     class="action-button margin-top-10"
                     mat-raised-button
                     (click)="createTrainingPlanOptions()"
@@ -121,6 +122,7 @@
                 <p class="font-small text-center">Select an area to focus on:</p>
                 @for (option of weaknessOptions; track option.id) {
                     <button
+                        [attr.data-testid]="'training-focus-' + option.id"
                         class="weakness-option"
                         [class.selected]="selectedWeaknessId === option.id"
                         (click)="selectWeakness(option.id)"
@@ -131,6 +133,7 @@
                 }
             </div>
             <button
+                data-testid="confirm-training-plan"
                 class="action-button align-self-center"
                 mat-raised-button
                 [disabled]="!selectedWeaknessId"

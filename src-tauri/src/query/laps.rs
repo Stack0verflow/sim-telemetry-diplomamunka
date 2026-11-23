@@ -1,4 +1,4 @@
-use rusqlite::{Connection, params};
+use rusqlite::{params, Connection};
 
 use crate::structs::Lap;
 
@@ -23,7 +23,7 @@ pub fn save_laps(conn: &Connection, laps: Vec<Lap>) -> Result<(), String> {
                 rubber_level,
                 wind_speed,
                 wind_direction
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)"
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
         )
         .map_err(|e| e.to_string())?;
 
@@ -54,7 +54,10 @@ pub fn save_laps(conn: &Connection, laps: Vec<Lap>) -> Result<(), String> {
     Ok(())
 }
 
-pub fn get_valid_timed_laps_by_session_id(conn: &Connection, session_id: &str) -> Result<Vec<Lap>, String> {
+pub fn get_valid_timed_laps_by_session_id(
+    conn: &Connection,
+    session_id: &str,
+) -> Result<Vec<Lap>, String> {
     let mut statement = conn
         .prepare(
             "SELECT id, session_id, lap_number, lap_time, sector1_time, sector2_time,

@@ -7,8 +7,8 @@ use std::{
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-use uuid::Uuid;
 use chrono::Utc;
+use uuid::Uuid;
 
 use rusqlite::{params, Connection};
 use serde_json::Value;
@@ -37,11 +37,14 @@ struct LocalSetup {
     car_id: Option<String>,
     file: PathBuf,
     values: Vec<SetupValueWithoutId>,
-    values_hash: String
+    values_hash: String,
 }
 
 #[tauri::command]
-pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_games: bool) -> Result<(), String> {
+pub async fn initialize_game_tracking(
+    state: State<'_, AppState>,
+    auto_detect_games: bool,
+) -> Result<(), String> {
     // clone the database connection from the application state,
     //so it can be used in the blocking task without holding a lock on the main thread
     let db_connection = Arc::clone(&state.db_connection);
@@ -49,18 +52,14 @@ pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_ga
     // spawn a blocking task to track installed games and local setups
     // this is necessary to avoid blocking the main thread while performing potentially slow I/O operations
     tauri::async_runtime::spawn_blocking(move || {
-        let mut conn = db_connection.lock()
-            .map_err(|e| e.to_string())?;
+        let mut conn = db_connection.lock().map_err(|e| e.to_string())?;
 
         let detected_games = track_installed_games(&conn, auto_detect_games)?;
         let detected_game_count = detected_games.len();
 
         track_local_setups(&mut conn, detected_games)?;
 
-        tracing::info!(
-            detected_game_count,
-            "Game and setup scan completed"
-        );
+        tracing::info!(detected_game_count, "Game and setup scan completed");
 
         Ok(())
     })
@@ -68,7 +67,10 @@ pub async fn initialize_game_tracking(state: State<'_, AppState>, auto_detect_ga
     .map_err(|e| e.to_string())?
 }
 
-pub fn track_installed_games(conn: &Connection, auto_detect_games: bool) -> Result<Vec<Game>, String> {
+pub fn track_installed_games(
+    conn: &Connection,
+    auto_detect_games: bool,
+) -> Result<Vec<Game>, String> {
     // if auto-detect is disabled, return an empty vector
     if !auto_detect_games {
         tracing::info!("Auto-detect is disabled, skipping game detection");
@@ -138,7 +140,9 @@ pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> R
 
                 tracing::info!(
                     "updated setup: {}, {}, {}",
-                    setup.id, setup.name, setup.values_hash
+                    setup.id,
+                    setup.name,
+                    setup.values_hash
                 );
 
                 update_setup_from_source(conn, setup)?;
@@ -166,7 +170,9 @@ pub fn track_local_setups(conn: &mut Connection, detected_games: Vec<Game>) -> R
 
                 tracing::info!(
                     "new setup: {}, {}, {}",
-                    setup.id, setup.name, setup.values_hash
+                    setup.id,
+                    setup.name,
+                    setup.values_hash
                 );
 
                 save_setup(conn, setup)?;
@@ -405,7 +411,8 @@ fn is_steam_appmanifest(path: &Path) -> bool {
         return false;
     };
 
-    file_name.starts_with("appmanifest") && path.extension().and_then(|extension| extension.to_str()) == Some("acf")
+    file_name.starts_with("appmanifest")
+        && path.extension().and_then(|extension| extension.to_str()) == Some("acf")
 }
 
 fn seed_game_by_name(name: &str) -> Option<&'static SeedGame> {
@@ -451,7 +458,7 @@ fn track_local_setup_files_for_game(game: &Game) -> Vec<LocalSetup> {
     let setup_files = match game.abbreviation.as_str() {
         "ACC" => track_acc_setups(game),
         "LMU" => track_lmu_setups(game),
-        _ => vec![]
+        _ => vec![],
     };
 
     setup_files
@@ -650,12 +657,7 @@ fn collect_lmu_setup_files(setup_root: &Path, game: &Game, local_setups: &mut Ve
             continue;
         };
 
-        collect_lmu_setup_files_for_track(
-            &track_path,
-            game,
-            &track_abbreviation,
-            local_setups,
-        );
+        collect_lmu_setup_files_for_track(&track_path, game, &track_abbreviation, local_setups);
     }
 }
 
@@ -703,10 +705,16 @@ fn collect_lmu_setup_files_for_track(
     }
 }
 
-fn get_setup_value_hash_for_setup_file(setup_file: &PathBuf, game: &Game) -> (Vec<SetupValueWithoutId>, String) {
+fn get_setup_value_hash_for_setup_file(
+    setup_file: &PathBuf,
+    game: &Game,
+) -> (Vec<SetupValueWithoutId>, String) {
     let setup_values = parse_setup_file(setup_file, game);
 
-    (setup_values.clone(), calculate_setup_value_hash(setup_values))
+    (
+        setup_values.clone(),
+        calculate_setup_value_hash(setup_values),
+    )
 }
 
 /**
@@ -733,7 +741,7 @@ fn parse_setup_file(setup_file: &PathBuf, game: &Game) -> Vec<SetupValueWithoutI
     let setup_values = match game.abbreviation.as_str() {
         "ACC" => parse_acc_setup(setup_file),
         "LMU" => parse_lmu_setup(setup_file),
-        _ => vec![]
+        _ => vec![],
     };
 
     setup_values
@@ -753,7 +761,10 @@ fn parse_acc_setup(setup_file: &PathBuf) -> Vec<SetupValueWithoutId> {
     // ACC stores real setup values under these two roots. Top-level metadata
     // like carName and trackBopType is intentionally ignored.
     for setup_section in ["basicSetup", "advancedSetup"] {
-        let Some(sections) = setup_json.get(setup_section).and_then(|value| value.as_object()) else {
+        let Some(sections) = setup_json
+            .get(setup_section)
+            .and_then(|value| value.as_object())
+        else {
             continue;
         };
 
@@ -809,12 +820,12 @@ fn collect_acc_setup_values(
                 unit: None, // not supported
                 additional_value: None,
             });
-        },
+        }
         // if it's a key-array pair, which represents grouped setup values
         // e.g. "Tyre Pressure": [ 49, 49, 51, 51 ]
         Value::Array(items) => {
             collect_acc_setup_array_values(category, key, items, setup_values);
-        },
+        }
         // if it's a key-object pair, which can have additional containers
         // e.g. nested values like "pitStrategy" or "fuelToAdd" are recursively processed
         Value::Object(object) => {
@@ -824,7 +835,7 @@ fn collect_acc_setup_values(
 
                 collect_acc_setup_values(category, &full_key, child_value, setup_values);
             }
-        },
+        }
         _ => {}
     }
 }
@@ -854,12 +865,12 @@ fn collect_acc_setup_array_values(
                     unit: None, // not supported
                     additional_value: None,
                 });
-            },
+            }
             // if it's a nested object or array, e.g. "pitStrategy"
             Value::Object(_) | Value::Array(_) => {
                 let index_key = join_setup_key(key, &(index + 1).to_string());
                 collect_acc_setup_values(category, &index_key, item, setup_values);
-            },
+            }
             _ => {}
         }
     }
@@ -933,7 +944,8 @@ fn should_start_new_setup_key_word(characters: &[char], index: usize) -> bool {
     // follows: LFPressure -> LF | Pressure, but casterLF stays caster | LF
     previous.is_ascii_lowercase()
         || previous.is_ascii_digit()
-        || (previous.is_ascii_uppercase() && next.is_some_and(|character| character.is_ascii_lowercase()))
+        || (previous.is_ascii_uppercase()
+            && next.is_some_and(|character| character.is_ascii_lowercase()))
 }
 
 fn capitalize_setup_key_word(word: &str) -> String {
@@ -1085,10 +1097,7 @@ fn split_lmu_setup_value_parts(value: &str) -> (&str, String) {
     // e.g. "BrakePressureSetting=77//117 kgf (98%)" => (77, "117 kgf (98%)")
     // or "BrakePressureSetting=77; some comment" => (77, "")
     let Some((value, additional_value)) = value.split_once("//") else {
-        return (
-            value.split(';').next().unwrap_or(value),
-            String::new(),
-        );
+        return (value.split(';').next().unwrap_or(value), String::new());
     };
 
     (
@@ -1100,11 +1109,7 @@ fn split_lmu_setup_value_parts(value: &str) -> (&str, String) {
 fn calculate_setup_value_hash(mut values: Vec<SetupValueWithoutId>) -> String {
     // sort the setup values so the hash does not depend on parser or file ordering
     // first sort them by category and then by key
-    values.sort_by(|a, b| {
-        a.category
-            .cmp(&b.category)
-            .then(a.key.cmp(&b.key))
-    });
+    values.sort_by(|a, b| a.category.cmp(&b.category).then(a.key.cmp(&b.key)));
 
     // the FNV-1a 64-bit offset basis
     let mut hash = 0xcbf29ce484222325_u64;
@@ -1197,10 +1202,8 @@ mod tests {
      * A `PathBuf` representing the path to the newly created temporary directory.
      */
     fn temporary_directory() -> PathBuf {
-        let directory = std::env::temp_dir().join(format!(
-            "sim-telemetry-tracking-test-{}",
-            Uuid::new_v4()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("sim-telemetry-tracking-test-{}", Uuid::new_v4()));
         fs::create_dir_all(&directory).unwrap();
 
         directory
@@ -1298,9 +1301,7 @@ mod tests {
 
         fs::write(
             steam_root.join("steamapps").join("libraryfolders.vdf"),
-            format!(
-                "\"path\" \"{escaped_steam}\"\n\"path\" \"{escaped_extra}\""
-            ),
+            format!("\"path\" \"{escaped_steam}\"\n\"path\" \"{escaped_extra}\""),
         )
         .unwrap();
 
@@ -1323,7 +1324,10 @@ mod tests {
         let detected = track_installed_games(&conn, true).unwrap();
         assert!(detected.iter().all(|game| {
             game.is_auto_detected
-                && game.location.as_deref().is_some_and(|path| Path::new(path).exists())
+                && game
+                    .location
+                    .as_deref()
+                    .is_some_and(|path| Path::new(path).exists())
         }));
 
         let acc_roots = get_acc_setups_roots();
@@ -1364,7 +1368,10 @@ mod tests {
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
-        assert_eq!(stored, ("C:\\Games\\ACC".to_string(), true, "42".to_string()));
+        assert_eq!(
+            stored,
+            ("C:\\Games\\ACC".to_string(), true, "42".to_string())
+        );
 
         let missing_table = Connection::open_in_memory().unwrap();
         assert!(update_detected_game(&missing_table, &detected).is_err());
@@ -1440,11 +1447,8 @@ mod tests {
             [],
         )
         .unwrap();
-        conn.execute(
-            "INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)",
-            [],
-        )
-        .unwrap();
+        conn.execute("INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)", [])
+            .unwrap();
 
         let lmu_game = make_game("game-1", "LMU", Some(&directory));
         assert_eq!(track_local_setup_files_for_game(&lmu_game).len(), 2);
@@ -1521,11 +1525,8 @@ mod tests {
             [],
         )
         .unwrap();
-        conn.execute(
-            "INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)",
-            [],
-        )
-        .unwrap();
+        conn.execute("INSERT INTO tracks VALUES ('track-1', 'Spa', 'spa', 1)", [])
+            .unwrap();
 
         let lmu_game = make_game("game-1", "LMU", Some(&directory));
         track_local_setups(&mut conn, vec![lmu_game.clone()]).unwrap();
@@ -1701,15 +1702,16 @@ mod tests {
                 && value.additional_value.as_deref() == Some("litres")
         }));
         assert!(values.iter().any(|value| {
-            value.category == "Suspension"
-                && value.key == "Spring Rate 3"
-                && value.value == 3.0
+            value.category == "Suspension" && value.key == "Spring Rate 3" && value.value == 3.0
         }));
         assert!(values.iter().any(|value| {
             value.category == "Front Left" && value.key == "Packers" && value.value == 4.0
         }));
 
-        assert_eq!(parse_setup_file(&path, &make_game("lmu", "LMU", None)).len(), 5);
+        assert_eq!(
+            parse_setup_file(&path, &make_game("lmu", "LMU", None)).len(),
+            5
+        );
         assert!(parse_lmu_setup(&directory.join("missing.svm")).is_empty());
 
         // clean up the temporary directory after the test
@@ -1718,7 +1720,10 @@ mod tests {
 
     #[test]
     fn lmu_section_category_and_number_helpers_cover_all_formats() {
-        assert_eq!(lmu_setup_section_name("[ GENERAL ]").as_deref(), Some("GENERAL"));
+        assert_eq!(
+            lmu_setup_section_name("[ GENERAL ]").as_deref(),
+            Some("GENERAL")
+        );
         assert!(lmu_setup_section_name("GENERAL").is_none());
         assert!(lmu_setup_section_name("[GENERAL").is_none());
 
@@ -1767,7 +1772,10 @@ mod tests {
         let second = make_setup_value("Aero", "Wing", 3.0, None);
 
         let hash = calculate_setup_value_hash(vec![first.clone(), second.clone()]);
-        assert_eq!(hash, calculate_setup_value_hash(vec![second.clone(), first.clone()]));
+        assert_eq!(
+            hash,
+            calculate_setup_value_hash(vec![second.clone(), first.clone()])
+        );
         assert_ne!(hash, calculate_setup_value_hash(vec![first]));
         assert_ne!(hash, calculate_setup_value_hash(vec![second]));
 
@@ -1829,5 +1837,4 @@ mod tests {
 
         assert_ne!(direct_hash, 0xcbf29ce484222325_u64);
     }
-
 }

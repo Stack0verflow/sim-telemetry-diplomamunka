@@ -17,7 +17,7 @@ Sim Telemetry
 |   `-- Local inference: llama.cpp through pinned llama-cpp-rs bindings
 |-- Session analyzer: Python, NumPy, SciPy, scikit-learn and joblib
 |   `-- Packaging: PyInstaller standalone executable
-`-- Testing: Jasmine/Karma, Python unittest and Cargo test
+`-- Testing: Jasmine/Karma, Python unittest, Cargo test and WebdriverIO
 ```
 
 ## Development tips
@@ -171,7 +171,42 @@ pnpm cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_catal
 
 The test creates a fresh backend for each model, so models are released between checks and no download is attempted.
 
-To perform a complete local test pass, run the one-shot Angular command, the Python analyzer command and the Cargo command separately. There is currently no combined test script.
+#### Native end-to-end tests
+
+The WebdriverIO suite drives a debug Tauri application through its embedded WebDriver server. It uses a separate `.e2e` application identifier, an isolated SQLite database and deterministic telemetry, session, setup and training fixtures. It does not read, reset or write the normal application database.
+
+Install the platform's normal Tauri build prerequisites and JavaScript dependencies, then build and run the suite:
+
+```bash
+pnpm e2e
+```
+
+The combined command first builds the isolated native application and then runs the desktop journeys serially. During development, the steps can be run separately:
+
+```bash
+pnpm e2e:build
+pnpm e2e:test
+```
+
+`pnpm e2e:test` expects the E2E binary produced by `pnpm e2e:build`. Failed journeys save screenshots, page sources and WebdriverIO logs under `e2e-artifacts`.
+
+#### Full test suite
+
+Run every local test suite with one command:
+
+```bash
+pnpm test:all
+```
+
+This runs the Angular, Rust, Python analyzer and native E2E suites in that order. All four stages run even if an earlier stage fails, and the command exits unsuccessfully after printing the failed suite names. The Python analyzer virtual environment must already exist as described above. To use another compatible Python executable, set `SIM_TELEMETRY_ANALYZER_PYTHON` before running the command.
+
+For the commonly run unit and integration suites without Python or native E2E tests, use:
+
+```bash
+pnpm test:common
+```
+
+This runs only the Angular and Rust stages, while retaining the same failure summary behavior.
 
 ## Recommended IDE Setup
 

@@ -31,11 +31,16 @@ pub(crate) fn initialize(_app_handle: &tauri::AppHandle) -> Result<LoggingGuard,
 
     #[cfg(debug_assertions)]
     {
-        tracing_subscriber::fmt()
+        let subscriber = tracing_subscriber::fmt()
             .compact()
             .with_target(false)
-            .with_env_filter(filter)
-            .init();
+            .with_env_filter(filter);
+
+        #[cfg(feature = "e2e")]
+        let _ = subscriber.try_init();
+
+        #[cfg(not(feature = "e2e"))]
+        subscriber.init();
 
         Ok(LoggingGuard {})
     }
@@ -55,13 +60,18 @@ pub(crate) fn initialize(_app_handle: &tauri::AppHandle) -> Result<LoggingGuard,
             .map_err(|error| format!("Could not initialize file logging: {error}"))?;
         let (non_blocking_writer, worker_guard) = tracing_appender::non_blocking(file_appender);
 
-        tracing_subscriber::fmt()
+        let subscriber = tracing_subscriber::fmt()
             .compact()
             .with_ansi(false)
             .with_target(false)
             .with_env_filter(filter)
-            .with_writer(non_blocking_writer)
-            .init();
+            .with_writer(non_blocking_writer);
+
+        #[cfg(feature = "e2e")]
+        let _ = subscriber.try_init();
+
+        #[cfg(not(feature = "e2e"))]
+        subscriber.init();
 
         tracing::info!(
             log_directory = %log_directory.display(),

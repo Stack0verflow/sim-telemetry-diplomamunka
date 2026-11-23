@@ -11,16 +11,25 @@ use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 use crate::{
-    analysis::spawn_session_analysis,
     query::{
         games::get_game_by_state, sessions::save_session, track_layouts::get_track_layout_by_state,
     },
     structs::{AppState, Game, Session, SessionFinalizedEvent, TrackLayout},
     telemetry::model::{ListenerTaskOutput, SamplingRate},
-    training::spawn_workout_progress_check,
 };
 
+#[cfg(not(feature = "e2e"))]
+use crate::analysis::spawn_session_analysis;
+use crate::training::spawn_workout_progress_check;
+
+#[cfg(feature = "e2e")]
+pub(crate) use sources::e2e::{fail_next_connection, reset_connection_behavior};
 pub use storage::load_lap_telemetry;
+#[cfg(feature = "e2e")]
+pub(crate) use storage::{
+    append_telemetry_to_file, compress_file, get_lap_telemetry_path_in_directory,
+    get_telemetry_directory,
+};
 pub(crate) use storage::{find_timed_lap_telemetry_path, get_session_telemetry_time_range};
 
 #[tauri::command]
@@ -100,11 +109,13 @@ fn finalize_listener_output(
             )
         },
         |session| {
+            #[cfg(not(feature = "e2e"))]
             spawn_session_analysis(
                 app_handle.clone(),
                 state.db_connection.clone(),
                 session.clone(),
             );
+
             spawn_workout_progress_check(app_handle.clone(), state.db_connection.clone(), session);
         },
     )?;
