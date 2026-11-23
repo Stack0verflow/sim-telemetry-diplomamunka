@@ -22,11 +22,6 @@ variables:
     paths:
       - .cargo/registry/
       - .cargo/git/
-  rules:
-    - changes:
-        - .gitlab-ci.yml
-        - src-tauri/**/*
-    - when: never
 
 native-check:linux-x64:
   extends: .native-check
@@ -82,9 +77,9 @@ native-check:linux-x64:
     - cargo check --locked --manifest-path src-tauri/Cargo.toml
     - cargo test --locked --manifest-path src-tauri/Cargo.toml
 
-native-check:windows-x64:
+test:all:windows-x64:
   extends: .native-check
-  timeout: 90 minutes
+  timeout: 120 minutes
   tags:
     - saas-windows-medium-amd64
   variables:
@@ -111,10 +106,21 @@ native-check:windows-x64:
         prefix: "$CI_JOB_NAME_SLUG-sccache-v1"
       paths:
         - .cache/sccache/
+    - key:
+        files:
+          - pnpm-lock.yaml
+        prefix: "$CI_JOB_NAME_SLUG-pnpm-v1"
+      paths:
+        - .pnpm-store/
   before_script:
-    - choco install llvm ninja sccache vulkan-sdk --yes --no-progress --limit-output
+    - choco install googlechrome llvm ninja nodejs-lts python sccache vulkan-sdk --yes --no-progress --limit-output
     - $env:VULKAN_SDK = [Environment]::GetEnvironmentVariable('VULKAN_SDK', 'Machine')
     - $env:Path = "$env:VULKAN_SDK\Bin;$env:Path"
+    - npm install --global pnpm@10
+    - pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
+    - pnpm install --frozen-lockfile
+    - python -m venv src-tauri/target/analyzer-venv
+    - src-tauri/target/analyzer-venv/Scripts/python.exe -m pip install --disable-pip-version-check -r src-tauri/analysis/requirements-analysis.txt
     - cmake --version
     - Invoke-WebRequest -Uri 'https://win.rustup.rs/x86_64' -OutFile 'rustup-init.exe'
     - .\rustup-init.exe -y --profile minimal --default-toolchain stable
@@ -167,14 +173,9 @@ native-check:windows-x64:
           throw 'Unexpected Rust host architecture.'
         }
 
-        cargo check --locked --manifest-path src-tauri/Cargo.toml
+        pnpm test:all
         if ($LASTEXITCODE -ne 0) {
-          throw "cargo check failed with exit code $LASTEXITCODE."
-        }
-
-        cargo test --locked --manifest-path src-tauri/Cargo.toml
-        if ($LASTEXITCODE -ne 0) {
-          throw "cargo test failed with exit code $LASTEXITCODE."
+          throw "pnpm test:all failed with exit code $LASTEXITCODE."
         }
       }
       finally {
@@ -190,3 +191,8 @@ native-check:windows-x64:
 
         $global:LASTEXITCODE = 0
       }
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - e2e-artifacts/
