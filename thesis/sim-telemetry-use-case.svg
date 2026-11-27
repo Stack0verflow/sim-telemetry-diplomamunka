@@ -1,0 +1,484 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="160mm"
+   height="170.35mm"
+   viewBox="0 0 804 856"
+   role="img"
+   aria-labelledby="diagram-title diagram-description"
+   version="1.1"
+   id="svg60"
+   sodipodi:docname="sim-telemetry-use-case.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs60" />
+  <sodipodi:namedview
+     id="namedview60"
+     pagecolor="#ffffff"
+     bordercolor="#111111"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.812555"
+     inkscape:cx="302.88736"
+     inkscape:cy="321.92127"
+     inkscape:window-width="2560"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="880"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g50" />
+  <title
+     id="diagram-title">A Sim Telemetry UML-használatieset-diagramja</title>
+  <desc
+     id="diagram-description">A versenyző a helyi alkalmazást használja. A Sim Telemetry elindíthatja az Assetto Corsa Competizionét, amely az élő telemetriához adatokat biztosít. A fióktulajdonos szinkronizál és hozzáfér saját webes adataihoz. A webes látogató fiókot hozhat létre, és böngészhet a közzétett adatok és ranglisták között. A kanyarszakaszok szerkesztése fejlesztői funkció.</desc>
+  <rect
+     width="804"
+     height="856"
+     fill="#fff"
+     id="rect1"
+     style="fill:#ffffff;fill-opacity:1" />
+  <rect
+     x="111"
+     y="18"
+     width="582"
+     height="820"
+     fill="#fff"
+     stroke="#18212c"
+     stroke-width="2"
+     id="rect2" />
+  <g
+     fill="#17212b"
+     text-anchor="middle"
+     font-family="Arial, sans-serif"
+     id="g5">
+    <text
+       x="402"
+       y="48"
+       font-size="25"
+       font-weight="bold"
+       id="text2">Sim Telemetry</text>
+    <text
+       x="283"
+       y="85"
+       font-size="18"
+       font-weight="bold"
+       id="text3">Helyi asztali funkciók</text>
+    <text
+       x="554"
+       y="85"
+       font-size="18"
+       font-weight="bold"
+       id="text4">Fiók és szinkronizáció</text>
+    <text
+       x="554"
+       y="447"
+       font-size="18"
+       font-weight="bold"
+       id="text5">Webes hozzáférés</text>
+  </g>
+  <!-- Each solid connector is an association between an actor and a use case. -->
+  <g
+     fill="none"
+     stroke="#3a4653"
+     stroke-width="1.6"
+     id="g8">
+    <path
+       d="M73 413 L151 124 M73 413 L151 179 M73 413 L151 234 M73 413 L151 289              M73 413 L151 344 M73 413 L151 399 M73 413 L151 454 M73 413 L151 509              M73 413 L151 564 M73 413 L151 619 M73 413 L151 674 M73 413 L151 729"
+       id="path5" />
+    <path
+       d="M73 124 H151 M73 124 L151 179 M73 795 H151"
+       id="path6" />
+    <path
+       d="M729 272 L660 134 M729 272 L660 198 M729 272 L660 262 M729 272 L660 326 M729 272 L660 492"
+       id="path7" />
+    <path
+       d="M729 628 L660 560 M729 628 H660 M729 628 L660 696 M729 628 L660 766"
+       id="path8" />
+  </g>
+  <!-- The ellipses are kept in two vertical columns to stay legible at 160 mm. -->
+  <g
+     fill="#f7f9fb"
+     stroke="#263544"
+     stroke-width="1.6"
+     id="g29">
+    <ellipse
+       cx="283"
+       cy="124"
+       rx="132"
+       ry="25"
+       id="ellipse8" />
+    <ellipse
+       cx="283"
+       cy="179"
+       rx="132"
+       ry="21"
+       id="ellipse9" />
+    <ellipse
+       cx="283"
+       cy="234"
+       rx="132"
+       ry="21"
+       id="ellipse10" />
+    <ellipse
+       cx="283"
+       cy="289"
+       rx="132"
+       ry="21"
+       id="ellipse11" />
+    <ellipse
+       cx="283"
+       cy="344"
+       rx="132"
+       ry="21"
+       id="ellipse12" />
+    <ellipse
+       cx="283"
+       cy="399"
+       rx="132"
+       ry="27"
+       id="ellipse13" />
+    <ellipse
+       cx="283"
+       cy="454"
+       rx="132"
+       ry="21"
+       id="ellipse14" />
+    <ellipse
+       cx="283"
+       cy="509"
+       rx="132"
+       ry="25"
+       id="ellipse15" />
+    <ellipse
+       cx="283"
+       cy="564"
+       rx="132"
+       ry="21"
+       id="ellipse16" />
+    <ellipse
+       cx="283"
+       cy="619"
+       rx="132"
+       ry="25"
+       id="ellipse17" />
+    <ellipse
+       cx="283"
+       cy="674"
+       rx="132"
+       ry="21"
+       id="ellipse18" />
+    <ellipse
+       cx="283"
+       cy="729"
+       rx="132"
+       ry="21"
+       id="ellipse19" />
+    <ellipse
+       cx="283"
+       cy="795"
+       rx="132"
+       ry="25"
+       id="ellipse20" />
+    <ellipse
+       cx="554"
+       cy="134"
+       rx="106"
+       ry="22"
+       id="ellipse21" />
+    <ellipse
+       cx="554"
+       cy="198"
+       rx="106"
+       ry="25"
+       id="ellipse22" />
+    <ellipse
+       cx="554"
+       cy="262"
+       rx="106"
+       ry="25"
+       id="ellipse23" />
+    <ellipse
+       cx="554"
+       cy="326"
+       rx="106"
+       ry="25"
+       id="ellipse24" />
+    <ellipse
+       cx="554"
+       cy="492"
+       rx="106"
+       ry="27"
+       id="ellipse25" />
+    <ellipse
+       cx="554"
+       cy="560"
+       rx="106"
+       ry="27"
+       id="ellipse26" />
+    <ellipse
+       cx="554"
+       cy="628"
+       rx="106"
+       ry="29"
+       id="ellipse27" />
+    <ellipse
+       cx="554"
+       cy="696"
+       rx="106"
+       ry="25"
+       id="ellipse28" />
+    <ellipse
+       cx="554"
+       cy="766"
+       rx="106"
+       ry="25"
+       id="ellipse29" />
+  </g>
+  <g
+     fill="#17212b"
+     text-anchor="middle"
+     font-family="Arial, sans-serif"
+     font-size="18"
+     id="g50">
+    <text
+       x="283"
+       y="120"
+       id="text29">Menet rögzítése és<tspan
+   x="283"
+   dy="19"
+   id="tspan29">élő telemetria követése</tspan></text>
+    <text
+       x="283"
+       y="185"
+       id="text30">Szimulátor indítása</text>
+    <text
+       x="283"
+       y="240"
+       id="text31">Teljesítmény áttekintése</text>
+    <text
+       x="283"
+       y="295"
+       id="text32">Helyi menetek böngészése</text>
+    <text
+       x="283"
+       y="350"
+       id="text33">Menetelemzés megtekintése</text>
+    <text
+       x="283"
+       y="395"
+       id="text34">Vezetési visszajelzések<tspan
+   x="283"
+   dy="19"
+   id="tspan33">áttekintése</tspan></text>
+    <text
+       x="283"
+       y="460"
+       id="text35">Körök összehasonlítása</text>
+    <text
+       x="283"
+       y="505"
+       id="text36">Edzésterv létrehozása<tspan
+   x="283"
+   dy="19"
+   id="tspan35">és követése</tspan></text>
+    <text
+       x="283"
+       y="570"
+       id="text37">Kérdezés a virtuális edzőtől</text>
+    <text
+       x="283"
+       y="615"
+       id="text38">Autóbeállítások<tspan
+   x="283"
+   dy="19"
+   id="tspan37">kezelése és összevetése</tspan></text>
+    <text
+       x="283"
+       y="680"
+       id="text39">Alkalmazás testreszabása</text>
+    <text
+       x="283"
+       y="735"
+       id="text40">Helyi nyelvi modell kezelése</text>
+    <text
+       x="283"
+       y="791"
+       id="text41">Kanyartérkép<tspan
+   x="283"
+   dy="19"
+   id="tspan40">szerkesztése</tspan></text>
+    <text
+       x="554"
+       y="140"
+       id="text42">Be- és kijelentkezés</text>
+    <text
+       x="554"
+       y="194"
+       id="text43">Menetek<tspan
+   x="554"
+   dy="19"
+   id="tspan42">szinkronizálása</tspan></text>
+    <text
+       x="554"
+       y="258"
+       id="text44">Autóbeállítások<tspan
+   x="554"
+   dy="19"
+   id="tspan43">szinkronizálása</tspan></text>
+    <text
+       x="554"
+       y="322"
+       id="text45">Megosztás és<tspan
+   x="554"
+   dy="19"
+   id="tspan44">láthatóság kezelése</tspan></text>
+    <text
+       x="554"
+       y="488"
+       id="text46">Saját szinkronizált<tspan
+   x="554"
+   dy="19"
+   id="tspan45">adatok megtekintése</tspan></text>
+    <text
+       x="554"
+       y="556"
+       id="text47">Nyilvános menetek<tspan
+   x="554"
+   dy="19"
+   id="tspan46">böngészése</tspan></text>
+    <text
+       x="554"
+       y="626"
+       id="text48">Közösségi beállítások<tspan
+   x="554"
+   dy="17"
+   id="tspan47">böngészése</tspan></text>
+    <text
+       x="554"
+       y="692"
+       id="text49">Ranglisták<tspan
+   x="554"
+   dy="19"
+   id="tspan48">megtekintése</tspan></text>
+    <text
+       x="554"
+       y="762"
+       id="text50">Felhasználói fiók<tspan
+   x="554"
+   dy="19"
+   id="tspan49">létrehozása</tspan></text>
+  </g>
+  <!-- UML actor glyphs are drawn explicitly so the SVG stays portable in Word. -->
+  <g
+     fill="#fff"
+     stroke="#18212c"
+     stroke-width="2"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="g56">
+    <g
+       transform="translate(52 124)"
+       id="g51">
+      <circle
+         cy="-20"
+         r="8"
+         id="circle50" />
+      <path
+         d="M0 -12 V11 M-21 0 H21 M0 11 L-12 29 M0 11 L12 29"
+         fill="none"
+         id="path50" />
+    </g>
+    <g
+       transform="translate(52 413)"
+       id="g52">
+      <circle
+         cy="-20"
+         r="8"
+         id="circle51" />
+      <path
+         d="M0 -12 V11 M-21 0 H21 M0 11 L-12 29 M0 11 L12 29"
+         fill="none"
+         id="path51" />
+    </g>
+    <g
+       transform="translate(52 795)"
+       id="g53">
+      <circle
+         cy="-20"
+         r="8"
+         id="circle52" />
+      <path
+         d="M0 -12 V11 M-21 0 H21 M0 11 L-12 29 M0 11 L12 29"
+         fill="none"
+         id="path52" />
+    </g>
+    <g
+       transform="translate(750 272)"
+       id="g54">
+      <circle
+         cy="-20"
+         r="8"
+         id="circle53" />
+      <path
+         d="M0 -12 V11 M-21 0 H21 M0 11 L-12 29 M0 11 L12 29"
+         fill="none"
+         id="path53" />
+    </g>
+    <g
+       transform="translate(750 628)"
+       id="g55">
+      <circle
+         cy="-20"
+         r="8"
+         id="circle54" />
+      <path
+         d="M0 -12 V11 M-21 0 H21 M0 11 L-12 29 M0 11 L12 29"
+         fill="none"
+         id="path54" />
+    </g>
+  </g>
+  <g
+     fill="#17212b"
+     text-anchor="middle"
+     font-family="Arial, sans-serif"
+     font-size="17"
+     id="g60">
+    <text
+       x="54"
+       y="174"
+       font-size="16px"
+       id="text56">Szimulátor</text>
+    <text
+       x="42"
+       y="472"
+       id="text57">Versenyző</text>
+    <text
+       x="52"
+       y="845"
+       id="text58">Fejlesztő</text>
+    <text
+       x="753.66754"
+       y="322"
+       id="text59">Fiókkal<tspan
+   x="753.66754"
+   dy="19"
+   id="tspan58">rendelkező</tspan><tspan
+   x="753.66754"
+   dy="19"
+   id="tspan59">felhasználó</tspan></text>
+    <text
+       x="750"
+       y="678"
+       id="text60">Webes<tspan
+   x="750"
+   dy="19"
+   id="tspan60">látogató</tspan></text>
+  </g>
+</svg>

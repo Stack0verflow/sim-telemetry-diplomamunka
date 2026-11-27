@@ -1,0 +1,995 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="160mm"
+   height="204.49mm"
+   viewBox="0 0 820 1048"
+   role="img"
+   aria-labelledby="diagram-title diagram-description"
+   version="1.1"
+   id="svg44"
+   sodipodi:docname="sim-telemetry-sequence-training.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs44" />
+  <sodipodi:namedview
+     id="namedview44"
+     pagecolor="#ffffff"
+     bordercolor="#111111"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.5099454"
+     inkscape:cx="302.32881"
+     inkscape:cy="386.43781"
+     inkscape:window-width="2560"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="880"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g44" />
+  <title
+     id="diagram-title">Az edzésterv létrehozásának és követésének szekvenciadiagramja</title>
+  <desc
+     id="diagram-description">A versenyző kiválasztja a fejlesztendő mutatót. Az edzésterv-kezelő menti az alaptervet, és sikeres helyi nyelvi kiegészítés esetén elmenti az egyéni feladatleírásokat. A később rögzített, a feltételeknek megfelelő menet teljesíti a soron következő edzést.</desc>
+  <rect
+     x="0"
+     y="0"
+     width="820"
+     height="1048"
+     fill="#fff"
+     id="rect1" />
+  <g
+     font-family="Arial, sans-serif"
+     fill="#17212b"
+     id="g44">
+    <!-- Lifelines and participant heads -->
+    <circle
+       cx="65"
+       cy="16"
+       r="7"
+       fill="#fff"
+       stroke="#17212b"
+       stroke-width="1.7"
+       id="circle6" />
+    <line
+       x1="65"
+       y1="23"
+       x2="65"
+       y2="42"
+       stroke="#17212b"
+       stroke-width="1.7"
+       id="line7" />
+    <line
+       x1="50"
+       y1="31"
+       x2="80"
+       y2="31"
+       stroke="#17212b"
+       stroke-width="1.7"
+       id="line8" />
+    <polyline
+       points="55,56 65,42 75,56"
+       fill="none"
+       stroke="#17212b"
+       stroke-width="1.7"
+       id="polyline8" />
+    <text
+       x="65"
+       y="74"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text8">Versenyző</text>
+    <rect
+       x="139"
+       y="15"
+       width="118"
+       height="59"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="rect8" />
+    <text
+       x="198"
+       y="40"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text9">Asztali<tspan
+   x="198"
+   dy="18"
+   id="tspan8">felület</tspan></text>
+    <rect
+       x="273"
+       y="15"
+       width="118"
+       height="59"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="rect9" />
+    <text
+       x="332"
+       y="40"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text10">Edzésterv-<tspan
+   x="332"
+   dy="18"
+   id="tspan9">kezelő</tspan></text>
+    <rect
+       x="412"
+       y="15"
+       width="118"
+       height="59"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="rect10" />
+    <text
+       x="471"
+       y="40"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text11">Helyi<tspan
+   x="471"
+   dy="18"
+   id="tspan10">adatbázis</tspan></text>
+    <rect
+       x="552"
+       y="15"
+       width="118"
+       height="59"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="rect11" />
+    <text
+       x="611"
+       y="40"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text12">Helyi<tspan
+   x="611"
+   dy="18"
+   id="tspan11">modellfuttató</tspan></text>
+    <rect
+       x="696"
+       y="15"
+       width="118"
+       height="59"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="rect12" />
+    <text
+       x="755"
+       y="40"
+       text-anchor="middle"
+       font-size="16"
+       font-weight="bold"
+       id="text13">Telemetria-<tspan
+   x="755"
+   dy="18"
+   id="tspan12">rögzítő</tspan></text>
+    <!-- Interactions, ordered from top to bottom -->
+    <line
+       x1="65"
+       y1="110"
+       x2="198"
+       y2="110"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line13" />
+    <rect
+       x="64"
+       y="90"
+       width="135"
+       height="18"
+       fill="#fff"
+       id="rect13" />
+    <polygon
+       points="198,110 190,105.6 190,114.4"
+       fill="#344353"
+       id="polygon13" />
+    <text
+       x="131.5"
+       y="104"
+       text-anchor="middle"
+       font-size="16"
+       id="text14">Új terv kérése</text>
+    <line
+       x1="198"
+       y1="140"
+       x2="332"
+       y2="140"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line14" />
+    <rect
+       x="188.5"
+       y="120"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect14" />
+    <polygon
+       points="332,140 324,135.6 324,144.4"
+       fill="#344353"
+       id="polygon14" />
+    <text
+       x="265"
+       y="134"
+       text-anchor="middle"
+       font-size="16"
+       id="text15">Mutatók lekérése</text>
+    <line
+       x1="332"
+       y1="170"
+       x2="471"
+       y2="170"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line15" />
+    <rect
+       x="315.5"
+       y="150"
+       width="172"
+       height="18"
+       fill="#fff"
+       id="rect15" />
+    <polygon
+       points="471,170 463,165.6 463,174.4"
+       fill="#344353"
+       id="polygon15" />
+    <text
+       x="401.5"
+       y="164"
+       text-anchor="middle"
+       font-size="16"
+       id="text16">Elemzések lekérése</text>
+    <line
+       x1="471"
+       y1="200"
+       x2="332"
+       y2="200"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line16" />
+    <rect
+       x="329.5"
+       y="180"
+       width="144"
+       height="18"
+       fill="#fff"
+       id="rect16" />
+    <polyline
+       points="340,195.1 332,200 340,204.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline16" />
+    <text
+       x="401.5"
+       y="194"
+       text-anchor="middle"
+       font-size="16"
+       id="text17">Korábbi mutatók</text>
+    <line
+       x1="332"
+       y1="230"
+       x2="198"
+       y2="230"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line17" />
+    <rect
+       x="183.5"
+       y="210"
+       width="163"
+       height="18"
+       fill="#fff"
+       id="rect17" />
+    <polyline
+       points="206,225.1 198,230 206,234.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline17" />
+    <text
+       x="265"
+       y="224"
+       text-anchor="middle"
+       font-size="16"
+       id="text18">Választható célok</text>
+    <line
+       x1="198"
+       y1="260"
+       x2="65"
+       y2="260"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line18" />
+    <rect
+       x="46.5"
+       y="241"
+       width="170"
+       height="17"
+       fill="#fff"
+       id="rect18" />
+    <polyline
+       points="73,255.1 65,260 73,264.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline18" />
+    <text
+       x="131.5"
+       y="254"
+       text-anchor="middle"
+       font-size="15"
+       id="text19">Célok megjelenítése</text>
+    <line
+       x1="65"
+       y1="293"
+       x2="198"
+       y2="293"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line19" />
+    <rect
+       x="46.5"
+       y="274"
+       width="170"
+       height="17"
+       fill="#fff"
+       id="rect19" />
+    <polygon
+       points="198,293 190,288.6 190,297.4"
+       fill="#344353"
+       id="polygon19" />
+    <text
+       x="131.5"
+       y="287"
+       text-anchor="middle"
+       font-size="15px"
+       id="text20">Cél kiválasztása</text>
+    <line
+       x1="198"
+       y1="324"
+       x2="332"
+       y2="324"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line20" />
+    <rect
+       x="188.5"
+       y="304"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect20" />
+    <polygon
+       points="332,324 324,319.6 324,328.4"
+       fill="#344353"
+       id="polygon20" />
+    <text
+       x="265"
+       y="318"
+       text-anchor="middle"
+       font-size="16"
+       id="text21">Terv létrehozása</text>
+    <polyline
+       points="332,343 356,343 356,362 332,362"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="polyline21" />
+    <polygon
+       points="332,362 340,357.6 340,366.4"
+       fill="#344353"
+       id="polygon21" />
+    <rect
+       x="361"
+       y="342.5"
+       width="202"
+       height="17.5"
+       fill="#fff"
+       id="rect21" />
+    <text
+       x="364"
+       y="356"
+       text-anchor="start"
+       font-size="15.5"
+       id="text22">Alapterv összeállítása</text>
+    <line
+       x1="332"
+       y1="393"
+       x2="471"
+       y2="393"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line22" />
+    <rect
+       x="325"
+       y="373"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect22" />
+    <polygon
+       points="471,393 463,388.6 463,397.4"
+       fill="#344353"
+       id="polygon22" />
+    <text
+       x="401.5"
+       y="387"
+       text-anchor="middle"
+       font-size="16"
+       id="text23">Alapterv mentése</text>
+    <line
+       x1="332"
+       y1="424"
+       x2="198"
+       y2="424"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line23" />
+    <rect
+       x="188.5"
+       y="404"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect23" />
+    <polyline
+       points="206,419.1 198,424 206,428.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline23" />
+    <text
+       x="265"
+       y="418"
+       text-anchor="middle"
+       font-size="16"
+       id="text24">Mentett alapterv</text>
+    <line
+       x1="198"
+       y1="455"
+       x2="65"
+       y2="455"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line24" />
+    <rect
+       x="55"
+       y="435"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect24" />
+    <polyline
+       points="73,450.1 65,455 73,459.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline24" />
+    <text
+       x="131.5"
+       y="449"
+       text-anchor="middle"
+       font-size="16"
+       id="text25">Alapterv látható</text>
+    <line
+       x1="332"
+       y1="488"
+       x2="611"
+       y2="488"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line25" />
+    <rect
+       x="317.5"
+       y="468"
+       width="308"
+       height="18"
+       fill="#fff"
+       id="rect25" />
+    <polyline
+       points="603,483.1 611,488 603,492.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline25" />
+    <text
+       x="471.5"
+       y="482"
+       text-anchor="middle"
+       font-size="16"
+       id="text26">Személyre szabás kérése</text>
+    <rect
+       x="165"
+       y="506"
+       width="507"
+       height="217"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.35"
+       id="rect26" />
+    <polygon
+       points="165,506 216,506 216,519 206,530 165,530"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.35"
+       id="polygon26" />
+    <text
+       x="174"
+       y="523"
+       text-anchor="start"
+       font-size="15"
+       font-weight="bold"
+       id="text27">alt</text>
+    <rect
+       x="225"
+       y="510"
+       width="247"
+       height="17"
+       fill="#fff"
+       id="rect27" />
+    <text
+       x="228"
+       y="523"
+       text-anchor="start"
+       font-size="15"
+       id="text28">[Sikeres nyelvi kiegészítés]</text>
+    <line
+       x1="611"
+       y1="552"
+       x2="332"
+       y2="552"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line28" />
+    <polyline
+       points="340,547.1 332,552 340,556.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline28" />
+    <rect
+       x="349"
+       y="532"
+       width="245"
+       height="18"
+       fill="#fff"
+       id="rect28" />
+    <text
+       x="471.5"
+       y="546"
+       text-anchor="middle"
+       font-size="16"
+       id="text29">Személyre szabott leírások</text>
+    <line
+       x1="332"
+       y1="581"
+       x2="471"
+       y2="581"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line29" />
+    <rect
+       x="311"
+       y="561"
+       width="181"
+       height="18"
+       fill="#fff"
+       id="rect29" />
+    <polygon
+       points="471,581 463,576.6 463,585.4"
+       fill="#344353"
+       id="polygon29" />
+    <text
+       x="401.5"
+       y="575"
+       text-anchor="middle"
+       font-size="16"
+       id="text30">Kiegészítés mentése</text>
+    <line
+       x1="332"
+       y1="610"
+       x2="198"
+       y2="610"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line30" />
+    <rect
+       x="171.5"
+       y="591"
+       width="187"
+       height="17"
+       fill="#fff"
+       id="rect30" />
+    <polyline
+       points="206,605.1 198,610 206,614.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline30" />
+    <text
+       x="265"
+       y="604"
+       text-anchor="middle"
+       font-size="15"
+       id="text31">Kiegészítés elkészült</text>
+    <line
+       x1="165"
+       y1="630"
+       x2="672"
+       y2="630"
+       stroke="#344353"
+       stroke-width="1.2"
+       stroke-dasharray="7 4"
+       id="line31" />
+    <rect
+       x="174"
+       y="637"
+       width="409"
+       height="17"
+       fill="#fff"
+       id="rect31" />
+    <text
+       x="177"
+       y="650"
+       text-anchor="start"
+       font-size="15"
+       id="text32">[A modell hiányzik vagy a generálás sikertelen]</text>
+    <line
+       x1="611"
+       y1="682"
+       x2="332"
+       y2="682"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line32" />
+    <polyline
+       points="340,677.1 332,682 340,686.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline32" />
+    <rect
+       x="368"
+       y="662"
+       width="207"
+       height="18"
+       fill="#fff"
+       id="rect32" />
+    <text
+       x="471.5"
+       y="676"
+       text-anchor="middle"
+       font-size="16"
+       id="text33">Hibajelzés</text>
+    <line
+       x1="332"
+       y1="708"
+       x2="198"
+       y2="708"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line33" />
+    <rect
+       x="183.5"
+       y="688"
+       width="163"
+       height="18"
+       fill="#fff"
+       id="rect33" />
+    <polyline
+       points="206,703.1 198,708 206,712.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline33" />
+    <text
+       x="265"
+       y="702"
+       text-anchor="middle"
+       font-size="16"
+       id="text34">Alapterv elérhető</text>
+    <line
+       x1="755"
+       y1="799"
+       x2="332"
+       y2="799"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line36" />
+    <polyline
+       points="340,794.1 332,799 340,803.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline36" />
+    <rect
+       x="416.5"
+       y="779"
+       width="254"
+       height="18"
+       fill="#fff"
+       id="rect36" />
+    <text
+       x="543.5"
+       y="793"
+       text-anchor="middle"
+       font-size="16"
+       id="text37">A mentett menet ellenőrzése</text>
+    <rect
+       x="300"
+       y="819"
+       width="497"
+       height="72"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.35"
+       id="rect37" />
+    <polygon
+       points="300,819 351,819 351,832 341,843 300,843"
+       fill="#f1f5f8"
+       stroke="#344353"
+       stroke-width="1.35"
+       id="polygon37" />
+    <text
+       x="309"
+       y="836"
+       text-anchor="start"
+       font-size="15"
+       font-weight="bold"
+       id="text38">opt</text>
+    <rect
+       x="360"
+       y="823"
+       width="290"
+       height="17"
+       fill="#fff"
+       id="rect38" />
+    <text
+       x="363"
+       y="836"
+       text-anchor="start"
+       font-size="15"
+       id="text39">[Az edzés feltételei teljesülnek]</text>
+    <line
+       x1="332"
+       y1="874"
+       x2="471"
+       y2="874"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line39" />
+    <rect
+       x="315.5"
+       y="854"
+       width="172"
+       height="18"
+       fill="#fff"
+       id="rect39" />
+    <polygon
+       points="471,874 463,869.6 463,878.4"
+       fill="#344353"
+       id="polygon39" />
+    <text
+       x="401.5"
+       y="868"
+       text-anchor="middle"
+       font-size="16"
+       id="text40">Teljesítés mentése</text>
+    <line
+       x1="65"
+       y1="923"
+       x2="198"
+       y2="923"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line40" />
+    <rect
+       x="59.5"
+       y="903"
+       width="144"
+       height="18"
+       fill="#fff"
+       id="rect40" />
+    <polygon
+       points="198,923 190,918.6 190,927.4"
+       fill="#344353"
+       id="polygon40" />
+    <text
+       x="131.5"
+       y="917"
+       text-anchor="middle"
+       font-size="16"
+       id="text41">Terv megnyitása</text>
+    <line
+       x1="198"
+       y1="957"
+       x2="332"
+       y2="957"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line41" />
+    <rect
+       x="188.5"
+       y="937"
+       width="153"
+       height="18"
+       fill="#fff"
+       id="rect41" />
+    <polygon
+       points="332,957 324,952.6 324,961.4"
+       fill="#344353"
+       id="polygon41" />
+    <text
+       x="265"
+       y="951"
+       text-anchor="middle"
+       font-size="16"
+       id="text42">Állapot lekérése</text>
+    <line
+       x1="332"
+       y1="987"
+       x2="198"
+       y2="987"
+       stroke="#344353"
+       stroke-width="1.5"
+       stroke-dasharray="6 4"
+       id="line42" />
+    <rect
+       x="179"
+       y="967"
+       width="172"
+       height="18"
+       fill="#fff"
+       id="rect42" />
+    <polyline
+       points="206,982.1 198,987 206,991.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline42" />
+    <text
+       x="265"
+       y="981"
+       text-anchor="middle"
+       font-size="16"
+       id="text43">Frissített állapot</text>
+    <line
+       x1="198"
+       y1="1017"
+       x2="65"
+       y2="1017"
+       stroke="#344353"
+       stroke-width="1.5"
+       id="line43" />
+    <rect
+       x="38"
+       y="998"
+       width="187"
+       height="17"
+       fill="#fff"
+       id="rect43" />
+    <polyline
+       points="73,1012.1 65,1017 73,1021.9"
+       fill="none"
+       stroke="#344353"
+       stroke-width="1.45"
+       id="polyline43" />
+    <text
+       x="131.5"
+       y="1011"
+       text-anchor="middle"
+       font-size="15"
+       id="text44">Haladás megjelenítése</text>
+    <line
+       x1="65"
+       y1="79"
+       x2="65"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line1" />
+    <line
+       x1="198"
+       y1="79"
+       x2="198"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line2" />
+    <line
+       x1="332"
+       y1="79"
+       x2="332"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line3" />
+    <line
+       x1="471"
+       y1="79"
+       x2="471"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line4" />
+    <line
+       x1="611"
+       y1="79"
+       x2="611"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line5" />
+    <line
+       x1="755"
+       y1="79"
+       x2="755"
+       y2="1034"
+       stroke="#75828e"
+       stroke-width="1.1"
+       stroke-dasharray="5 5"
+       id="line6" />
+    <g
+       id="g45">
+      <rect
+         x="17"
+         y="736"
+         width="787"
+         height="42"
+         fill="#fff"
+         stroke="#344353"
+         stroke-width="1.35"
+         id="rect34" />
+      <polygon
+         points="17,736 68,736 68,749 58,760 17,760"
+         fill="#f1f5f8"
+         stroke="#344353"
+         stroke-width="1.35"
+         id="polygon34" />
+      <text
+         x="26"
+         y="753"
+         text-anchor="start"
+         font-size="15"
+         font-weight="bold"
+         id="text35">ref</text>
+      <text
+         x="410.5"
+         y="762"
+         text-anchor="middle"
+         font-size="16"
+         font-weight="bold"
+         id="text36">Későbbi menet rögzítése és lezárása</text>
+    </g>
+  </g>
+</svg>
