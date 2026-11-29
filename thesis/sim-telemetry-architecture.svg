@@ -1,0 +1,378 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="160mm"
+   height="120mm"
+   viewBox="0 0 880 660"
+   role="img"
+   aria-labelledby="title description"
+   version="1.1"
+   id="svg50"
+   sodipodi:docname="sim-telemetry-architecture.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview50"
+     pagecolor="#ffffff"
+     bordercolor="#111111"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="2.5730729"
+     inkscape:cx="302.3622"
+     inkscape:cy="226.77165"
+     inkscape:window-width="2560"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="880"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g27" />
+  <title
+     id="title">A Sim Telemetry rendszer futtatási architektúrája</title>
+  <desc
+     id="description">A felhasználó gépén az Assetto Corsa Competizione telemetriáját a Tauri és Rust háttérréteg fogadja. Az Angular felület Tauri IPC-n keresztül kommunikál a háttérréteggel. A Python-elemző külön folyamatban dolgozik, a llama.cpp a háttérrétegben fut. Az asztali és a böngészős felület az Axum API-t éri el, amely PostgreSQL-adatbázist használ. Az asztali szinkronizáció opcionális.</desc>
+  <defs
+     id="defs2">
+    <marker
+       id="end"
+       markerWidth="10"
+       markerHeight="10"
+       refX="9"
+       refY="5"
+       orient="auto"
+       markerUnits="userSpaceOnUse">
+      <path
+         d="M0 0 L10 5 L0 10 Z"
+         fill="#334155"
+         id="path1" />
+    </marker>
+    <marker
+       id="start"
+       markerWidth="10"
+       markerHeight="10"
+       refX="1"
+       refY="5"
+       orient="auto"
+       markerUnits="userSpaceOnUse">
+      <path
+         d="M10 0 L0 5 L10 10 Z"
+         fill="#334155"
+         id="path2" />
+    </marker>
+  </defs>
+  <g
+     fill="#f4f7fb"
+     stroke="#657b94"
+     stroke-width="1.8"
+     id="g4">
+    <rect
+       x="16"
+       y="16"
+       width="848"
+       height="414"
+       rx="12"
+       id="rect2" />
+    <rect
+       x="16"
+       y="514"
+       width="310"
+       height="130"
+       rx="12"
+       id="rect3" />
+    <rect
+       x="440"
+       y="514"
+       width="424"
+       height="130"
+       rx="12"
+       id="rect4" />
+  </g>
+  <rect
+     x="322"
+     y="74"
+     width="522"
+     height="151"
+     rx="9"
+     fill="#e8eff8"
+     stroke="#657b94"
+     stroke-width="1.6"
+     id="rect5" />
+  <g
+     fill="#ffffff"
+     stroke="#64748b"
+     stroke-width="1.5"
+     id="g13">
+    <rect
+       x="40"
+       y="125"
+       width="140"
+       height="80"
+       rx="7"
+       id="rect6" />
+    <rect
+       x="342"
+       y="125"
+       width="191"
+       height="80"
+       rx="7"
+       id="rect7" />
+    <rect
+       x="610"
+       y="125"
+       width="216"
+       height="80"
+       rx="7"
+       id="rect8" />
+    <rect
+       x="40"
+       y="302"
+       width="300"
+       height="110"
+       rx="7"
+       id="rect9" />
+    <rect
+       x="420"
+       y="302"
+       width="218"
+       height="110"
+       rx="7"
+       id="rect10" />
+    <rect
+       x="38"
+       y="559"
+       width="264"
+       height="62"
+       rx="7"
+       id="rect11" />
+    <rect
+       x="460"
+       y="559"
+       width="152"
+       height="62"
+       rx="7"
+       id="rect12" />
+    <rect
+       x="703"
+       y="559"
+       width="141"
+       height="62"
+       rx="7"
+       id="rect13" />
+  </g>
+  <g
+     fill="none"
+     stroke="#334155"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#end)"
+     id="g20">
+    <path
+       d="M180 167 H341"
+       id="path13" />
+    <path
+       d="M534 167 H609"
+       marker-start="url(#start)"
+       id="path14" />
+    <path
+       d="M419 206 V265 H190 V301"
+       marker-start="url(#start)"
+       id="path15" />
+    <path
+       d="M488 206 V272 H529 V301"
+       marker-start="url(#start)"
+       id="path16" />
+    <path
+       d="M340 377 H419"
+       id="path17" />
+    <path
+       d="M746 205 V482 H536 V558"
+       stroke-dasharray="7 5"
+       id="path18" />
+    <path
+       d="M303 591 H459"
+       marker-start="url(#start)"
+       id="path19" />
+    <path
+       d="M613 591 H702"
+       marker-start="url(#start)"
+       id="path20" />
+  </g>
+  <g
+     font-family="Arial, sans-serif"
+     fill="#16273a"
+     id="g50">
+    <g
+       font-size="22"
+       font-weight="bold"
+       id="g22">
+      <text
+         x="40"
+         y="49"
+         id="text20">Felhasználó számítógépe</text>
+      <text
+         x="38"
+         y="546"
+         id="text21">Böngésző</text>
+      <text
+         x="844"
+         y="546"
+         text-anchor="end"
+         id="text22">Szerveroldali környezet</text>
+    </g>
+    <g
+       font-size="19"
+       font-weight="bold"
+       id="g27">
+      <text
+         x="342"
+         y="105"
+         id="text23">Asztali alkalmazás</text>
+      <text
+         x="56"
+         y="328"
+         id="text24">Helyi adattárolás</text>
+      <text
+         x="529"
+         y="349"
+         text-anchor="middle"
+         id="text25">Python elemző</text>
+      <text
+         x="536"
+         y="597"
+         text-anchor="middle"
+         id="text26">Axum API</text>
+      <text
+         x="773.5"
+         y="597"
+         text-anchor="middle"
+         id="text27">PostgreSQL</text>
+    </g>
+    <g
+       text-anchor="middle"
+       font-size="17"
+       font-weight="bold"
+       id="g33">
+      <text
+         x="110"
+         y="147"
+         id="text28">Szimulátor</text>
+      <text
+         x="110"
+         y="170"
+         font-size="16"
+         font-weight="normal"
+         id="text29">Assetto Corsa</text>
+      <text
+         x="110"
+         y="190"
+         font-size="16"
+         font-weight="normal"
+         id="text30">Competizione</text>
+      <text
+         x="437.5"
+         y="160"
+         font-size="16"
+         id="text31">Tauri / Rust háttérréteg</text>
+      <text
+         x="718"
+         y="173"
+         font-size="16"
+         id="text32">Angular felület - WebView</text>
+      <text
+         x="170"
+         y="597"
+         id="text33">Angular webes felület</text>
+    </g>
+    <g
+       font-size="17"
+       id="g38">
+      <text
+         x="437.5"
+         y="184"
+         text-anchor="middle"
+         id="text34">Helyi LLM - llama.cpp</text>
+      <text
+         x="56"
+         y="351"
+         id="text35">SQLite - alkalmazásadatok</text>
+      <text
+         x="56"
+         y="373"
+         id="text36">JSONL/Gzip - telemetriaminták</text>
+      <text
+         x="56"
+         y="395"
+         id="text37">GGUF - modellfájlok</text>
+      <text
+         x="529"
+         y="374"
+         text-anchor="middle"
+         id="text38">Külön folyamat</text>
+    </g>
+    <g
+       font-size="16"
+       fill="#334155"
+       id="g49">
+      <text
+         x="250"
+         y="155"
+         text-anchor="middle"
+         id="text39">Telemetria</text>
+      <text
+         x="250"
+         y="188"
+         text-anchor="middle"
+         font-size="15"
+         id="text40">Megosztott memória</text>
+      <text
+         x="572"
+         y="155"
+         text-anchor="middle"
+         id="text41">Tauri IPC</text>
+      <text
+         x="306"
+         y="255"
+         text-anchor="middle"
+         id="text42">Helyi adatkezelés</text>
+      <text
+         x="543"
+         y="266"
+         id="text43">Kérés és eredmény</text>
+      <text
+         x="380"
+         y="348"
+         text-anchor="middle"
+         id="text44">Rögzített</text>
+      <text
+         x="380"
+         y="367"
+         text-anchor="middle"
+         id="text45">minták</text>
+      <text
+         x="641"
+         y="451"
+         text-anchor="middle"
+         id="text46">Opcionális szinkronizáció</text>
+      <text
+         x="641"
+         y="471"
+         text-anchor="middle"
+         id="text47">HTTP / JSON</text>
+      <text
+         x="383"
+         y="579"
+         text-anchor="middle"
+         id="text48">HTTP / JSON</text>
+      <text
+         x="658"
+         y="579"
+         text-anchor="middle"
+         id="text49">SQLx</text>
+    </g>
+  </g>
+</svg>
