@@ -1,0 +1,1401 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  SessionCard</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/elements/session-card/session-card.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-session-card</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+</div>
+                        <div>        <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/common/DatePipe" target="_blank" >DatePipe</a></code>
+</div>
+                        <div>    <code>CapitalizePipe</code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./session-card.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./session-card.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./session-card.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="../components/SessionAnalysis.html" target="_self" >SessionAnalysis</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/Sessions.html" target="_self" >Sessions</a></code>
+                                </li>
+                        </ul>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/common/DatePipe" target="_blank" >DatePipe</a></code>
+                                </li>
+                                <li>
+                                        <code>CapitalizePipe</code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBestLapTime" >getBestLapTime</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionAverageTemperature" >getSessionAverageTemperature</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionLength" >getSessionLength</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#requestRemoteRemoval" >requestRemoteRemoval</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#requestSynchronization" >requestSynchronization</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#requestVisibilityChange" >requestVisibilityChange</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Inputs</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#carName" >carName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#cloudActionPending" >cloudActionPending</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#gameName" >gameName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#session" >session</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#showBestLap" >showBestLap</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#showCloudControls" >showCloudControls</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#showNavButton" >showNavButton</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">I</span><a href="#trackName" >trackName</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Outputs</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">O</span><a href="#removeRemoteRequested" >removeRemoteRequested</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">O</span><a href="#synchronizeRequested" >synchronizeRequested</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">O</span><a href="#visibilityChangeRequested" >visibilityChangeRequested</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(commonService: <a href="../injectables/Common.html" target="_self">Common</a>, unitConversionService: <a href="../injectables/UnitConversion.html" target="_self">UnitConversion</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="44" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:44</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>commonService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Common.html" target="_self" >Common</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>unitConversionService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/UnitConversion.html" target="_self" >UnitConversion</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+    <section data-compodoc="block-inputs">
+    <h3 id="inputs">Inputs</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="carName"></a>
+                        <b>carName</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="35" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:35</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="cloudActionPending"></a>
+                        <b>cloudActionPending</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>false</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="39" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:39</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="gameName"></a>
+                        <b>gameName</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="33" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:33</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="session"></a>
+                        <b>session</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Session.html" target="_self" >Session</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="32" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:32</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="showBestLap"></a>
+                        <b>showBestLap</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>true</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="37" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:37</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="showCloudControls"></a>
+                        <b>showCloudControls</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>false</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="38" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:38</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="showNavButton"></a>
+                        <b>showNavButton</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>true</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="36" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:36</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="trackName"></a>
+                        <b>trackName</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="34" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:34</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+</section>
+
+    <section data-compodoc="block-outputs">
+    <h3 id="outputs">Outputs</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="removeRemoteRequested"></a>
+                        <b>removeRemoteRequested</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://angular.dev/api/core/EventEmitter" target="_blank" >EventEmitter</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="42" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:42</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="synchronizeRequested"></a>
+                        <b>synchronizeRequested</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://angular.dev/api/core/EventEmitter" target="_blank" >EventEmitter</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="41" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:41</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+                        <a name="visibilityChangeRequested"></a>
+                        <b>visibilityChangeRequested</b>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://angular.dev/api/core/EventEmitter" target="_blank" >EventEmitter</a></code>
+
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-2" colspan="2">
+                                    <div class="io-line">Defined in <a href="" data-line="43" class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:43</a></div>
+                            </td>
+                        </tr>
+            </tbody>
+        </table>
+</section>
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBestLapTime"></a>
+                    <span class="name">
+                        <span ><b>getBestLapTime</b></span>
+                        <a href="#getBestLapTime"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBestLapTime()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="51"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:51</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionAverageTemperature"></a>
+                    <span class="name">
+                        <span ><b>getSessionAverageTemperature</b></span>
+                        <a href="#getSessionAverageTemperature"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionAverageTemperature()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="62"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:62</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionLength"></a>
+                    <span class="name">
+                        <span ><b>getSessionLength</b></span>
+                        <a href="#getSessionLength"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionLength()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="56"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:56</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="requestRemoteRemoval"></a>
+                    <span class="name">
+                        <span ><b>requestRemoteRemoval</b></span>
+                        <a href="#requestRemoteRemoval"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>requestRemoteRemoval()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="78"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:78</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="requestSynchronization"></a>
+                    <span class="name">
+                        <span ><b>requestSynchronization</b></span>
+                        <a href="#requestSynchronization"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>requestSynchronization()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="70"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:70</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="requestVisibilityChange"></a>
+                    <span class="name">
+                        <span ><b>requestVisibilityChange</b></span>
+                        <a href="#requestVisibilityChange"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>requestVisibilityChange()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="86"
+                                    class="link-to-prism">src/app/shared/elements/session-card/session-card.ts:86</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Component, EventEmitter, Input, Output } from &#x27;@angular/core&#x27;;
+import { Session } from &#x27;../../interfaces/Session&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { RouterLink } from &#x27;@angular/router&#x27;;
+import { LapTimeFormatPipe } from &#x27;../../pipes/lap-time-format-pipe&#x27;;
+import { DatePipe } from &#x27;@angular/common&#x27;;
+import { Common } from &#x27;../../services/common&#x27;;
+import { CapitalizePipe } from &#x27;../../pipes/capitalize-pipe&#x27;;
+import { UnitConversion } from &#x27;../../services/unit-conversion&#x27;;
+import { UnitType } from &#x27;../../types/UnitConversion&#x27;;
+
+export interface SessionVisibilityChange {
+    session: Session;
+    isPublic: boolean;
+}
+
+@Component({
+    selector: &#x27;app-session-card&#x27;,
+    imports: [
+        MatIconModule,
+        MatButtonModule,
+        RouterLink,
+        LapTimeFormatPipe,
+        DatePipe,
+        CapitalizePipe,
+    ],
+    templateUrl: &#x27;./session-card.html&#x27;,
+    styleUrl: &#x27;./session-card.scss&#x27;,
+})
+export class SessionCard {
+    @Input() session!: Session;
+    @Input() gameName!: string;
+    @Input() trackName!: string;
+    @Input() carName!: string;
+    @Input() showNavButton?: boolean &#x3D; true;
+    @Input() showBestLap?: boolean &#x3D; true;
+    @Input() showCloudControls: boolean &#x3D; false;
+    @Input() cloudActionPending: boolean &#x3D; false;
+
+    @Output() synchronizeRequested &#x3D; new EventEmitter&lt;Session&gt;();
+    @Output() removeRemoteRequested &#x3D; new EventEmitter&lt;Session&gt;();
+    @Output() visibilityChangeRequested &#x3D;
+        new EventEmitter&lt;SessionVisibilityChange&gt;();
+
+    constructor(
+        private commonService: Common,
+        private unitConversionService: UnitConversion,
+    ) {}
+
+    getBestLapTime(): number {
+        return this.session.laps.sort((a, b) &#x3D;&gt; a.lap_time - b.lap_time)[0]
+            .lap_time;
+    }
+
+    getSessionLength(): string {
+        return this.commonService.formatMsToHoursMinutesAndSeconds(
+            this.session.length,
+        );
+    }
+
+    getSessionAverageTemperature(): string {
+        const temperature &#x3D; this.unitConversionService.convert(
+            this.session.average_temperature,
+            UnitType.TEMPERATURE,
+        );
+        return &#x60;${temperature.value.toFixed(1)} ${temperature.unit}&#x60;;
+    }
+
+    requestSynchronization(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.synchronizeRequested.emit(this.session);
+    }
+
+    requestRemoteRemoval(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.removeRemoteRequested.emit(this.session);
+    }
+
+    requestVisibilityChange(): void {
+        if (this.cloudActionPending) {
+            return;
+        }
+
+        this.visibilityChangeRequested.emit({
+            session: this.session,
+            isPublic: !this.session.server_is_public,
+        });
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;div class&#x3D;&quot;session-card&quot;&gt;
+    &lt;div class&#x3D;&quot;card-side&quot;&gt;
+        &lt;div class&#x3D;&quot;session-date bg-4&quot;&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;calendar_today&lt;/mat-icon&gt;
+            &lt;p class&#x3D;&quot;font-main text-no-margin text-center&quot;&gt;{{ session.started_at | date: &#x27;MMM d&#x27; }}&lt;/p&gt;
+            &lt;p class&#x3D;&quot;font-main text-no-margin&quot;&gt;{{ session.started_at | date: &#x27;HH:mm&#x27; }}&lt;/p&gt;
+        &lt;/div&gt;
+
+        &lt;div class&#x3D;&quot;data grid-4-cols&quot;&gt;
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports_esports&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ gameName }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;location_on&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ trackName }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;directions_car&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ carName }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;wb_sunny&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ session.conditions | capitalize }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;flag&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ session.session_type | capitalize }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;repeat&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ session.laps.length }} laps&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;schedule&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ getSessionLength() }}&lt;/p&gt;
+            &lt;/div&gt;
+
+            &lt;div class&#x3D;&quot;data-field&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;thermostat&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;{{ getSessionAverageTemperature() }}&lt;/p&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class&#x3D;&quot;card-side&quot;&gt;
+        @if (showCloudControls) {
+            &lt;div class&#x3D;&quot;cloud-actions&quot;&gt;
+                @if (session.is_synced) {
+                    &lt;button
+                        mat-icon-button
+                        class&#x3D;&quot;visibility-button&quot;
+                        [class.public]&#x3D;&quot;session.server_is_public&quot;
+                        (click)&#x3D;&quot;requestVisibilityChange()&quot;
+                        [disabled]&#x3D;&quot;cloudActionPending&quot;
+                        [title]&#x3D;&quot;session.server_is_public ? &#x27;Make session private&#x27; : &#x27;Make session public&#x27;&quot;
+                    &gt;
+                        &lt;mat-icon class&#x3D;&quot;cloud-current&quot; fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;
+                            {{ session.server_is_public ? &#x27;public&#x27; : &#x27;lock&#x27; }}
+                        &lt;/mat-icon&gt;
+                        &lt;mat-icon class&#x3D;&quot;cloud-action&quot; fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;
+                            {{ session.server_is_public ? &#x27;public_off&#x27; : &#x27;lock_open&#x27; }}
+                        &lt;/mat-icon&gt;
+                    &lt;/button&gt;
+
+                    &lt;button
+                        mat-icon-button
+                        class&#x3D;&quot;remove-cloud-button&quot;
+                        [class.synced]&#x3D;&quot;session.is_synced&quot;
+                        (click)&#x3D;&quot;requestRemoteRemoval()&quot;
+                        [disabled]&#x3D;&quot;cloudActionPending&quot;
+                        title&#x3D;&quot;Remove session from server&quot;
+                    &gt;
+                        &lt;mat-icon class&#x3D;&quot;cloud-current&quot; fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;cloud_done&lt;/mat-icon&gt;
+                        &lt;mat-icon class&#x3D;&quot;cloud-action&quot; fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;cloud_off&lt;/mat-icon&gt;
+                    &lt;/button&gt;
+                } @else {
+                    &lt;button
+                        mat-icon-button
+                        class&#x3D;&quot;synchronize-button&quot;
+                        (click)&#x3D;&quot;requestSynchronization()&quot;
+                        [disabled]&#x3D;&quot;cloudActionPending&quot;
+                        title&#x3D;&quot;Sync session to server&quot;
+                    &gt;
+                        &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;cloud_upload&lt;/mat-icon&gt;
+                    &lt;/button&gt;
+                }
+            &lt;/div&gt;
+        }
+
+        @if (showBestLap) {
+            &lt;div class&#x3D;&quot;best-lap&quot;&gt;
+                &lt;h3 class&#x3D;&quot;font-small text-normal text-secondary&quot;&gt;Best Lap&lt;/h3&gt;
+                &lt;p class&#x3D;&quot;font-h2 text-no-margin text-accent&quot;&gt;{{ getBestLapTime() | lapTimeFormat }}&lt;/p&gt;
+            &lt;/div&gt;
+        }
+
+        @if (showNavButton) {
+            &lt;button mat-raised-button id&#x3D;&quot;analysis-button&quot; routerLink&#x3D;&quot;/session-analysis&quot; [queryParams]&#x3D;&quot;{ id: session.id }&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;bar_chart_4_bars&lt;/mat-icon&gt;
+                Analyze
+            &lt;/button&gt;
+        }
+    &lt;/div&gt;
+&lt;/div&gt;
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./session-card.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../../utilities/style-definitions.scss&#x27;;
+
+.session-card {
+    background-color: style-definitions.$dark-gray-2;
+    padding: style-definitions.$card-padding;
+    border-radius: style-definitions.$standard-border-radius;
+    border: 1px style-definitions.$medium-gray solid;
+    display: flex;
+    align-items: center;
+
+    .card-side {
+        display: flex;
+        align-items: center;
+        column-gap: style-definitions.$card-padding;
+
+        &amp;:nth-of-type(1) {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        &amp;:nth-of-type(2) {
+            flex: 0 0 auto;
+            width: fit-content;
+            justify-content: flex-end;
+        }
+    }
+
+    .session-date {
+        padding: style-definitions.$small-card-padding;
+        border-radius: style-definitions.$standard-border-radius;
+        border: 1px style-definitions.$medium-gray solid;
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        align-items: center;
+        width: style-definitions.$session-date-width;
+
+        mat-icon {
+            color: style-definitions.$main-color;
+        }
+    }
+
+    .data {
+        width: calc(100% - style-definitions.$session-date-width);
+
+        .data-field {
+            display: flex;
+            align-items: center;
+            column-gap: 10px;
+
+            mat-icon {
+                color: style-definitions.$main-color;
+            }
+        }
+    }
+
+    .best-lap {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        align-items: center;
+    }
+
+    .cloud-actions {
+        display: flex;
+        align-items: center;
+        column-gap: 5px;
+
+        .cloud-action {
+            display: none;
+        }
+
+        .visibility-button, .remove-cloud-button, .synchronize-button {
+            color: style-definitions.$secondary-color;
+
+            &amp;:hover {
+                color: style-definitions.$main-color !important;
+
+                .cloud-current {
+                    display: none;
+                }
+
+                .cloud-action {
+                    display: block;
+                }
+            }
+
+            &amp;.public {
+                color: style-definitions.$green;
+            }
+
+            &amp;.synced {
+                color: style-definitions.$blue;
+            }
+        }
+
+        button:disabled {
+            opacity: 0.4;
+        }
+    }
+
+    #analysis-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+
+        &amp;:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><div class="session-card">    <div class="card-side">        <div class="session-date bg-4">            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>            <p class="font-main text-no-margin text-center">{{ session.started_at | date: \'MMM d\' }}</p>            <p class="font-main text-no-margin">{{ session.started_at | date: \'HH:mm\' }}</p>        </div>        <div class="data grid-4-cols">            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>                <p class="font-small text-no-margin">{{ gameName }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">location_on</mat-icon>                <p class="font-small text-no-margin">{{ trackName }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>                <p class="font-small text-no-margin">{{ carName }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">wb_sunny</mat-icon>                <p class="font-small text-no-margin">{{ session.conditions | capitalize }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">flag</mat-icon>                <p class="font-small text-no-margin">{{ session.session_type | capitalize }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">repeat</mat-icon>                <p class="font-small text-no-margin">{{ session.laps.length }} laps</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>                <p class="font-small text-no-margin">{{ getSessionLength() }}</p>            </div>            <div class="data-field">                <mat-icon fontSet="material-icons-outlined">thermostat</mat-icon>                <p class="font-small text-no-margin">{{ getSessionAverageTemperature() }}</p>            </div>        </div>    </div>    <div class="card-side">        @if (showCloudControls) {            <div class="cloud-actions">                @if (session.is_synced) {                    <button                        mat-icon-button                        class="visibility-button"                        [class.public]="session.server_is_public"                        (click)="requestVisibilityChange()"                        [disabled]="cloudActionPending"                        [title]="session.server_is_public ? \'Make session private\' : \'Make session public\'"                    >                        <mat-icon class="cloud-current" fontSet="material-icons-outlined">                            {{ session.server_is_public ? \'public\' : \'lock\' }}                        </mat-icon>                        <mat-icon class="cloud-action" fontSet="material-icons-outlined">                            {{ session.server_is_public ? \'public_off\' : \'lock_open\' }}                        </mat-icon>                    </button>                    <button                        mat-icon-button                        class="remove-cloud-button"                        [class.synced]="session.is_synced"                        (click)="requestRemoteRemoval()"                        [disabled]="cloudActionPending"                        title="Remove session from server"                    >                        <mat-icon class="cloud-current" fontSet="material-icons-outlined">cloud_done</mat-icon>                        <mat-icon class="cloud-action" fontSet="material-icons-outlined">cloud_off</mat-icon>                    </button>                } @else {                    <button                        mat-icon-button                        class="synchronize-button"                        (click)="requestSynchronization()"                        [disabled]="cloudActionPending"                        title="Sync session to server"                    >                        <mat-icon fontSet="material-icons-outlined">cloud_upload</mat-icon>                    </button>                }            </div>        }        @if (showBestLap) {            <div class="best-lap">                <h3 class="font-small text-normal text-secondary">Best Lap</h3>                <p class="font-h2 text-no-margin text-accent">{{ getBestLapTime() | lapTimeFormat }}</p>            </div>        }        @if (showNavButton) {            <button mat-raised-button id="analysis-button" routerLink="/session-analysis" [queryParams]="{ id: session.id }">                <mat-icon fontSet="material-icons-outlined">bar_chart_4_bars</mat-icon>                Analyze            </button>        }    </div></div></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'SessionCard'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'SessionCard.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

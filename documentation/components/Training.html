@@ -1,0 +1,3929 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  Training</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/pages/training/training.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+    <p class="comment">
+        <h3>Implements</h3>
+    </p>
+    <p class="comment">
+                    <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                    <code><a href="https://angular.dev/api/core/OnDestroy" target="_blank" >OnDestroy</a></code>
+    </p>
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-training</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>        <code><a href="../components/Selector.html" target="_self" >Selector</a></code>
+</div>
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>        <code><a href="../components/Card.html" target="_self" >Card</a></code>
+</div>
+                        <div>    <code>MatListModule</code>
+</div>
+                        <div>    <code>CapitalizePipe</code>
+</div>
+                        <div>        <code><a href="../components/TrainingCard.html" target="_self" >TrainingCard</a></code>
+</div>
+                        <div>        <code><a href="../components/ChallengeCard.html" target="_self" >ChallengeCard</a></code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./training.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./training.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./training.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <p class="comment"><i>No results matching.</i></p>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="../components/Selector.html" target="_self" >Selector</a></code>
+                                </li>
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/Card.html" target="_self" >Card</a></code>
+                                </li>
+                                <li>
+                                        <code>MatListModule</code>
+                                </li>
+                                <li>
+                                        <code>CapitalizePipe</code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/TrainingCard.html" target="_self" >TrainingCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/ChallengeCard.html" target="_self" >ChallengeCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnDestroy" target="_blank" >OnDestroy</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#aiStatusUnlisten" >aiStatusUnlisten</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#cars" >cars</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#dailyChallenges" >dailyChallenges</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#destroyed" >destroyed</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#feedbackDetailLevel" >feedbackDetailLevel</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#feedbackRequestId" >feedbackRequestId</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#games" >games</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedCarClass" >selectedCarClass</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedGame" >selectedGame</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#sessions" >sessions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#strengthFeedbacks" >strengthFeedbacks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#tipsFeedbacks" >tipsFeedbacks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trainingPlanAiEnhancements" >trainingPlanAiEnhancements</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trainingPlans" >trainingPlans</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trainingWeeks" >trainingWeeks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#weaknessFeedbacks" >weaknessFeedbacks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#workouts" >workouts</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#cancelTrainingPlan" >cancelTrainingPlan</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#clearFeedbacks" >clearFeedbacks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#generateTrainingPlan" >generateTrainingPlan</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarClassOptions" >getCarClassOptions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCurrentTrainingProgress" >getCurrentTrainingProgress</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getDisplayedTrainingPlanAiStatus" >getDisplayedTrainingPlanAiStatus</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getFavoriteGame" >getFavoriteGame</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getFinishedTrainingPlanReview" >getFinishedTrainingPlanReview</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameNames" >getGameNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getMetricPracticeRecommendation" >getMetricPracticeRecommendation</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getMetricTitle" >getMetricTitle</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getPreferredCarClass" >getPreferredCarClass</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getRecommendedTrainingIntensity" >getRecommendedTrainingIntensity</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSelectedGameId" >getSelectedGameId</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrainingPlanAiStatus" >getTrainingPlanAiStatus</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrainingPlanEndTime" >getTrainingPlanEndTime</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrainingPlanReviewSummary" >getTrainingPlanReviewSummary</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#loadInitialData" >loadInitialData</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#markTrainingPlanResultSeenLocally" >markTrainingPlanResultSeenLocally</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#ngOnDestroy" >ngOnDestroy</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#ngOnInit" >ngOnInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#overlayTrainingPlanAiEnhancement" >overlayTrainingPlanAiEnhancement</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#overlayTrainingWeeks" >overlayTrainingWeeks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#overlayWeek" >overlayWeek</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#overlayWorkout" >overlayWorkout</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#refreshTrainingPlanAiEnhancement" >refreshTrainingPlanAiEnhancement</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#updateFeedbacks" >updateFeedbacks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedCarClass" >updateSelectedCarClass</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedGame" >updateSelectedGame</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(gameService: <a href="../injectables/Game.html" target="_self">GameService</a>, carService: <a href="../injectables/Car.html" target="_self">CarService</a>, sessionService: <a href="../injectables/Session.html" target="_self">SessionService</a>, trainingService: <a href="../injectables/Training.html" target="_self">TrainingService</a>, userService: <a href="../injectables/User.html" target="_self">UserService</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="74" class="link-to-prism">src/app/pages/training/training.ts:74</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>gameService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Game.html" target="_self" >GameService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>carService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Car.html" target="_self" >CarService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>sessionService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Session.html" target="_self" >SessionService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trainingService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Training.html" target="_self" >TrainingService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>userService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/User.html" target="_self" >UserService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="cancelTrainingPlan"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>cancelTrainingPlan</b></span>
+                        <a href="#cancelTrainingPlan"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>cancelTrainingPlan(trainingPlanId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="547"
+                                    class="link-to-prism">src/app/pages/training/training.ts:547</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlanId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clearFeedbacks"></a>
+                    <span class="name">
+                        <span ><b>clearFeedbacks</b></span>
+                        <a href="#clearFeedbacks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>clearFeedbacks()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="258"
+                                    class="link-to-prism">src/app/pages/training/training.ts:258</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="generateTrainingPlan"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>generateTrainingPlan</b></span>
+                        <a href="#generateTrainingPlan"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>generateTrainingPlan(selectedMetricId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="494"
+                                    class="link-to-prism">src/app/pages/training/training.ts:494</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedMetricId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarClassOptions"></a>
+                    <span class="name">
+                        <span ><b>getCarClassOptions</b></span>
+                        <a href="#getCarClassOptions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarClassOptions()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="179"
+                                    class="link-to-prism">src/app/pages/training/training.ts:179</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCurrentTrainingProgress"></a>
+                    <span class="name">
+                        <span ><b>getCurrentTrainingProgress</b></span>
+                        <a href="#getCurrentTrainingProgress"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCurrentTrainingProgress()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="264"
+                                    class="link-to-prism">src/app/pages/training/training.ts:264</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Training.html" target="_self" >TrainingProgress | null</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getDisplayedTrainingPlanAiStatus"></a>
+                    <span class="name">
+                        <span ><b>getDisplayedTrainingPlanAiStatus</b></span>
+                        <a href="#getDisplayedTrainingPlanAiStatus"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getDisplayedTrainingPlanAiStatus()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="579"
+                                    class="link-to-prism">src/app/pages/training/training.ts:579</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Returns the AI enhancement status for the currently displayed training plan.</p>
+</div>
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlanAiStatus | null</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getFavoriteGame"></a>
+                    <span class="name">
+                        <span ><b>getFavoriteGame</b></span>
+                        <a href="#getFavoriteGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getFavoriteGame()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="141"
+                                    class="link-to-prism">src/app/pages/training/training.ts:141</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getFinishedTrainingPlanReview"></a>
+                    <span class="name">
+                        <span ><b>getFinishedTrainingPlanReview</b></span>
+                        <a href="#getFinishedTrainingPlanReview"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getFinishedTrainingPlanReview()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="299"
+                                    class="link-to-prism">src/app/pages/training/training.ts:299</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlanReview | null</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameNames"></a>
+                    <span class="name">
+                        <span ><b>getGameNames</b></span>
+                        <a href="#getGameNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="137"
+                                    class="link-to-prism">src/app/pages/training/training.ts:137</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getMetricPracticeRecommendation"></a>
+                    <span class="name">
+                        <span ><b>getMetricPracticeRecommendation</b></span>
+                        <a href="#getMetricPracticeRecommendation"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getMetricPracticeRecommendation(metricId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="459"
+                                    class="link-to-prism">src/app/pages/training/training.ts:459</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>metricId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getMetricTitle"></a>
+                    <span class="name">
+                        <span ><b>getMetricTitle</b></span>
+                        <a href="#getMetricTitle"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getMetricTitle(metricId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="454"
+                                    class="link-to-prism">src/app/pages/training/training.ts:454</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>metricId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getPreferredCarClass"></a>
+                    <span class="name">
+                        <span ><b>getPreferredCarClass</b></span>
+                        <a href="#getPreferredCarClass"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getPreferredCarClass()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="192"
+                                    class="link-to-prism">src/app/pages/training/training.ts:192</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getRecommendedTrainingIntensity"></a>
+                    <span class="name">
+                        <span ><b>getRecommendedTrainingIntensity</b></span>
+                        <a href="#getRecommendedTrainingIntensity"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getRecommendedTrainingIntensity(finalScore: number | null, currentIntensity: <a href="../miscellaneous/typealiases.html#TrainingIntensity" target="_self">TrainingIntensity</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="478"
+                                    class="link-to-prism">src/app/pages/training/training.ts:478</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>finalScore</td>
+                                            <td>
+                                                        <code>number | null</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>currentIntensity</td>
+                                            <td>
+                                                            <code><a href="../miscellaneous/typealiases.html#TrainingIntensity" target="_self" >TrainingIntensity</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Exclude | null</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSelectedGameId"></a>
+                    <span class="name">
+                        <span ><b>getSelectedGameId</b></span>
+                        <a href="#getSelectedGameId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSelectedGameId()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="175"
+                                    class="link-to-prism">src/app/pages/training/training.ts:175</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string | undefined</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrainingPlanAiStatus"></a>
+                    <span class="name">
+                        <span ><b>getTrainingPlanAiStatus</b></span>
+                        <a href="#getTrainingPlanAiStatus"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrainingPlanAiStatus(trainingPlanId: string | undefined)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="561"
+                                    class="link-to-prism">src/app/pages/training/training.ts:561</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlanId</td>
+                                            <td>
+                                                        <code>string | undefined</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlanAiStatus | null</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrainingPlanEndTime"></a>
+                    <span class="name">
+                        <span ><b>getTrainingPlanEndTime</b></span>
+                        <a href="#getTrainingPlanEndTime"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrainingPlanEndTime(trainingPlan: <a href="../interfaces/TrainingPlan.html" target="_self">TrainingPlan</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="395"
+                                    class="link-to-prism">src/app/pages/training/training.ts:395</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlan</td>
+                                            <td>
+                                                            <code><a href="../interfaces/TrainingPlan.html" target="_self" >TrainingPlan</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrainingPlanReviewSummary"></a>
+                    <span class="name">
+                        <span ><b>getTrainingPlanReviewSummary</b></span>
+                        <a href="#getTrainingPlanReviewSummary"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrainingPlanReviewSummary(focusMetricId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>, baselineScore: number | null, finalScore: number | null, coachingStyle: <a href="../miscellaneous/typealiases.html#CoachingStyle" target="_self">CoachingStyle</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="407"
+                                    class="link-to-prism">src/app/pages/training/training.ts:407</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>focusMetricId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>baselineScore</td>
+                                            <td>
+                                                        <code>number | null</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>finalScore</td>
+                                            <td>
+                                                        <code>number | null</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>coachingStyle</td>
+                                            <td>
+                                                            <code><a href="../miscellaneous/typealiases.html#CoachingStyle" target="_self" >CoachingStyle</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadInitialData"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>loadInitialData</b></span>
+                        <a href="#loadInitialData"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>loadInitialData()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="115"
+                                    class="link-to-prism">src/app/pages/training/training.ts:115</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="markTrainingPlanResultSeenLocally"></a>
+                    <span class="name">
+                        <span ><b>markTrainingPlanResultSeenLocally</b></span>
+                        <a href="#markTrainingPlanResultSeenLocally"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>markTrainingPlanResultSeenLocally(trainingPlanId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="387"
+                                    class="link-to-prism">src/app/pages/training/training.ts:387</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlanId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnDestroy"></a>
+                    <span class="name">
+                        <span ><b>ngOnDestroy</b></span>
+                        <a href="#ngOnDestroy"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>ngOnDestroy()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="109"
+                                    class="link-to-prism">src/app/pages/training/training.ts:109</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnInit"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>ngOnInit</b></span>
+                        <a href="#ngOnInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>ngOnInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="87"
+                                    class="link-to-prism">src/app/pages/training/training.ts:87</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="overlayTrainingPlanAiEnhancement"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>overlayTrainingPlanAiEnhancement</b></span>
+                        <a href="#overlayTrainingPlanAiEnhancement"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>overlayTrainingPlanAiEnhancement(trainingPlan: <a href="../interfaces/TrainingPlan.html" target="_self">TrainingPlan</a>, currentWeek: <a href="../interfaces/TrainingWeek.html" target="_self">TrainingWeek</a>, workouts: <a href="../interfaces/Workout.html" target="_self">Workout[]</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="628"
+                                    class="link-to-prism">src/app/pages/training/training.ts:628</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Overlays the AI enhancement data on top of the original training plan data if available.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlan</td>
+                                            <td>
+                                                            <code><a href="../interfaces/TrainingPlan.html" target="_self" >TrainingPlan</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>currentWeek</td>
+                                            <td>
+                                                            <code><a href="../interfaces/TrainingWeek.html" target="_self" >TrainingWeek</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>workouts</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Workout.html" target="_self" >Workout[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/TrainingProgress.html" target="_self" >TrainingProgress</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="overlayTrainingWeeks"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>overlayTrainingWeeks</b></span>
+                        <a href="#overlayTrainingWeeks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>overlayTrainingWeeks(trainingPlanId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>, weeks: <a href="../injectables/Training.html" target="_self">TrainingWeek[]</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="676"
+                                    class="link-to-prism">src/app/pages/training/training.ts:676</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlanId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>weeks</td>
+                                            <td>
+                                                            <code><a href="../injectables/Training.html" target="_self" >TrainingWeek[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Training.html" target="_self" >TrainingWeek[]</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="overlayWeek"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>overlayWeek</b></span>
+                        <a href="#overlayWeek"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>overlayWeek(week: <a href="../interfaces/TrainingWeek.html" target="_self">TrainingWeek</a>, weekEnhancements: <a href="../injectables/Training.html" target="_self">Map&lt;string | TrainingPlanAiWeekEnhancement&gt;</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="698"
+                                    class="link-to-prism">src/app/pages/training/training.ts:698</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>If there&#39;s an enhancement for the week, overlays its data on top of the original week</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>week</td>
+                                            <td>
+                                                            <code><a href="../interfaces/TrainingWeek.html" target="_self" >TrainingWeek</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>weekEnhancements</td>
+                                            <td>
+                                                            <code><a href="../injectables/Training.html" target="_self" >Map&lt;string | TrainingPlanAiWeekEnhancement&gt;</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/TrainingWeek.html" target="_self" >TrainingWeek</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="overlayWorkout"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>overlayWorkout</b></span>
+                        <a href="#overlayWorkout"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>overlayWorkout(workout: <a href="../interfaces/Workout.html" target="_self">Workout</a>, workoutEnhancements: <a href="../injectables/Training.html" target="_self">Map&lt;string | TrainingPlanAiWorkoutEnhancement&gt;</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="713"
+                                    class="link-to-prism">src/app/pages/training/training.ts:713</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>If there&#39;s an enhancement for the workout, overlays its data on top of the original workout</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>workout</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Workout.html" target="_self" >Workout</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>workoutEnhancements</td>
+                                            <td>
+                                                            <code><a href="../injectables/Training.html" target="_self" >Map&lt;string | TrainingPlanAiWorkoutEnhancement&gt;</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/Workout.html" target="_self" >Workout</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="refreshTrainingPlanAiEnhancement"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Async</span>
+                        <span ><b>refreshTrainingPlanAiEnhancement</b></span>
+                        <a href="#refreshTrainingPlanAiEnhancement"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>refreshTrainingPlanAiEnhancement(trainingPlanId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="599"
+                                    class="link-to-prism">src/app/pages/training/training.ts:599</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trainingPlanId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateFeedbacks"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>updateFeedbacks</b></span>
+                        <a href="#updateFeedbacks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>updateFeedbacks()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="230"
+                                    class="link-to-prism">src/app/pages/training/training.ts:230</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedCarClass"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedCarClass</b></span>
+                        <a href="#updateSelectedCarClass"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedCarClass(selectedCarClass: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="170"
+                                    class="link-to-prism">src/app/pages/training/training.ts:170</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedCarClass</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedGame"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedGame</b></span>
+                        <a href="#updateSelectedGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedGame(selectedGame: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="164"
+                                    class="link-to-prism">src/app/pages/training/training.ts:164</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedGame</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="aiStatusUnlisten"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>aiStatusUnlisten</b></span>
+                        <a href="#aiStatusUnlisten"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UnlistenFn | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="73" class="link-to-prism">src/app/pages/training/training.ts:73</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="cars"></a>
+                    <span class="name">
+                        <span ><b>cars</b></span>
+                        <a href="#cars"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Car.html" target="_self" >Car[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="57" class="link-to-prism">src/app/pages/training/training.ts:57</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="dailyChallenges"></a>
+                    <span class="name">
+                        <span ><b>dailyChallenges</b></span>
+                        <a href="#dailyChallenges"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/DailyChallenge.html" target="_self" >DailyChallenge[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="67" class="link-to-prism">src/app/pages/training/training.ts:67</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="destroyed"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>destroyed</b></span>
+                        <a href="#destroyed"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>false</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="74" class="link-to-prism">src/app/pages/training/training.ts:74</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="feedbackDetailLevel"></a>
+                    <span class="name">
+                        <span ><b>feedbackDetailLevel</b></span>
+                        <a href="#feedbackDetailLevel"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../miscellaneous/typealiases.html#FeedbackDetail" target="_self" >FeedbackDetail</a></code>
+
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="72" class="link-to-prism">src/app/pages/training/training.ts:72</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="feedbackRequestId"></a>
+                    <span class="name">
+                        <span ><b>feedbackRequestId</b></span>
+                        <a href="#feedbackRequestId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>0</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="71" class="link-to-prism">src/app/pages/training/training.ts:71</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="games"></a>
+                    <span class="name">
+                        <span ><b>games</b></span>
+                        <a href="#games"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Game.html" target="_self" >Game[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="56" class="link-to-prism">src/app/pages/training/training.ts:56</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedCarClass"></a>
+                    <span class="name">
+                        <span ><b>selectedCarClass</b></span>
+                        <a href="#selectedCarClass"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="70" class="link-to-prism">src/app/pages/training/training.ts:70</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedGame"></a>
+                    <span class="name">
+                        <span ><b>selectedGame</b></span>
+                        <a href="#selectedGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="69" class="link-to-prism">src/app/pages/training/training.ts:69</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="sessions"></a>
+                    <span class="name">
+                        <span ><b>sessions</b></span>
+                        <a href="#sessions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Session.html" target="_self" >Session[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="58" class="link-to-prism">src/app/pages/training/training.ts:58</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="strengthFeedbacks"></a>
+                    <span class="name">
+                        <span ><b>strengthFeedbacks</b></span>
+                        <a href="#strengthFeedbacks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/AnalysisFeedback.html" target="_self" >AnalysisFeedback[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="64" class="link-to-prism">src/app/pages/training/training.ts:64</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="tipsFeedbacks"></a>
+                    <span class="name">
+                        <span ><b>tipsFeedbacks</b></span>
+                        <a href="#tipsFeedbacks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/AnalysisFeedback.html" target="_self" >AnalysisFeedback[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="66" class="link-to-prism">src/app/pages/training/training.ts:66</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trainingPlanAiEnhancements"></a>
+                    <span class="name">
+                        <span ><b>trainingPlanAiEnhancements</b></span>
+                        <a href="#trainingPlanAiEnhancements"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlanAiEnhancement[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="62" class="link-to-prism">src/app/pages/training/training.ts:62</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trainingPlans"></a>
+                    <span class="name">
+                        <span ><b>trainingPlans</b></span>
+                        <a href="#trainingPlans"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlan[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="59" class="link-to-prism">src/app/pages/training/training.ts:59</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trainingWeeks"></a>
+                    <span class="name">
+                        <span ><b>trainingWeeks</b></span>
+                        <a href="#trainingWeeks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Training.html" target="_self" >TrainingWeek[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="60" class="link-to-prism">src/app/pages/training/training.ts:60</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="weaknessFeedbacks"></a>
+                    <span class="name">
+                        <span ><b>weaknessFeedbacks</b></span>
+                        <a href="#weaknessFeedbacks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/AnalysisFeedback.html" target="_self" >AnalysisFeedback[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="65" class="link-to-prism">src/app/pages/training/training.ts:65</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="workouts"></a>
+                    <span class="name">
+                        <span ><b>workouts</b></span>
+                        <a href="#workouts"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/Workout.html" target="_self" >Workout[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="61" class="link-to-prism">src/app/pages/training/training.ts:61</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Component, OnDestroy, OnInit } from &#x27;@angular/core&#x27;;
+import { Selector } from &#x27;../../shared/elements/selector/selector&#x27;;
+import { Game } from &#x27;../../shared/interfaces/Game&#x27;;
+import { Game as GameService } from &#x27;../../shared/services/game&#x27;;
+import { Session as SessionService } from &#x27;../../shared/services/session&#x27;;
+import { Training as TrainingService } from &#x27;../../shared/services/training&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { Session } from &#x27;../../shared/interfaces/Session&#x27;;
+import { Card } from &#x27;../../shared/elements/card/card&#x27;;
+import { MatListModule } from &#x27;@angular/material/list&#x27;;
+import { CapitalizePipe } from &#x27;../../shared/pipes/capitalize-pipe&#x27;;
+import {
+    AnalysisFeedback,
+    AnalysisFeedbackGroup,
+} from &#x27;../../shared/interfaces/AnalysisFeedback&#x27;;
+import { TrainingProgress } from &#x27;../../shared/interfaces/TrainingProgress&#x27;;
+import { TrainingCard } from &#x27;../../shared/elements/training-card/training-card&#x27;;
+import { TrainingPlan } from &#x27;../../shared/interfaces/TrainingPlan&#x27;;
+import { TrainingPlanReview } from &#x27;../../shared/interfaces/TrainingPlanReview&#x27;;
+import { TrainingWeek } from &#x27;../../shared/interfaces/TrainingWeek&#x27;;
+import { Workout } from &#x27;../../shared/interfaces/Workout&#x27;;
+import { DailyChallenge } from &#x27;../../shared/interfaces/DailyChallenge&#x27;;
+import { ChallengeCard } from &#x27;../../shared/elements/challenge-card/challenge-card&#x27;;
+import { User as UserService } from &#x27;../../shared/services/user&#x27;;
+import {
+    CoachingStyle,
+    FeedbackDetail,
+    TrainingIntensity,
+} from &#x27;../../shared/interfaces/User&#x27;;
+import { Car } from &#x27;../../shared/interfaces/Car&#x27;;
+import { Car as CarService } from &#x27;../../shared/services/car&#x27;;
+import { environment } from &#x27;../../../environments/environment&#x27;;
+import { UnlistenFn } from &#x27;@tauri-apps/api/event&#x27;;
+import {
+    TrainingPlanAiEnhancement,
+    TrainingPlanAiStatus,
+    TrainingPlanAiWeekEnhancement,
+    TrainingPlanAiWorkoutEnhancement,
+} from &#x27;../../shared/interfaces/TrainingPlanAiEnhancement&#x27;;
+
+@Component({
+    selector: &#x27;app-training&#x27;,
+    imports: [
+        Selector,
+        MatIconModule,
+        Card,
+        MatListModule,
+        CapitalizePipe,
+        TrainingCard,
+        ChallengeCard,
+    ],
+    templateUrl: &#x27;./training.html&#x27;,
+    styleUrl: &#x27;./training.scss&#x27;,
+})
+export class Training implements OnInit, OnDestroy {
+    games: Game[] &#x3D; [];
+    cars: Car[] &#x3D; [];
+    sessions: Session[] &#x3D; [];
+    trainingPlans: TrainingPlan[] &#x3D; [];
+    trainingWeeks: TrainingWeek[] &#x3D; [];
+    workouts: Workout[] &#x3D; [];
+    trainingPlanAiEnhancements: TrainingPlanAiEnhancement[] &#x3D; [];
+
+    strengthFeedbacks: AnalysisFeedback[] &#x3D; [];
+    weaknessFeedbacks: AnalysisFeedback[] &#x3D; [];
+    tipsFeedbacks: AnalysisFeedback[] &#x3D; [];
+    dailyChallenges: DailyChallenge[] &#x3D; [];
+
+    selectedGame: string &#x3D; &#x27;&#x27;;
+    selectedCarClass: string &#x3D; &#x27;&#x27;;
+    feedbackRequestId: number &#x3D; 0;
+    feedbackDetailLevel: FeedbackDetail;
+    private aiStatusUnlisten: UnlistenFn | null &#x3D; null;
+    private destroyed &#x3D; false;
+
+    constructor(
+        private gameService: GameService,
+        private carService: CarService,
+        private sessionService: SessionService,
+        private trainingService: TrainingService,
+        private userService: UserService,
+    ) {
+        this.feedbackDetailLevel &#x3D;
+            this.userService.getSettings().feedback_detail_level;
+    }
+
+    async ngOnInit(): Promise&lt;void&gt; {
+        try {
+            this.aiStatusUnlisten &#x3D;
+                await this.trainingService.listenToTrainingPlanAiStatusChanges(
+                    (event) &#x3D;&gt; {
+                        void this.refreshTrainingPlanAiEnhancement(
+                            event.training_plan_id,
+                        );
+                    },
+                );
+        } catch (error) {
+            console.error(
+                &#x27;Failed to listen for training plan AI status changes:&#x27;,
+                error,
+            );
+        }
+        await this.loadInitialData();
+        this.selectedGame &#x3D; this.getFavoriteGame();
+        this.selectedCarClass &#x3D; this.getPreferredCarClass();
+        await this.updateFeedbacks();
+    }
+
+    ngOnDestroy(): void {
+        this.destroyed &#x3D; true;
+        this.aiStatusUnlisten?.();
+        this.aiStatusUnlisten &#x3D; null;
+    }
+
+    async loadInitialData(): Promise&lt;void&gt; {
+        [
+            this.games,
+            this.cars,
+            this.sessions,
+            this.trainingPlans,
+            this.trainingPlanAiEnhancements,
+            this.trainingWeeks,
+            this.workouts,
+            this.dailyChallenges,
+        ] &#x3D; await Promise.all([
+            this.gameService.getAllGames(),
+            this.carService.getAllCars(),
+            this.sessionService.getAllSessions(),
+            this.trainingService.getAllTrainingPlans(),
+            this.trainingService.getAllTrainingPlanAiEnhancements(),
+            this.trainingService.getAllTrainingWeeks(),
+            this.trainingService.getAllWorkouts(),
+            this.trainingService.getAllDailyChallenges(),
+        ]);
+    }
+
+    getGameNames(): string[] {
+        return this.games.map((g) &#x3D;&gt; g.name).sort((a, b) &#x3D;&gt; (a &lt;&#x3D; b ? -1 : 1));
+    }
+
+    getFavoriteGame(): string {
+        const gameCount &#x3D; this.sessions.reduce(
+            (map: Map&lt;string, number&gt;, session) &#x3D;&gt; {
+                const gameId &#x3D; session.game_id;
+                if (gameId) {
+                    map.set(gameId, (map.get(gameId) || 0) + 1);
+                }
+                return map;
+            },
+            new Map&lt;string, number&gt;(),
+        );
+
+        if (gameCount.size &#x3D;&#x3D;&#x3D; 0) {
+            return &#x27;-&#x27;;
+        }
+
+        const gameId &#x3D; Array.from(gameCount.entries()).reduce((a, b) &#x3D;&gt;
+            b[1] &gt; a[1] ? b : a,
+        )[0];
+
+        return this.games.find((g) &#x3D;&gt; g.id &#x3D;&#x3D;&#x3D; gameId)?.name || &#x27;Unknown&#x27;;
+    }
+
+    updateSelectedGame(selectedGame: string): void {
+        this.selectedGame &#x3D; selectedGame;
+        this.selectedCarClass &#x3D; this.getPreferredCarClass();
+        void this.updateFeedbacks();
+    }
+
+    updateSelectedCarClass(selectedCarClass: string): void {
+        this.selectedCarClass &#x3D; selectedCarClass;
+        void this.updateFeedbacks();
+    }
+
+    getSelectedGameId(): string | undefined {
+        return this.games.find((game) &#x3D;&gt; game.name &#x3D;&#x3D;&#x3D; this.selectedGame)?.id;
+    }
+
+    getCarClassOptions(): string[] {
+        const abbreviation &#x3D; this.games.find(
+            (game) &#x3D;&gt; game.name &#x3D;&#x3D;&#x3D; this.selectedGame,
+        )?.abbreviation;
+
+        if (!abbreviation) {
+            return [];
+        }
+
+        const carClasses &#x3D; environment.carClasses as Record&lt;string, string[]&gt;;
+        return carClasses[abbreviation] || [];
+    }
+
+    getPreferredCarClass(): string {
+        const options &#x3D; this.getCarClassOptions();
+        const selectedGameId &#x3D; this.getSelectedGameId();
+
+        if (!selectedGameId || options.length &#x3D;&#x3D;&#x3D; 0) {
+            return &#x27;-&#x27;;
+        }
+
+        const classesByCarId &#x3D; new Map(
+            this.cars.map((car) &#x3D;&gt; [car.id, car.class]),
+        );
+        const sessionCounts &#x3D; new Map(options.map((option) &#x3D;&gt; [option, 0]));
+
+        // count the number of sessions for each car class for the selected game
+        for (const session of this.sessions) {
+            if (session.game_id !&#x3D;&#x3D; selectedGameId) {
+                continue;
+            }
+
+            const carClass &#x3D; classesByCarId.get(session.car_id);
+            if (carClass &amp;&amp; sessionCounts.has(carClass)) {
+                sessionCounts.set(
+                    carClass,
+                    (sessionCounts.get(carClass) || 0) + 1,
+                );
+            }
+        }
+
+        // find the car class with the highest session count, or
+        // return the first option if all counts are zero
+        return options.reduce((preferred, option) &#x3D;&gt;
+            (sessionCounts.get(option) || 0) &gt;
+            (sessionCounts.get(preferred) || 0)
+                ? option
+                : preferred,
+        );
+    }
+
+    async updateFeedbacks(): Promise&lt;void&gt; {
+        const requestId &#x3D; ++this.feedbackRequestId;
+        const selectedGameId &#x3D; this.getSelectedGameId();
+
+        this.clearFeedbacks();
+
+        if (!selectedGameId || !this.selectedCarClass) {
+            return;
+        }
+
+        const feedbacks: AnalysisFeedbackGroup &#x3D;
+            await this.trainingService.getOverallFeedbacks(
+                selectedGameId,
+                this.selectedCarClass,
+                this.feedbackDetailLevel,
+            );
+
+        // ensure that the feedbacks correspond to the latest request,
+        // and only update the feedbacks if the requestId matches the current feedbackRequestId
+        if (requestId !&#x3D;&#x3D; this.feedbackRequestId) {
+            return;
+        }
+
+        this.strengthFeedbacks &#x3D; feedbacks.strengths;
+        this.weaknessFeedbacks &#x3D; feedbacks.weaknesses;
+        this.tipsFeedbacks &#x3D; feedbacks.tips;
+    }
+
+    clearFeedbacks(): void {
+        this.strengthFeedbacks &#x3D; [];
+        this.weaknessFeedbacks &#x3D; [];
+        this.tipsFeedbacks &#x3D; [];
+    }
+
+    getCurrentTrainingProgress(): TrainingProgress | null {
+        const selectedGameId &#x3D; this.getSelectedGameId();
+
+        const trainingPlan &#x3D; this.trainingPlans.find(
+            (p) &#x3D;&gt;
+                p.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                p.car_class &#x3D;&#x3D;&#x3D; this.selectedCarClass &amp;&amp;
+                (p.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27; || p.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27;),
+        );
+
+        if (!trainingPlan) {
+            return null;
+        }
+
+        const planWeeks &#x3D; this.trainingWeeks
+            .filter((w) &#x3D;&gt; w.training_id &#x3D;&#x3D;&#x3D; trainingPlan?.id)
+            .sort((left, right) &#x3D;&gt; left.week_number - right.week_number);
+
+        const currentWeek: TrainingWeek &#x3D;
+            planWeeks.find((w) &#x3D;&gt; w.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27;) ||
+            planWeeks.find((w) &#x3D;&gt; w.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27;)!;
+
+        const workouts: Workout[] &#x3D; this.workouts
+            .filter((w) &#x3D;&gt; w.training_week_id &#x3D;&#x3D;&#x3D; currentWeek?.id)
+            .sort((left, right) &#x3D;&gt; left.order_number - right.order_number);
+
+        return this.overlayTrainingPlanAiEnhancement(
+            trainingPlan,
+            currentWeek,
+            workouts,
+        );
+    }
+
+    // returns the latest finished training plan review that has not been marked as seen
+    // if there&#x27;s a training plan that is currently active, it will not return any finished plan review
+    getFinishedTrainingPlanReview(): TrainingPlanReview | null {
+        const selectedGameId &#x3D; this.getSelectedGameId();
+
+        if (!selectedGameId || !this.selectedCarClass) {
+            return null;
+        }
+
+        const hasActivePlan &#x3D; this.trainingPlans.some(
+            (p) &#x3D;&gt;
+                p.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                p.car_class &#x3D;&#x3D;&#x3D; this.selectedCarClass &amp;&amp;
+                (p.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27; || p.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27;),
+        );
+
+        if (hasActivePlan) {
+            return null;
+        }
+
+        const latestFinishedPlan &#x3D; this.trainingPlans
+            .filter(
+                (p) &#x3D;&gt;
+                    p.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                    p.car_class &#x3D;&#x3D;&#x3D; this.selectedCarClass &amp;&amp;
+                    p.status &#x3D;&#x3D;&#x3D; &#x27;finished&#x27;,
+            )
+            .sort((left, right) &#x3D;&gt; {
+                const timeDifference &#x3D;
+                    this.getTrainingPlanEndTime(right) -
+                    this.getTrainingPlanEndTime(left);
+                return timeDifference || left.id.localeCompare(right.id);
+            })[0];
+
+        if (!latestFinishedPlan || latestFinishedPlan.is_result_seen) {
+            return null;
+        }
+
+        const weeks &#x3D; this.trainingWeeks
+            .filter((w) &#x3D;&gt; w.training_id &#x3D;&#x3D;&#x3D; latestFinishedPlan.id)
+            .sort((left, right) &#x3D;&gt; left.week_number - right.week_number);
+        const weekIds &#x3D; new Set(weeks.map((w) &#x3D;&gt; w.id));
+        const workouts &#x3D; this.workouts
+            .filter((w) &#x3D;&gt; weekIds.has(w.training_week_id))
+            .sort((left, right) &#x3D;&gt; {
+                const leftWeek &#x3D; weeks.findIndex(
+                    (w) &#x3D;&gt; w.id &#x3D;&#x3D;&#x3D; left.training_week_id,
+                );
+                const rightWeek &#x3D; weeks.findIndex(
+                    (w) &#x3D;&gt; w.id &#x3D;&#x3D;&#x3D; right.training_week_id,
+                );
+                return (
+                    leftWeek - rightWeek ||
+                    left.order_number - right.order_number
+                );
+            });
+
+        const settings &#x3D; this.userService.getSettings();
+        const baselineScore &#x3D; latestFinishedPlan.focus_metric_baseline_score;
+        const finalScore &#x3D; latestFinishedPlan.focus_metric_final_score;
+        const scoreDifference &#x3D;
+            baselineScore &#x3D;&#x3D;&#x3D; null || finalScore &#x3D;&#x3D;&#x3D; null
+                ? null
+                : finalScore - baselineScore;
+
+        const enhanced &#x3D; this.overlayTrainingPlanAiEnhancement(
+            latestFinishedPlan,
+            weeks[0],
+            workouts,
+        );
+
+        return {
+            plan: enhanced.training_plan,
+            weeks: this.overlayTrainingWeeks(latestFinishedPlan.id, weeks),
+            workouts: enhanced.workouts,
+            score_difference: scoreDifference,
+            summary: this.getTrainingPlanReviewSummary(
+                latestFinishedPlan.focus_metric_id,
+                baselineScore,
+                finalScore,
+                settings.coaching_style,
+            ),
+            current_intensity: settings.training_plan_intensity,
+            recommended_intensity: this.getRecommendedTrainingIntensity(
+                finalScore,
+                settings.training_plan_intensity,
+            ),
+        };
+    }
+
+    markTrainingPlanResultSeenLocally(trainingPlanId: string): void {
+        this.trainingPlans &#x3D; this.trainingPlans.map((p) &#x3D;&gt;
+            p.id &#x3D;&#x3D;&#x3D; trainingPlanId ? { ...p, is_result_seen: true } : p,
+        );
+    }
+
+    // returns the end time of the training plan as a timestamp
+    // if the training plan has not ended, returns the last updated time or the creation time as a fallback
+    getTrainingPlanEndTime(trainingPlan: TrainingPlan): number {
+        const timestamp &#x3D; Date.parse(
+            trainingPlan.ended_at ||
+                trainingPlan.last_updated_at ||
+                trainingPlan.created_at,
+        );
+
+        return Number.isNaN(timestamp) ? 0 : timestamp;
+    }
+
+    // returns a summary text of the training plan review based on the focus metric, scores, and coaching style
+    // if the baseline or final score is not available, the summary will indicate that the final score is being processed
+    getTrainingPlanReviewSummary(
+        focusMetricId: string,
+        baselineScore: number | null,
+        finalScore: number | null,
+        coachingStyle: CoachingStyle,
+    ): string {
+        const metricTitle &#x3D; this.getMetricTitle(focusMetricId);
+
+        if (baselineScore &#x3D;&#x3D;&#x3D; null || finalScore &#x3D;&#x3D;&#x3D; null) {
+            switch (coachingStyle) {
+                case &#x27;motivational&#x27;:
+                    return &#x60;Great work completing your ${metricTitle} plan. Your final score is being processed, and your next opportunity to build on this result will be ready soon.&#x60;;
+                case &#x27;analytical&#x27;:
+                    return &#x60;The ${metricTitle} plan is complete. Final score processing must finish before the baseline comparison can be calculated.&#x60;;
+                default:
+                    return &#x60;Your ${metricTitle} plan is complete. The final score is being processed before the result can be compared with your baseline.&#x60;;
+            }
+        }
+
+        const difference &#x3D; finalScore - baselineScore;
+        const trend &#x3D;
+            difference &gt; 0
+                ? &#x60;improved by ${difference} points&#x60;
+                : difference &lt; 0
+                  ? &#x60;decreased by ${Math.abs(difference)} points&#x60;
+                  : &#x27;remained unchanged&#x27;;
+
+        const remainingFocus &#x3D;
+            finalScore &lt;&#x3D; 60
+                ? &#x60;${metricTitle} remains a priority area.&#x60;
+                : finalScore &lt; 80
+                  ? &#x60;${metricTitle} is developing but still needs consistent practice.&#x60;
+                  : &#x60;${metricTitle} is now a strong area that should be maintained.&#x60;;
+        const nextAction &#x3D; this.getMetricPracticeRecommendation(focusMetricId);
+
+        switch (coachingStyle) {
+            case &#x27;motivational&#x27;:
+                return &#x60;You completed the plan and your score ${trend}. ${remainingFocus} Keep building confidence by ${nextAction}&#x60;;
+            case &#x27;analytical&#x27;:
+                return &#x60;Baseline: ${baselineScore}/100. Final: ${finalScore}/100. Difference: ${difference &gt; 0 ? &#x27;+&#x27; : &#x27;&#x27;}${difference}. ${remainingFocus} Continue by ${nextAction}&#x60;;
+            default:
+                return &#x60;Your score ${trend}, from ${baselineScore}/100 to ${finalScore}/100. ${remainingFocus} Continue by ${nextAction}&#x60;;
+        }
+    }
+
+    // converts the metric ID to a human-readable title by
+    // replacing underscores with spaces and capitalizing the first letter
+    getMetricTitle(metricId: string): string {
+        const words &#x3D; metricId.replaceAll(&#x27;_&#x27;, &#x27; &#x27;);
+        return words.charAt(0).toUpperCase() + words.slice(1);
+    }
+
+    getMetricPracticeRecommendation(metricId: string): string {
+        switch (metricId) {
+            case &#x27;steering_smoothness&#x27;:
+                return &#x27;using smooth turn-in inputs and reducing mid-corner corrections.&#x27;;
+            case &#x27;throttle_smoothness&#x27;:
+                return &#x27;applying the throttle progressively and avoiding unnecessary lifts.&#x27;;
+            case &#x27;pace_consistency&#x27;:
+                return &#x27;repeating the same braking, apex, exit and lap-time references.&#x27;;
+            case &#x27;braking_consistency&#x27;:
+                return &#x27;using fixed references and repeating your braking points.&#x27;;
+            case &#x27;racing_line_consistency&#x27;:
+                return &#x27;repeating the same turn-in, apex and exit points.&#x27;;
+            default:
+                return &#x60;continuing focused practice on ${metricId.replaceAll(&#x27;_&#x27;, &#x27; &#x27;)}.&#x60;;
+        }
+    }
+
+    // returns the recommended training intensity based on the final score and current intensity
+    // if the recommended intensity matches the current intensity, it returns null
+    getRecommendedTrainingIntensity(
+        finalScore: number | null,
+        currentIntensity: TrainingIntensity,
+    ): Exclude&lt;TrainingIntensity, &#x27;dev&#x27;&gt; | null {
+        if (finalScore &#x3D;&#x3D;&#x3D; null) {
+            return null;
+        }
+
+        const recommendedIntensity &#x3D;
+            finalScore &lt;&#x3D; 60 ? &#x27;intense&#x27; : finalScore &lt; 80 ? &#x27;medium&#x27; : &#x27;light&#x27;;
+
+        return recommendedIntensity &#x3D;&#x3D;&#x3D; currentIntensity
+            ? null
+            : recommendedIntensity;
+    }
+
+    async generateTrainingPlan(selectedMetricId: string): Promise&lt;void&gt; {
+        const selectedGameId &#x3D; this.getSelectedGameId();
+
+        if (!selectedGameId || !this.selectedCarClass) {
+            return;
+        }
+
+        const settings &#x3D; this.userService.getSettings();
+
+        // add the generated training plan, its weeks and workouts to the existing lists,
+        // replacing any existing ones with the same IDs
+        try {
+            const generatedPlan &#x3D;
+                await this.trainingService.generateTrainingPlan(
+                    selectedGameId,
+                    this.selectedCarClass,
+                    selectedMetricId,
+                    settings.coaching_style,
+                    settings.training_plan_intensity,
+                );
+
+            this.trainingPlans &#x3D; [
+                ...this.trainingPlans.filter(
+                    (p) &#x3D;&gt; p.id !&#x3D;&#x3D; generatedPlan.training_plan.id,
+                ),
+                generatedPlan.training_plan,
+            ];
+            this.trainingWeeks &#x3D; [
+                ...this.trainingWeeks.filter(
+                    (w) &#x3D;&gt;
+                        !generatedPlan.weeks.some(
+                            (generatedWeek) &#x3D;&gt; generatedWeek.id &#x3D;&#x3D;&#x3D; w.id,
+                        ),
+                ),
+                ...generatedPlan.weeks,
+            ];
+            this.workouts &#x3D; [
+                ...this.workouts.filter(
+                    (w) &#x3D;&gt;
+                        !generatedPlan.workouts.some(
+                            (generatedWorkout) &#x3D;&gt; generatedWorkout.id &#x3D;&#x3D;&#x3D; w.id,
+                        ),
+                ),
+                ...generatedPlan.workouts,
+            ];
+            void this.refreshTrainingPlanAiEnhancement(
+                generatedPlan.training_plan.id,
+            );
+        } catch (error) {
+            console.error(&#x27;Failed to generate training plan:&#x27;, error);
+        }
+    }
+
+    async cancelTrainingPlan(trainingPlanId: string): Promise&lt;void&gt; {
+        try {
+            await this.trainingService.cancelTrainingPlan(trainingPlanId);
+
+            // on success, reload the training plans and weeks to reflect the cancellation
+            [this.trainingPlans, this.trainingWeeks] &#x3D; await Promise.all([
+                this.trainingService.getAllTrainingPlans(),
+                this.trainingService.getAllTrainingWeeks(),
+            ]);
+        } catch (error) {
+            console.error(&#x27;Failed to cancel training plan:&#x27;, error);
+        }
+    }
+
+    getTrainingPlanAiStatus(
+        trainingPlanId: string | undefined,
+    ): TrainingPlanAiStatus | null {
+        if (!trainingPlanId) {
+            return null;
+        }
+
+        return (
+            this.trainingPlanAiEnhancements.find(
+                (enhancement) &#x3D;&gt;
+                    enhancement.training_plan_id &#x3D;&#x3D;&#x3D; trainingPlanId,
+            )?.status ?? null
+        );
+    }
+
+    /**
+     * Returns the AI enhancement status for the currently displayed training plan.
+     */
+    getDisplayedTrainingPlanAiStatus(): TrainingPlanAiStatus | null {
+        const selectedGameId &#x3D; this.getSelectedGameId();
+        const displayedPlan &#x3D; this.trainingPlans
+            .filter(
+                (plan) &#x3D;&gt;
+                    plan.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                    plan.car_class &#x3D;&#x3D;&#x3D; this.selectedCarClass &amp;&amp;
+                    (plan.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27; ||
+                        plan.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27; ||
+                        (plan.status &#x3D;&#x3D;&#x3D; &#x27;finished&#x27; &amp;&amp; !plan.is_result_seen)),
+            )
+            .sort(
+                (left, right) &#x3D;&gt;
+                    this.getTrainingPlanEndTime(right) -
+                    this.getTrainingPlanEndTime(left),
+            )[0];
+
+        return this.getTrainingPlanAiStatus(displayedPlan?.id);
+    }
+
+    private async refreshTrainingPlanAiEnhancement(
+        trainingPlanId: string,
+    ): Promise&lt;void&gt; {
+        try {
+            const enhancement &#x3D;
+                await this.trainingService.getTrainingPlanAiEnhancement(
+                    trainingPlanId,
+                );
+
+            if (this.destroyed) {
+                return;
+            }
+
+            // replace only the enhancement for the specified training plan
+            this.trainingPlanAiEnhancements &#x3D; [
+                ...this.trainingPlanAiEnhancements.filter(
+                    (item) &#x3D;&gt; item.training_plan_id !&#x3D;&#x3D; trainingPlanId,
+                ),
+                ...(enhancement ? [enhancement] : []),
+            ];
+        } catch (error) {
+            console.error(
+                &#x60;Failed to refresh AI enhancement for training plan &#x27;${trainingPlanId}&#x27;:&#x60;,
+                error,
+            );
+        }
+    }
+
+    /** Overlays the AI enhancement data on top of the original training plan data if available. */
+    private overlayTrainingPlanAiEnhancement(
+        trainingPlan: TrainingPlan,
+        currentWeek: TrainingWeek,
+        workouts: Workout[],
+    ): TrainingProgress {
+        const output &#x3D; this.trainingPlanAiEnhancements.find(
+            (item) &#x3D;&gt;
+                item.training_plan_id &#x3D;&#x3D;&#x3D; trainingPlan.id &amp;&amp;
+                item.status &#x3D;&#x3D;&#x3D; &#x27;completed&#x27; &amp;&amp;
+                item.output,
+        )?.output;
+
+        // if there is no AI enhancement output or no training plan,
+        // return the original data
+        if (!output || !trainingPlan) {
+            return {
+                training_plan: trainingPlan,
+                training_week: currentWeek,
+                workouts,
+            };
+        }
+
+        const weekEnhancements &#x3D; new Map(
+            output.weeks.map((week) &#x3D;&gt; [week.week_id, week]),
+        );
+        const workoutEnhancements &#x3D; new Map(
+            output.weeks.flatMap((week) &#x3D;&gt;
+                week.workouts.map(
+                    (workout) &#x3D;&gt; [workout.workout_id, workout] as const,
+                ),
+            ),
+        );
+
+        return {
+            training_plan: {
+                ...trainingPlan,
+                name: output.plan_name,
+                description: output.plan_description,
+            },
+            training_week: currentWeek
+                ? this.overlayWeek(currentWeek, weekEnhancements)
+                : currentWeek,
+            workouts: workouts.map((workout) &#x3D;&gt;
+                this.overlayWorkout(workout, workoutEnhancements),
+            ),
+        };
+    }
+
+    private overlayTrainingWeeks(
+        trainingPlanId: string,
+        weeks: TrainingWeek[],
+    ): TrainingWeek[] {
+        const output &#x3D; this.trainingPlanAiEnhancements.find(
+            (item) &#x3D;&gt;
+                item.training_plan_id &#x3D;&#x3D;&#x3D; trainingPlanId &amp;&amp;
+                item.status &#x3D;&#x3D;&#x3D; &#x27;completed&#x27; &amp;&amp;
+                item.output,
+        )?.output;
+
+        if (!output) {
+            return weeks;
+        }
+
+        const enhancements &#x3D; new Map(
+            output.weeks.map((week) &#x3D;&gt; [week.week_id, week]),
+        );
+        return weeks.map((week) &#x3D;&gt; this.overlayWeek(week, enhancements));
+    }
+
+    /** If there&#x27;s an enhancement for the week, overlays its data on top of the original week */
+    private overlayWeek(
+        week: TrainingWeek,
+        weekEnhancements: Map&lt;string, TrainingPlanAiWeekEnhancement&gt;,
+    ): TrainingWeek {
+        const aiWeek &#x3D; weekEnhancements.get(week.id);
+        return aiWeek
+            ? {
+                  ...week,
+                  description: aiWeek.description,
+                  ai_objective: aiWeek.objective,
+              }
+            : week;
+    }
+
+    /** If there&#x27;s an enhancement for the workout, overlays its data on top of the original workout */
+    private overlayWorkout(
+        workout: Workout,
+        workoutEnhancements: Map&lt;string, TrainingPlanAiWorkoutEnhancement&gt;,
+    ): Workout {
+        const aiWorkout &#x3D; workoutEnhancements.get(workout.id);
+        return aiWorkout
+            ? {
+                  ...workout,
+                  description: aiWorkout.instructions,
+                  ai_success_criteria: aiWorkout.success_criteria,
+              }
+            : workout;
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;section id&#x3D;&quot;heading&quot;&gt;
+    &lt;div&gt;
+        &lt;h1 class&#x3D;&quot;font-h1&quot;&gt;AI Coach&lt;/h1&gt;
+        &lt;p class&#x3D;&quot;font-small text-secondary&quot;&gt;Personalized insights and improvement suggestions&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;div id&#x3D;&quot;selectors&quot;&gt;
+        &lt;div class&#x3D;&quot;selector-control&quot;&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports_esports&lt;/mat-icon&gt;
+            &lt;app-selector
+                [options]&#x3D;&quot;getGameNames()&quot;
+                [selectedOption]&#x3D;&quot;selectedGame || &#x27;Game&#x27;&quot;
+                (selectedChange)&#x3D;&quot;updateSelectedGame($event)&quot;
+            &gt;&lt;/app-selector&gt;
+        &lt;/div&gt;
+        &lt;div class&#x3D;&quot;selector-control&quot;&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;directions_car&lt;/mat-icon&gt;
+            &lt;app-selector
+                [options]&#x3D;&quot;getCarClassOptions()&quot;
+                [selectedOption]&#x3D;&quot;selectedCarClass || &#x27;Car class&#x27;&quot;
+                (selectedChange)&#x3D;&quot;updateSelectedCarClass($event)&quot;
+            &gt;&lt;/app-selector&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;section id&#x3D;&quot;profile&quot;&gt;
+    &lt;app-card&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;assignment_ind&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Your profile&lt;/h2&gt;
+        &lt;/ng-container&gt;
+
+        &lt;div id&#x3D;&quot;profile-cards&quot; class&#x3D;&quot;grid-3-cols&quot;&gt;
+            &lt;app-card customClassList&#x3D;&quot;bg-3 icon-green height-100 margin-0&quot;&gt;
+                &lt;ng-container card-header&gt;
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;fitness_center&lt;/mat-icon&gt;
+                    &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Main Strengths&lt;/h2&gt;
+                &lt;/ng-container&gt;
+
+                &lt;mat-list&gt;
+                    @for (strength of strengthFeedbacks; track $index) {
+                        &lt;mat-list-item class&#x3D;&quot;font-small&quot;&gt;
+                            &lt;mat-icon matListItemIcon&gt;fiber_manual_record&lt;/mat-icon&gt;
+                            &lt;span class&#x3D;&quot;message font-small&quot;&gt;{{ strength.message | capitalize }}&lt;/span&gt;
+                        &lt;/mat-list-item&gt;
+                    }
+                &lt;/mat-list&gt;
+
+                @if (strengthFeedbacks.length &#x3D;&#x3D;&#x3D; 0) {
+                    &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;Not enough data to calculate your strengths. Record more sessions.&lt;/p&gt;
+                }
+            &lt;/app-card&gt;
+
+            &lt;app-card customClassList&#x3D;&quot;bg-3 icon-red height-100 margin-0&quot;&gt;
+                &lt;ng-container card-header&gt;
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;thumb_down&lt;/mat-icon&gt;
+                    &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Main Weaknesses&lt;/h2&gt;
+                &lt;/ng-container&gt;
+
+                &lt;mat-list&gt;
+                    @for (weakness of weaknessFeedbacks; track $index) {
+                        &lt;mat-list-item class&#x3D;&quot;font-small&quot;&gt;
+                            &lt;mat-icon matListItemIcon&gt;fiber_manual_record&lt;/mat-icon&gt;
+                            &lt;span class&#x3D;&quot;message font-small&quot;&gt;{{ weakness.message | capitalize }}&lt;/span&gt;
+                        &lt;/mat-list-item&gt;
+                    }
+                &lt;/mat-list&gt;
+
+                @if (weaknessFeedbacks.length &#x3D;&#x3D;&#x3D; 0) {
+                    &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;Not enough data to calculate your weaknesses. Record more sessions.&lt;/p&gt;
+                }
+            &lt;/app-card&gt;
+
+            &lt;app-card customClassList&#x3D;&quot;bg-3 icon-blue height-100 margin-0&quot;&gt;
+                &lt;ng-container card-header&gt;
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;lightbulb&lt;/mat-icon&gt;
+                    &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Recommendations&lt;/h2&gt;
+                &lt;/ng-container&gt;
+
+                &lt;mat-list&gt;
+                    @for (tip of tipsFeedbacks; track $index) {
+                        &lt;mat-list-item class&#x3D;&quot;font-small&quot;&gt;
+                            &lt;mat-icon matListItemIcon&gt;fiber_manual_record&lt;/mat-icon&gt;
+                            &lt;span class&#x3D;&quot;message font-small&quot;&gt;{{ tip.message | capitalize }}&lt;/span&gt;
+                        &lt;/mat-list-item&gt;
+                    }
+                &lt;/mat-list&gt;
+
+                @if (tipsFeedbacks.length &#x3D;&#x3D;&#x3D; 0) {
+                    &lt;p class&#x3D;&quot;font-small text-no-margin&quot;&gt;No recommendation is avaliable at the moment.&lt;/p&gt;
+                }
+            &lt;/app-card&gt;
+        &lt;/div&gt;
+    &lt;/app-card&gt;
+&lt;/section&gt;
+
+&lt;app-card&gt;
+    &lt;ng-container card-header&gt;
+        &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;assignment&lt;/mat-icon&gt;
+        &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Training Plan&lt;/h2&gt;
+    &lt;/ng-container&gt;
+
+    &lt;div id&#x3D;&quot;training-cards&quot; class&#x3D;&quot;grid-3-cols&quot;&gt;
+        &lt;app-card class&#x3D;&quot;grid-col-1&quot; customClassList&#x3D;&quot;bg-3 height-100 margin-0&quot;&gt;
+            &lt;ng-container card-header&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;emoji_events&lt;/mat-icon&gt;
+                &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Today&#x27;s Challenges&lt;/h2&gt;
+            &lt;/ng-container&gt;
+
+            @for (challenge of dailyChallenges; track $index) {
+                &lt;app-challenge-card
+                    [challenge]&#x3D;&quot;challenge&quot;
+                    customClassList&#x3D;&quot;bg-4&quot;
+                &gt;&lt;/app-challenge-card&gt;
+            }
+
+            @if (dailyChallenges.length &#x3D;&#x3D;&#x3D; 0) {
+                &lt;p class&#x3D;&quot;font-small margin-top-25&quot;&gt;No daily challenges avaliable at the moment.&lt;/p&gt;
+            }
+        &lt;/app-card&gt;
+
+        &lt;app-card class&#x3D;&quot;grid-col-2&quot; customClassList&#x3D;&quot;bg-3 height-100 margin-0&quot;&gt;
+            &lt;ng-container card-header&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports&lt;/mat-icon&gt;
+                &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Training Progress&lt;/h2&gt;
+            &lt;/ng-container&gt;
+
+            &lt;app-training-card
+                [trainingProgress]&#x3D;&quot;getCurrentTrainingProgress()&quot;
+                [finishedPlanReview]&#x3D;&quot;getFinishedTrainingPlanReview()&quot;
+                [gameId]&#x3D;&quot;getSelectedGameId()&quot;
+                [carClass]&#x3D;&quot;selectedCarClass&quot;
+                [showAllWorkouts]&#x3D;&quot;true&quot;
+                [showGeneratePlanButton]&#x3D;&quot;true&quot;
+                [showCancelButton]&#x3D;&quot;true&quot;
+                [aiEnhancementStatus]&#x3D;&quot;getDisplayedTrainingPlanAiStatus()&quot;
+                [showAiEnhancementStatus]&#x3D;&quot;true&quot;
+                (generatePlan)&#x3D;&quot;generateTrainingPlan($event)&quot;
+                (cancelPlan)&#x3D;&quot;cancelTrainingPlan($event)&quot;
+                (trainingPlanResultSeen)&#x3D;&quot;markTrainingPlanResultSeenLocally($event)&quot;
+                customWorkoutClassList&#x3D;&quot;bg-4&quot;
+            &gt;&lt;/app-training-card&gt;
+        &lt;/app-card&gt;
+    &lt;/div&gt;
+&lt;/app-card&gt;
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./training.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: style-definitions.$small-card-padding;
+
+    #selectors {
+        display: flex;
+        column-gap: style-definitions.$small-card-padding;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+
+        .selector-control {
+            display: flex;
+            align-items: center;
+            column-gap: calc(style-definitions.$small-card-padding / 2);
+
+            mat-icon {
+                padding-top: style-definitions.$selector-padding;
+                color: style-definitions.$main-color;
+            }
+
+            app-selector {
+                width: calc(style-definitions.$selector-base-width * 2 / 3);
+            }
+        }
+    }
+}
+
+#profile-cards, #training-cards {
+    margin-top: style-definitions.$small-card-padding;
+}
+
+#profile-cards {
+    mat-list-item {
+        mat-icon {
+            scale: 0.7;
+            margin-left: 0;
+        }
+
+        .message {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
+        }
+    }
+}
+
+::ng-deep .mdc-list-item {
+    height: auto !important;
+    align-items: flex-start;
+}
+
+::ng-deep .mdc-list-item__content {
+    white-space: normal;
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><section id="heading">    <div>        <h1 class="font-h1">AI Coach</h1>        <p class="font-small text-secondary">Personalized insights and improvement suggestions</p>    </div>    <div id="selectors">        <div class="selector-control">            <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>            <app-selector                [options]="getGameNames()"                [selectedOption]="selectedGame || \'Game\'"                (selectedChange)="updateSelectedGame($event)"            ></app-selector>        </div>        <div class="selector-control">            <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>            <app-selector                [options]="getCarClassOptions()"                [selectedOption]="selectedCarClass || \'Car class\'"                (selectedChange)="updateSelectedCarClass($event)"            ></app-selector>        </div>    </div></section><section id="profile">    <app-card>        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">assignment_ind</mat-icon>            <h2 class="font-main text-no-margin">Your profile</h2>        </ng-container>        <div id="profile-cards" class="grid-3-cols">            <app-card customClassList="bg-3 icon-green height-100 margin-0">                <ng-container card-header>                    <mat-icon fontSet="material-icons-outlined">fitness_center</mat-icon>                    <h2 class="font-main text-no-margin">Main Strengths</h2>                </ng-container>                <mat-list>                    @for (strength of strengthFeedbacks; track $index) {                        <mat-list-item class="font-small">                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>                            <span class="message font-small">{{ strength.message | capitalize }}</span>                        </mat-list-item>                    }                </mat-list>                @if (strengthFeedbacks.length === 0) {                    <p class="font-small text-no-margin">Not enough data to calculate your strengths. Record more sessions.</p>                }            </app-card>            <app-card customClassList="bg-3 icon-red height-100 margin-0">                <ng-container card-header>                    <mat-icon fontSet="material-icons-outlined">thumb_down</mat-icon>                    <h2 class="font-main text-no-margin">Main Weaknesses</h2>                </ng-container>                <mat-list>                    @for (weakness of weaknessFeedbacks; track $index) {                        <mat-list-item class="font-small">                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>                            <span class="message font-small">{{ weakness.message | capitalize }}</span>                        </mat-list-item>                    }                </mat-list>                @if (weaknessFeedbacks.length === 0) {                    <p class="font-small text-no-margin">Not enough data to calculate your weaknesses. Record more sessions.</p>                }            </app-card>            <app-card customClassList="bg-3 icon-blue height-100 margin-0">                <ng-container card-header>                    <mat-icon fontSet="material-icons-outlined">lightbulb</mat-icon>                    <h2 class="font-main text-no-margin">Recommendations</h2>                </ng-container>                <mat-list>                    @for (tip of tipsFeedbacks; track $index) {                        <mat-list-item class="font-small">                            <mat-icon matListItemIcon>fiber_manual_record</mat-icon>                            <span class="message font-small">{{ tip.message | capitalize }}</span>                        </mat-list-item>                    }                </mat-list>                @if (tipsFeedbacks.length === 0) {                    <p class="font-small text-no-margin">No recommendation is avaliable at the moment.</p>                }            </app-card>        </div>    </app-card></section><app-card>    <ng-container card-header>        <mat-icon fontSet="material-icons-outlined">assignment</mat-icon>        <h2 class="font-main text-no-margin">Training Plan</h2>    </ng-container>    <div id="training-cards" class="grid-3-cols">        <app-card class="grid-col-1" customClassList="bg-3 height-100 margin-0">            <ng-container card-header>                <mat-icon fontSet="material-icons-outlined">emoji_events</mat-icon>                <h2 class="font-main text-no-margin">Today\'s Challenges</h2>            </ng-container>            @for (challenge of dailyChallenges; track $index) {                <app-challenge-card                    [challenge]="challenge"                    customClassList="bg-4"                ></app-challenge-card>            }            @if (dailyChallenges.length === 0) {                <p class="font-small margin-top-25">No daily challenges avaliable at the moment.</p>            }        </app-card>        <app-card class="grid-col-2" customClassList="bg-3 height-100 margin-0">            <ng-container card-header>                <mat-icon fontSet="material-icons-outlined">sports</mat-icon>                <h2 class="font-main text-no-margin">Training Progress</h2>            </ng-container>            <app-training-card                [trainingProgress]="getCurrentTrainingProgress()"                [finishedPlanReview]="getFinishedTrainingPlanReview()"                [gameId]="getSelectedGameId()"                [carClass]="selectedCarClass"                [showAllWorkouts]="true"                [showGeneratePlanButton]="true"                [showCancelButton]="true"                [aiEnhancementStatus]="getDisplayedTrainingPlanAiStatus()"                [showAiEnhancementStatus]="true"                (generatePlan)="generateTrainingPlan($event)"                (cancelPlan)="cancelTrainingPlan($event)"                (trainingPlanResultSeen)="markTrainingPlanResultSeenLocally($event)"                customWorkoutClassList="bg-4"            ></app-training-card>        </app-card>    </div></app-card></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'Training'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'Training.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

@@ -1,0 +1,1085 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content interface">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Interfaces</li>
+  <li class="breadcrumb-item"
+  >
+  PreparedSession</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/services/session-synchronization.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" 
+                class="nav-link"
+                class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" 
+                class="nav-link"
+                
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" 
+                class="nav-link"
+                
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+            <p class="comment">
+                <h3>Description</h3>
+            </p>
+            <p class="comment">
+                <p>Represents a session that has been prepared for synchronization, including its
+local session object, the remote manifest (if any) and the upsert request to be sent.</p>
+
+            </p>
+
+
+            </div>
+
+    <div class="tab-pane fade " id="api"><section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+    <table class="table table-sm table-bordered index-table">
+        <tbody>
+            <tr>
+                <td class="col-md-3">
+                    <h6><b>Properties</b></h6>
+                </td>
+                <td class="col-md-9">
+                    <ul class="index-list">
+                        <li>
+                                <a href="#localSession" class="reference-link ">
+                                    <span class="reference-badge reference-badge--property" aria-hidden="true">P</span><span class="reference-link-label">localSession</span>
+                                </a>
+                        </li>
+                        <li>
+                                <a href="#manifest" class="reference-link ">
+                                    <span class="reference-badge reference-badge--property" aria-hidden="true">P</span><span class="reference-link-label">manifest</span>
+                                </a>
+                        </li>
+                        <li>
+                                <a href="#request" class="reference-link ">
+                                    <span class="reference-badge reference-badge--property" aria-hidden="true">P</span><span class="reference-link-label">request</span>
+                                </a>
+                        </li>
+                    </ul>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+
+
+    <section data-compodoc="block-properties">
+        <h3 id="inputs">Properties</h3>
+            <table class="table table-sm table-bordered">
+                <tbody>
+                        <tr>
+                            <td class="col-md-4">
+                                <a name="localSession"></a>
+                                <span class="name "><b>localSession</b>
+                                    <a href="#localSession">
+                                        <span class="icon ion-ios-link"></span>
+                                    </a>
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <code>localSession:         <code><a href="../injectables/Session.html" target="_self" >SessionModel</a></code>
+</code>
+                            </td>
+                        </tr>
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <i>Type : </i>        <code><a href="../injectables/Session.html" target="_self" >SessionModel</a></code>
+
+                                </td>
+                            </tr>
+
+
+
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <div class="io-line">Defined in <a href="" data-line="32" class="link-to-prism">src/app/shared/services/session-synchronization.ts:32</a></div>
+                                </td>
+                            </tr>
+
+                </tbody>
+            </table>
+            <table class="table table-sm table-bordered">
+                <tbody>
+                        <tr>
+                            <td class="col-md-4">
+                                <a name="manifest"></a>
+                                <span class="name "><b>manifest</b>
+                                    <a href="#manifest">
+                                        <span class="icon ion-ios-link"></span>
+                                    </a>
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <code>manifest:         <code><a href="../injectables/Session.html" target="_self" >SessionManifest | undefined</a></code>
+</code>
+                            </td>
+                        </tr>
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <i>Type : </i>        <code><a href="../injectables/Session.html" target="_self" >SessionManifest | undefined</a></code>
+
+                                </td>
+                            </tr>
+
+
+
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <div class="io-line">Defined in <a href="" data-line="33" class="link-to-prism">src/app/shared/services/session-synchronization.ts:33</a></div>
+                                </td>
+                            </tr>
+
+                </tbody>
+            </table>
+            <table class="table table-sm table-bordered">
+                <tbody>
+                        <tr>
+                            <td class="col-md-4">
+                                <a name="request"></a>
+                                <span class="name "><b>request</b>
+                                    <a href="#request">
+                                        <span class="icon ion-ios-link"></span>
+                                    </a>
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <code>request:         <code><a href="../interfaces/SessionUpsertRequest.html" target="_self" >SessionUpsertRequest</a></code>
+</code>
+                            </td>
+                        </tr>
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <i>Type : </i>        <code><a href="../interfaces/SessionUpsertRequest.html" target="_self" >SessionUpsertRequest</a></code>
+
+                                </td>
+                            </tr>
+
+
+
+
+
+                            <tr>
+                                <td class="col-md-4">
+                                    <div class="io-line">Defined in <a href="" data-line="34" class="link-to-prism">src/app/shared/services/session-synchronization.ts:34</a></div>
+                                </td>
+                            </tr>
+
+                </tbody>
+            </table>
+    </section>
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { HttpErrorResponse } from &#x27;@angular/common/http&#x27;;
+import { inject, Injectable } from &#x27;@angular/core&#x27;;
+import { firstValueFrom, Observable } from &#x27;rxjs&#x27;;
+import {
+    Session as SessionModel,
+    SessionSyncMetadataUpdate,
+} from &#x27;../interfaces/Session&#x27;;
+import {
+    SessionDeleteResponse,
+    SessionManifest,
+    SessionSyncResponse,
+    SessionUpsertRequest,
+    SessionVisibilityResponse,
+} from &#x27;../interfaces/SessionApi&#x27;;
+import { SessionVisibility, User } from &#x27;../interfaces/User&#x27;;
+import { retryCloudRequest } from &#x27;../utilities/cloud-request-retry&#x27;;
+import { Auth } from &#x27;./auth&#x27;;
+import { Session as SessionService } from &#x27;./session&#x27;;
+import { normalizeSessionId } from &#x27;../utilities/session-canonicalization&#x27;;
+
+/**
+ * Maximum number of sessions to synchronize in a single batch.
+ */
+const MAX_SYNC_BATCH_SIZE &#x3D; 50;
+const SUCCESSFUL_SYNC_STATUSES &#x3D; [&#x27;created&#x27;, &#x27;updated&#x27;, &#x27;unchanged&#x27;] as const;
+
+/**
+ * Represents a session that has been prepared for synchronization, including its
+ * local session object, the remote manifest (if any) and the upsert request to be sent.
+ */
+interface PreparedSession {
+    localSession: SessionModel;
+    manifest: SessionManifest | undefined;
+    request: SessionUpsertRequest;
+}
+
+@Injectable({
+    providedIn: &#x27;root&#x27;,
+})
+export class SessionSynchronization {
+    private readonly authService &#x3D; inject(Auth);
+    private readonly sessionService &#x3D; inject(SessionService);
+    private operationQueue: Promise&lt;void&gt; &#x3D; Promise.resolve();
+
+    /**
+     * Synchronizes all sessions for the authenticated user with the remote API.
+     *
+     * @param defaultVisibility The default visibility to apply to sessions
+     * during synchronization.
+     */
+    synchronizeAll(defaultVisibility: SessionVisibility): Promise&lt;void&gt; {
+        return this.enqueue(() &#x3D;&gt;
+            this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.synchronizeAllInternal(defaultVisibility),
+            ),
+        );
+    }
+
+    /**
+     * Synchronizes a single session of the authenticated user with the remote API.
+     *
+     * @param sessionId The session ID to synchronize.
+     * @param defaultVisibility The default visibility to apply to the session
+     * during synchronization.
+     */
+    synchronizeOne(
+        sessionId: string,
+        defaultVisibility: SessionVisibility,
+    ): Promise&lt;void&gt; {
+        return this.enqueue(() &#x3D;&gt;
+            this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.synchronizeOneInternal(sessionId, defaultVisibility),
+            ),
+        );
+    }
+
+    /**
+     * Synchronizes a single session in response to a background application event.
+     * Unlike explicit single-session synchronization, this preserves local
+     * exclusions and ownership boundaries.
+     *
+     * @param sessionId The session ID to synchronize.
+     * @param defaultVisibility The default visibility to apply to the session
+     * during synchronization.
+     */
+    synchronizeOneAutomatically(
+        sessionId: string,
+        defaultVisibility: SessionVisibility,
+    ): Promise&lt;void&gt; {
+        return this.enqueue(async () &#x3D;&gt; {
+            // authentication may have disappeared while this operation waited
+            // behind another synchronization operation
+            if (!this.authService.currentUser()) {
+                return;
+            }
+
+            await this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.synchronizeOneInternal(sessionId, defaultVisibility, true),
+            );
+        });
+    }
+
+    /**
+     * Synchronizes only the supplied sessions after their setup links were marked
+     * for repair. Unlike explicit single-session synchronization, this preserves
+     * the bulk filtering rules for excluded and foreign-owned sessions.
+     *
+     * @param sessionIds The local session IDs selected for setup-link repair.
+     * @param defaultVisibility The default visibility to apply to the sessions.
+     */
+    synchronizeSetupLinks(
+        sessionIds: readonly string[],
+        defaultVisibility: SessionVisibility,
+    ): Promise&lt;void&gt; {
+        const selectedSessionIds &#x3D; new Set(sessionIds);
+
+        return this.enqueue(() &#x3D;&gt;
+            this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.synchronizeAllInternal(
+                    defaultVisibility,
+                    selectedSessionIds,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Removes a synchronized session from the remote server while keeping the
+     * local session excluded from future automatic and bulk synchronization.
+     *
+     * @param sessionId The local session ID to remove remotely.
+     */
+    removeRemote(sessionId: string): Promise&lt;void&gt; {
+        return this.enqueue(() &#x3D;&gt;
+            this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.removeRemoteInternal(sessionId),
+            ),
+        );
+    }
+
+    /**
+     * Changes the visibility of a synchronized remote session without changing
+     * its canonical metadata hash.
+     *
+     * @param sessionId The local session ID whose visibility should be changed.
+     * @param isPublic Whether the remote session should be public or not.
+     */
+    updateVisibility(sessionId: string, isPublic: boolean): Promise&lt;void&gt; {
+        return this.enqueue(() &#x3D;&gt;
+            this.runWithAuthenticationHandling(() &#x3D;&gt;
+                this.updateVisibilityInternal(sessionId, isPublic),
+            ),
+        );
+    }
+
+    /**
+     * Adds an operation to the synchronization queue. This builds a promise chain
+     * that executes synchronization operations sequentially. The internal queue tail
+     * always recovers, so one failure does not prevent later operations.
+     */
+    private enqueue(operation: () &#x3D;&gt; Promise&lt;void&gt;): Promise&lt;void&gt; {
+        const result &#x3D; this.operationQueue.then(operation);
+        this.operationQueue &#x3D; result.catch(() &#x3D;&gt; undefined);
+
+        return result;
+    }
+
+    /**
+     * Performs a single remote deletion and persists the resulting local state.
+     *
+     * @param sessionId The local session ID to remove remotely.
+     */
+    private async removeRemoteInternal(sessionId: string): Promise&lt;void&gt; {
+        const user &#x3D; this.requireAuthenticatedUser();
+        const session &#x3D; await this.sessionService.getSessionById(sessionId);
+        this.requireCompatibleOwner(session, user);
+        this.requireSynchronizedSession(session);
+
+        const canonicalId &#x3D; normalizeSessionId(session.id);
+
+        const request &#x3D; this.sessionService.deleteRemoteSession(canonicalId);
+        const response &#x3D; await this.executeCloudRequest(request);
+        this.validateDeleteResponse(canonicalId, response);
+
+        // update the local sync metadata only after a confirmed deletion
+        await this.sessionService.updateSyncMetadata([
+            {
+                id: session.id,
+                is_synced: false,
+                sync_excluded: true,
+                sync_owner_id: session.sync_owner_id ?? user.id,
+                server_is_public: null,
+                last_synced_metadata_hash: null,
+                needs_setup_link_refresh: session.needs_setup_link_refresh,
+            },
+        ]);
+    }
+
+    /**
+     * Performs a visibility update and persists only the changed remote
+     * visibility alongside the session&#x27;s existing synchronization metadata.
+     *
+     * @param sessionId The local session ID whose visibility should be changed.
+     * @param isPublic Whether the remote session should be public or not.
+     */
+    private async updateVisibilityInternal(
+        sessionId: string,
+        isPublic: boolean,
+    ): Promise&lt;void&gt; {
+        const user &#x3D; this.requireAuthenticatedUser();
+        const session &#x3D; await this.sessionService.getSessionById(sessionId);
+        this.requireCompatibleOwner(session, user);
+        this.requireSynchronizedSession(session);
+
+        const canonicalId &#x3D; normalizeSessionId(session.id);
+
+        const request &#x3D; this.sessionService.updateRemoteVisibility(
+            canonicalId,
+            isPublic,
+        );
+        const response &#x3D; await this.executeCloudRequest(request);
+        this.validateVisibilityResponse(canonicalId, isPublic, response);
+
+        // update the local sync metadata with the new visibility
+        await this.sessionService.updateSyncMetadata([
+            {
+                id: session.id,
+                is_synced: session.is_synced,
+                sync_excluded: session.sync_excluded,
+                sync_owner_id: session.sync_owner_id ?? user.id,
+                server_is_public: isPublic,
+                last_synced_metadata_hash: session.last_synced_metadata_hash,
+                needs_setup_link_refresh: session.needs_setup_link_refresh,
+            },
+        ]);
+    }
+
+    /**
+     * Synchronizes all sessions for the authenticated user with the remote API.
+     * This method performs the actual synchronization logic for all sessions.
+     *
+     * @param defaultVisibility The default visibility to apply to sessions
+     * during synchronization.
+     */
+    private async synchronizeAllInternal(
+        defaultVisibility: SessionVisibility,
+        selectedSessionIds?: ReadonlySet&lt;string&gt;,
+    ): Promise&lt;void&gt; {
+        const user &#x3D; this.requireAuthenticatedUser();
+        const sessions &#x3D; await this.sessionService.getAllSessions();
+        const manifestRequest &#x3D; this.sessionService.getManifests();
+        const manifests &#x3D; await this.executeCloudRequest(manifestRequest);
+        const manifestsById &#x3D; new Map(
+            manifests.map((manifest) &#x3D;&gt; [manifest.id, manifest]),
+        );
+
+        const preparedSessions: PreparedSession[] &#x3D; [];
+        const canonicalIds &#x3D; new Set&lt;string&gt;();
+        for (const session of sessions) {
+            // subset synchronization only processes explicitly selected local IDs
+            if (selectedSessionIds &amp;&amp; !selectedSessionIds.has(session.id)) {
+                continue;
+            }
+
+            // skip sessions that are excluded from synchronization or owned by another user
+            if (
+                session.sync_excluded ||
+                this.isOwnedByAnotherUser(session, user)
+            ) {
+                continue;
+            }
+
+            const preparedSession &#x3D; await this.prepareSession(
+                session,
+                manifestsById,
+                defaultVisibility,
+            );
+
+            if (canonicalIds.has(preparedSession.request.id)) {
+                throw new Error(
+                    &#x60;Session synchronization contains duplicate canonical ID ${preparedSession.request.id}&#x60;,
+                );
+            }
+
+            canonicalIds.add(preparedSession.request.id);
+            preparedSessions.push(preparedSession);
+        }
+
+        preparedSessions.sort((left, right) &#x3D;&gt;
+            this.compareStrings(left.request.id, right.request.id),
+        );
+
+        const metadataRepairs: SessionSyncMetadataUpdate[] &#x3D; [];
+        const uploads: PreparedSession[] &#x3D; [];
+        for (const prepared of preparedSessions) {
+            // if the session does not need setup link refresh and matches the manifest,
+            // it only requires metadata repair and does not need to be uploaded
+            if (
+                prepared.manifest &amp;&amp;
+                !prepared.localSession.needs_setup_link_refresh &amp;&amp;
+                this.matchesManifest(prepared.request, prepared.manifest)
+            ) {
+                metadataRepairs.push(
+                    this.synchronizedMetadata(prepared, user.id),
+                );
+            } else {
+                uploads.push(prepared);
+            }
+        }
+
+        // update local metadata if needed
+        if (metadataRepairs.length &gt; 0) {
+            await this.sessionService.updateSyncMetadata(metadataRepairs);
+        }
+
+        // upload the prepared sessions in batches
+        for (
+            let batchStart &#x3D; 0;
+            batchStart &lt; uploads.length;
+            batchStart +&#x3D; MAX_SYNC_BATCH_SIZE
+        ) {
+            const batch &#x3D; uploads.slice(
+                batchStart,
+                batchStart + MAX_SYNC_BATCH_SIZE,
+            );
+            const requests &#x3D; batch.map((prepared) &#x3D;&gt; prepared.request);
+            const batchRequest &#x3D; this.sessionService.syncSessions(requests);
+            const response &#x3D; await this.executeCloudRequest(batchRequest);
+
+            this.validateSyncResponse(requests, response);
+            await this.sessionService.updateSyncMetadata(
+                batch.map((prepared) &#x3D;&gt;
+                    this.synchronizedMetadata(prepared, user.id),
+                ),
+            );
+        }
+    }
+
+    /**
+     * Synchronizes a single session of the authenticated user with the remote API.
+     * This method performs the actual synchronization logic for a single session.
+     *
+     * @param sessionId The session ID to synchronize.
+     * @param defaultVisibility The default visibility to apply to the session
+     * during synchronization.
+     * @param respectBulkEligibility Whether to respect bulk eligibility rules
+     * during synchronization or not.
+     */
+    private async synchronizeOneInternal(
+        sessionId: string,
+        defaultVisibility: SessionVisibility,
+        respectBulkEligibility &#x3D; false,
+    ): Promise&lt;void&gt; {
+        const user &#x3D; this.requireAuthenticatedUser();
+        const session &#x3D; await this.sessionService.getSessionById(sessionId);
+
+        if (
+            respectBulkEligibility &amp;&amp;
+            (session.sync_excluded || this.isOwnedByAnotherUser(session, user))
+        ) {
+            return;
+        }
+
+        if (!respectBulkEligibility) {
+            this.requireCompatibleOwner(session, user);
+        }
+
+        const manifestRequest &#x3D; this.sessionService.getManifests();
+        const manifests &#x3D; await this.executeCloudRequest(manifestRequest);
+        const manifestsById &#x3D; new Map(
+            manifests.map((manifest) &#x3D;&gt; [manifest.id, manifest]),
+        );
+        const preparedSession &#x3D; await this.prepareSession(
+            session,
+            manifestsById,
+            defaultVisibility,
+        );
+
+        // if the session does not need setup link refresh and matches the manifest,
+        // it only requires metadata repair and does not need to be uploaded
+        if (
+            preparedSession.manifest &amp;&amp;
+            !session.needs_setup_link_refresh &amp;&amp;
+            this.matchesManifest(
+                preparedSession.request,
+                preparedSession.manifest,
+            )
+        ) {
+            await this.sessionService.updateSyncMetadata([
+                this.synchronizedMetadata(preparedSession, user.id),
+            ]);
+            return;
+        }
+
+        // upsert the session to the server
+        const upsertRequest &#x3D; this.sessionService.upsertSession(
+            preparedSession.request,
+        );
+        const response &#x3D; await this.executeCloudRequest(upsertRequest);
+
+        this.validateSyncResponse([preparedSession.request], response);
+        await this.sessionService.updateSyncMetadata([
+            this.synchronizedMetadata(preparedSession, user.id),
+        ]);
+    }
+
+    /**
+     * Canonicalizes a session, locates its manifest by canonical ID and applies
+     * the visibility without changing the metadata hash.
+     *
+     * @param session The local session to prepare.
+     * @param manifestsById A map of session manifests keyed by their canonical IDs.
+     * @param defaultVisibility The visibility to apply if the session does not have one.
+     * @returns A &#x60;PreparedSession&#x60; object containing the local session, its manifest and
+     * the upsert request itself.
+     */
+    private async prepareSession(
+        session: SessionModel,
+        manifestsById: ReadonlyMap&lt;string, SessionManifest&gt;,
+        defaultVisibility: SessionVisibility,
+    ): Promise&lt;PreparedSession&gt; {
+        const fallbackVisibility &#x3D;
+            session.server_is_public ?? defaultVisibility &#x3D;&#x3D;&#x3D; &#x27;public&#x27;;
+        const canonicalRequest &#x3D;
+            await this.sessionService.sessionToUpsertRequest(
+                session,
+                fallbackVisibility,
+            );
+        const manifest &#x3D; manifestsById.get(canonicalRequest.id);
+        const isPublic &#x3D; manifest?.isPublic ?? fallbackVisibility;
+        const request &#x3D;
+            canonicalRequest.isPublic &#x3D;&#x3D;&#x3D; isPublic
+                ? canonicalRequest
+                : { ...canonicalRequest, isPublic };
+
+        return { localSession: session, manifest, request };
+    }
+
+    /**
+     * Creates a synchronization metadata for a prepared session and user,
+     * which needs to be updated after a successful synchronization.
+     */
+    private synchronizedMetadata(
+        session: PreparedSession,
+        userId: string,
+    ): SessionSyncMetadataUpdate {
+        return {
+            id: session.localSession.id,
+            is_synced: true,
+            sync_excluded: false,
+            sync_owner_id: userId,
+            server_is_public: session.request.isPublic,
+            last_synced_metadata_hash: session.request.metadataHash,
+            needs_setup_link_refresh: false,
+        };
+    }
+
+    /**
+     * Checks if a session upsert request matches its corresponding manifest.
+     */
+    private matchesManifest(
+        request: SessionUpsertRequest,
+        manifest: SessionManifest,
+    ): boolean {
+        return (
+            manifest.id &#x3D;&#x3D;&#x3D; request.id &amp;&amp;
+            manifest.metadataHash &#x3D;&#x3D;&#x3D; request.metadataHash &amp;&amp;
+            manifest.isPublic &#x3D;&#x3D;&#x3D; request.isPublic
+        );
+    }
+
+    /**
+     * Validates the synchronization response from the API against the original requests.
+     *
+     * @param requests The list of session upsert requests that were sent.
+     * @param response The response received from the API.
+     * @throws An error if the response is invalid or does not match the requests.
+     */
+    private validateSyncResponse(
+        requests: SessionUpsertRequest[],
+        response: SessionSyncResponse | null | undefined,
+    ): void {
+        // validate that the response contains the expected number of results
+        if (
+            !response ||
+            !Array.isArray(response.results) ||
+            response.results.length !&#x3D;&#x3D; requests.length
+        ) {
+            throw new Error(
+                &#x27;Session synchronization returned an invalid result count&#x27;,
+            );
+        }
+
+        // validate that each result corresponds to the expected request and has a valid status
+        response.results.forEach((result, index) &#x3D;&gt; {
+            const request &#x3D; requests[index];
+
+            if (
+                !result ||
+                result.id !&#x3D;&#x3D; request.id ||
+                !SUCCESSFUL_SYNC_STATUSES.includes(result.status) ||
+                result.metadataHash !&#x3D;&#x3D; request.metadataHash ||
+                result.isPublic !&#x3D;&#x3D; request.isPublic
+            ) {
+                throw new Error(
+                    &#x60;Session synchronization returned an invalid result for ${request.id}&#x60;,
+                );
+            }
+        });
+    }
+
+    /**
+     * Validates the deletion response from the API after deleting one remote session.
+     *
+     * @param sessionId The local session ID that was requested to be deleted.
+     * @param response The response received from the API.
+     */
+    private validateDeleteResponse(
+        sessionId: string,
+        response: SessionDeleteResponse | null | undefined,
+    ): void {
+        if (
+            !response ||
+            !Array.isArray(response.results) ||
+            response.results.length !&#x3D;&#x3D; 1 ||
+            response.results[0]?.id !&#x3D;&#x3D; sessionId ||
+            response.results[0].status !&#x3D;&#x3D; &#x27;deleted&#x27;
+        ) {
+            throw new Error(
+                &#x60;Session deletion returned an invalid result for ${sessionId}&#x60;,
+            );
+        }
+    }
+
+    /**
+     * Validates the visibility response from the API after changing one session&#x27;s visibility.
+     *
+     * @param sessionId The local session ID whose visibility was changed.
+     * @param isPublic The expected visibility status of the remote session.
+     * @param response The response received from the API.
+     */
+    private validateVisibilityResponse(
+        sessionId: string,
+        isPublic: boolean,
+        response: SessionVisibilityResponse | null | undefined,
+    ): void {
+        if (
+            !response ||
+            response.id !&#x3D;&#x3D; sessionId ||
+            response.isPublic !&#x3D;&#x3D; isPublic
+        ) {
+            throw new Error(
+                &#x60;Session visibility update returned an invalid result for ${sessionId}&#x60;,
+            );
+        }
+    }
+
+    /**
+     * Runs the given operation and handles authentication errors.
+     * Clears the current authenticated user if an authentication error occurs.
+     *
+     * @param operation The operation to run with authentication handling.
+     * @returns A promise that resolves when the operation completes.
+     * @throws An error if the operation fails for reasons other than authentication.
+     */
+    private async runWithAuthenticationHandling(
+        operation: () &#x3D;&gt; Promise&lt;void&gt;,
+    ): Promise&lt;void&gt; {
+        try {
+            await operation();
+        } catch (error) {
+            if (error instanceof HttpErrorResponse &amp;&amp; error.status &#x3D;&#x3D;&#x3D; 401) {
+                this.authService.clearCurrentUser();
+            }
+
+            throw error;
+        }
+    }
+
+    /**
+     * Executes one already-constructed cloud request with bounded retries for
+     * network and server failures.
+     *
+     * @param request The immutable HTTP observable to execute.
+     * @returns The response emitted by the request.
+     */
+    private executeCloudRequest&lt;T&gt;(request: Observable&lt;T&gt;): Promise&lt;T&gt; {
+        return firstValueFrom(request.pipe(retryCloudRequest()));
+    }
+
+    /**
+     * Requires that a user is currently authenticated.
+     *
+     * @returns The currently authenticated user.
+     * @throws An error if no user is currently authenticated.
+     */
+    private requireAuthenticatedUser(): User {
+        const user &#x3D; this.authService.currentUser();
+
+        if (!user) {
+            throw new Error(
+                &#x27;An authenticated user is required to synchronize sessions&#x27;,
+            );
+        }
+
+        return user;
+    }
+
+    /**
+     * Checks if the session is owned by another user.
+     *
+     * @param session The session to check ownership for.
+     * @param user The currently authenticated user.
+     * @returns &#x60;true&#x60; if the session is owned by another user, &#x60;false&#x60; otherwise.
+     */
+    private isOwnedByAnotherUser(session: SessionModel, user: User): boolean {
+        return (
+            session.sync_owner_id !&#x3D;&#x3D; null &amp;&amp; session.sync_owner_id !&#x3D;&#x3D; user.id
+        );
+    }
+
+    /**
+     * Requires that the session is not owned by another user.
+     *
+     * @param session The session to check ownership for.
+     * @param user The currently authenticated user.
+     * @throws An error if the session is owned by another user.
+     */
+    private requireCompatibleOwner(session: SessionModel, user: User): void {
+        if (this.isOwnedByAnotherUser(session, user)) {
+            throw new Error(
+                &#x60;Session ${session.id} is synchronized with another account&#x60;,
+            );
+        }
+    }
+
+    /**
+     * Requires that the session is currently synchronized remotely.
+     *
+     * @param session The session to check if it is synchronized remotely.
+     * @throws An error if the session is not synchronized remotely.
+     */
+    private requireSynchronizedSession(session: SessionModel): void {
+        if (!session.is_synced) {
+            throw new Error(&#x60;Session ${session.id} is not synchronized&#x60;);
+        }
+    }
+
+    /**
+     * Compares two strings lexicographically.
+     */
+    private compareStrings(left: string, right: string): number {
+        if (left &lt; right) {
+            return -1;
+        }
+
+        return left &gt; right ? 1 : 0;
+    }
+}
+</code></pre>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'interface';
+            var COMPODOC_CURRENT_PAGE_URL = 'PreparedSession.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

@@ -1,0 +1,1006 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content miscellaneous-typealiases">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Miscellaneous</li>
+  <li class="breadcrumb-item">Type aliases</li>
+</ol>
+
+<section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+    <table class="table table-sm table-bordered index-table">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <ul class="index-list">
+                        <li>
+                            <a href="#AccentColor" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>AccentColor</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#AiChatEvent" title="src/app/shared/interfaces/AiChat.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>AiChatEvent</b>&nbsp;&nbsp;&nbsp;(src/.../AiChat.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#AiChatMessageState" title="src/app/shared/interfaces/AiChat.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>AiChatMessageState</b>&nbsp;&nbsp;&nbsp;(src/.../AiChat.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#AiChatRole" title="src/app/shared/interfaces/AiChat.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>AiChatRole</b>&nbsp;&nbsp;&nbsp;(src/.../AiChat.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#AiChatWorkflowStatus" title="src/app/shared/interfaces/AiChat.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>AiChatWorkflowStatus</b>&nbsp;&nbsp;&nbsp;(src/.../AiChat.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#ApiFailureKind" title="src/app/shared/interfaces/Api.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>ApiFailureKind</b>&nbsp;&nbsp;&nbsp;(src/.../Api.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#ChartOptions" title="src/app/shared/types/ChartOptions.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>ChartOptions</b>&nbsp;&nbsp;&nbsp;(src/.../ChartOptions.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#CleanedPhysicsData" title="src/app/shared/interfaces/Telemetry.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>CleanedPhysicsData</b>&nbsp;&nbsp;&nbsp;(src/.../Telemetry.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#CoachingStyle" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>CoachingStyle</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#CornerMapRecord" title="src/app/shared/interfaces/CornerMap.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>CornerMapRecord</b>&nbsp;&nbsp;&nbsp;(src/.../CornerMap.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#DragBoundary" title="src/app/shared/interfaces/CornerMap.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>DragBoundary</b>&nbsp;&nbsp;&nbsp;(src/.../CornerMap.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#FeedbackDetail" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>FeedbackDetail</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#Language" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>Language</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#LocalAiRuntimeStatus" title="src/app/shared/interfaces/LocalModel.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>LocalAiRuntimeStatus</b>&nbsp;&nbsp;&nbsp;(src/.../LocalModel.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#LocalModelStatus" title="src/app/shared/interfaces/LocalModel.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>LocalModelStatus</b>&nbsp;&nbsp;&nbsp;(src/.../LocalModel.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#LocalModelTier" title="src/app/shared/interfaces/LocalModel.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>LocalModelTier</b>&nbsp;&nbsp;&nbsp;(src/.../LocalModel.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SamplingRate" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SamplingRate</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SamplingRateText" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SamplingRateText</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SessionAiAnalysisStatus" title="src/app/shared/interfaces/SessionAiAnalysis.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SessionAiAnalysisStatus</b>&nbsp;&nbsp;&nbsp;(src/.../SessionAiAnalysis.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SessionSyncMode" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SessionSyncMode</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SessionSyncModeText" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SessionSyncModeText</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SessionSyncStatus" title="src/app/shared/interfaces/SessionApi.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SessionSyncStatus</b>&nbsp;&nbsp;&nbsp;(src/.../SessionApi.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SessionVisibility" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SessionVisibility</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SetupSyncStatus" title="src/app/shared/interfaces/SetupApi.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SetupSyncStatus</b>&nbsp;&nbsp;&nbsp;(src/.../SetupApi.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SetupVisibility" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SetupVisibility</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SvgPathSegment" title="src/app/shared/services/common.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SvgPathSegment</b>&nbsp;&nbsp;&nbsp;(src/.../common.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#SvgPoint" title="src/app/shared/services/common.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>SvgPoint</b>&nbsp;&nbsp;&nbsp;(src/.../common.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TelemetryCheckpoint" title="src/app/shared/types/TrackLayoutDisplay.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TelemetryCheckpoint</b>&nbsp;&nbsp;&nbsp;(src/.../TrackLayoutDisplay.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#Theme" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>Theme</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrackComparisonSegment" title="src/app/shared/types/TrackLayoutDisplay.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrackComparisonSegment</b>&nbsp;&nbsp;&nbsp;(src/.../TrackLayoutDisplay.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrackPathSegment" title="src/app/shared/types/TrackLayoutDisplay.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrackPathSegment</b>&nbsp;&nbsp;&nbsp;(src/.../TrackLayoutDisplay.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrackUsageSegment" title="src/app/shared/types/TrackLayoutDisplay.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrackUsageSegment</b>&nbsp;&nbsp;&nbsp;(src/.../TrackLayoutDisplay.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrainingIntensity" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrainingIntensity</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrainingPlanAiStatus" title="src/app/shared/interfaces/TrainingPlanAiEnhancement.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrainingPlanAiStatus</b>&nbsp;&nbsp;&nbsp;(src/.../TrainingPlanAiEnhancement.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrainingPlanStatus" title="src/app/shared/interfaces/TrainingPlan.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrainingPlanStatus</b>&nbsp;&nbsp;&nbsp;(src/.../TrainingPlan.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#TrainingWeekStatus" title="src/app/shared/interfaces/TrainingWeek.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>TrainingWeekStatus</b>&nbsp;&nbsp;&nbsp;(src/.../TrainingWeek.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#Unit" title="src/app/shared/interfaces/User.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>Unit</b>&nbsp;&nbsp;&nbsp;(src/.../User.ts)</span></a>
+                        </li>
+                        <li>
+                            <a href="#WorkoutStatus" title="src/app/shared/interfaces/Workout.ts" class="reference-link "><span class="reference-badge reference-badge--typealias" aria-hidden="true">T</span><span class="reference-link-label"><b>WorkoutStatus</b>&nbsp;&nbsp;&nbsp;(src/.../Workout.ts)</span></a>
+                        </li>
+                    </ul>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <h3>src/app/shared/interfaces/User.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="AccentColor"></a>
+                    <span class="name "><b>AccentColor</b><a href="#AccentColor"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#ACCENT_COLORS" target="_self" >typeof ACCENT_COLORS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="CoachingStyle"></a>
+                    <span class="name "><b>CoachingStyle</b><a href="#CoachingStyle"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#COACHING_STYLES" target="_self" >typeof COACHING_STYLES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="FeedbackDetail"></a>
+                    <span class="name "><b>FeedbackDetail</b><a href="#FeedbackDetail"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#FEEDBACK_DETAILS" target="_self" >typeof FEEDBACK_DETAILS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="Language"></a>
+                    <span class="name "><b>Language</b><a href="#Language"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#LANGUAGES" target="_self" >typeof LANGUAGES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SamplingRate"></a>
+                    <span class="name "><b>SamplingRate</b><a href="#SamplingRate"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SAMPLING_RATES" target="_self" >typeof SAMPLING_RATES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SamplingRateText"></a>
+                    <span class="name "><b>SamplingRateText</b><a href="#SamplingRateText"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SAMPLING_RATE_DISPLAY_TEXTS" target="_self" >typeof SAMPLING_RATE_DISPLAY_TEXTS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SessionSyncMode"></a>
+                    <span class="name "><b>SessionSyncMode</b><a href="#SessionSyncMode"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SESSION_SYNC_MODES" target="_self" >typeof SESSION_SYNC_MODES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SessionSyncModeText"></a>
+                    <span class="name "><b>SessionSyncModeText</b><a href="#SessionSyncModeText"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SESSION_SYNC_MODE_DISPLAY_TEXTS" target="_self" >typeof SESSION_SYNC_MODE_DISPLAY_TEXTS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SessionVisibility"></a>
+                    <span class="name "><b>SessionVisibility</b><a href="#SessionVisibility"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SESSION_VISIBILITIES" target="_self" >typeof SESSION_VISIBILITIES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SetupVisibility"></a>
+                    <span class="name "><b>SetupVisibility</b><a href="#SetupVisibility"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#SETUP_VISIBILITIES" target="_self" >typeof SETUP_VISIBILITIES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="Theme"></a>
+                    <span class="name "><b>Theme</b><a href="#Theme"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#THEMES" target="_self" >typeof THEMES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrainingIntensity"></a>
+                    <span class="name "><b>TrainingIntensity</b><a href="#TrainingIntensity"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#TRAINING_INTENSITIES" target="_self" >typeof TRAINING_INTENSITIES[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="Unit"></a>
+                    <span class="name "><b>Unit</b><a href="#Unit"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#UNITS" target="_self" >typeof UNITS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/AiChat.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="AiChatEvent"></a>
+                    <span class="name "><b>AiChatEvent</b><a href="#AiChatEvent"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>literal type | literal type | literal type | literal type | literal type</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="AiChatMessageState"></a>
+                    <span class="name "><b>AiChatMessageState</b><a href="#AiChatMessageState"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;pending&quot; | &quot;complete&quot; | &quot;failed&quot; | &quot;cancelled&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="AiChatRole"></a>
+                    <span class="name "><b>AiChatRole</b><a href="#AiChatRole"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;user&quot; | &quot;assistant&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="AiChatWorkflowStatus"></a>
+                    <span class="name "><b>AiChatWorkflowStatus</b><a href="#AiChatWorkflowStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;idle&quot; | &quot;routing&quot; | &quot;queued&quot; | &quot;loading&quot; | &quot;retrieving_data&quot; | &quot;thinking&quot; | &quot;responding&quot; | &quot;cancelling&quot; | &quot;error&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/Api.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ApiFailureKind"></a>
+                    <span class="name "><b>ApiFailureKind</b><a href="#ApiFailureKind"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;network&quot; | &quot;unauthenticated&quot; | &quot;server_configuration&quot; | &quot;conflict&quot; | &quot;api&quot; | &quot;application&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/types/ChartOptions.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ChartOptions"></a>
+                    <span class="name "><b>ChartOptions</b><a href="#ChartOptions"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>{ series: ApexAxisChartSeries; chart: ApexChart; xaxis: ApexXAxis; yaxis: ApexYAxis; stroke: ApexStroke; markers: ApexMarkers; tooltip: ApexTooltip; legend: ApexLegend }</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/Telemetry.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="CleanedPhysicsData"></a>
+                    <span class="name "><b>CleanedPhysicsData</b><a href="#CleanedPhysicsData"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../interfaces/PhysicsData.html" target="_self" >PhysicsData</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/CornerMap.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="CornerMapRecord"></a>
+                    <span class="name "><b>CornerMapRecord</b><a href="#CornerMapRecord"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../interfaces/CornerDefinition.html" target="_self" >Record&lt;string | CornerDefinition[]&gt;</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="DragBoundary"></a>
+                    <span class="name "><b>DragBoundary</b><a href="#DragBoundary"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;start&quot; | &quot;end&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/LocalModel.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="LocalAiRuntimeStatus"></a>
+                    <span class="name "><b>LocalAiRuntimeStatus</b><a href="#LocalAiRuntimeStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;unavailable&quot; | &quot;unloaded&quot; | &quot;loading&quot; | &quot;ready&quot; | &quot;generating&quot; | &quot;unloading&quot; | &quot;error&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="LocalModelStatus"></a>
+                    <span class="name "><b>LocalModelStatus</b><a href="#LocalModelStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;not_installed&quot; | &quot;partial&quot; | &quot;downloading&quot; | &quot;verifying&quot; | &quot;cancelling&quot; | &quot;installed&quot; | &quot;corrupt&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="LocalModelTier"></a>
+                    <span class="name "><b>LocalModelTier</b><a href="#LocalModelTier"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;lightweight&quot; | &quot;balanced&quot; | &quot;large&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/SessionAiAnalysis.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SessionAiAnalysisStatus"></a>
+                    <span class="name "><b>SessionAiAnalysisStatus</b><a href="#SessionAiAnalysisStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;pending&quot; | &quot;completed&quot; | &quot;failed&quot; | &quot;not_available&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/SessionApi.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SessionSyncStatus"></a>
+                    <span class="name "><b>SessionSyncStatus</b><a href="#SessionSyncStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;created&quot; | &quot;updated&quot; | &quot;unchanged&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/SetupApi.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SetupSyncStatus"></a>
+                    <span class="name "><b>SetupSyncStatus</b><a href="#SetupSyncStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;created&quot; | &quot;updated&quot; | &quot;unchanged&quot; | &quot;deleted&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/services/common.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SvgPathSegment"></a>
+                    <span class="name "><b>SvgPathSegment</b><a href="#SvgPathSegment"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/typealiases.html#SvgPoint" target="_self" >{ command: &quot;M&quot; | &quot;L&quot; | &quot;C&quot; | &quot;Z&quot;; points: SvgPoint[] }</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="SvgPoint"></a>
+                    <span class="name "><b>SvgPoint</b><a href="#SvgPoint"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>{ x: number; y: number }</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/types/TrackLayoutDisplay.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TelemetryCheckpoint"></a>
+                    <span class="name "><b>TelemetryCheckpoint</b><a href="#TelemetryCheckpoint"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>{ position: number; elapsed: number }</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrackComparisonSegment"></a>
+                    <span class="name "><b>TrackComparisonSegment</b><a href="#TrackComparisonSegment"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../injectables/Track.html" target="_self" >TrackPathSegment &amp; literal type</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrackPathSegment"></a>
+                    <span class="name "><b>TrackPathSegment</b><a href="#TrackPathSegment"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>{ start: number; end: number }</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrackUsageSegment"></a>
+                    <span class="name "><b>TrackUsageSegment</b><a href="#TrackUsageSegment"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../injectables/Track.html" target="_self" >TrackPathSegment &amp; literal type</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/TrainingPlanAiEnhancement.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrainingPlanAiStatus"></a>
+                    <span class="name "><b>TrainingPlanAiStatus</b><a href="#TrainingPlanAiStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>    <code>&quot;pending&quot; | &quot;completed&quot; | &quot;failed&quot; | &quot;not_available&quot; | &quot;cancelled&quot;</code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/TrainingPlan.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrainingPlanStatus"></a>
+                    <span class="name "><b>TrainingPlanStatus</b><a href="#TrainingPlanStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#TRAINING_PLAN_STATUS" target="_self" >typeof TRAINING_PLAN_STATUS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/TrainingWeek.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="TrainingWeekStatus"></a>
+                    <span class="name "><b>TrainingWeekStatus</b><a href="#TrainingWeekStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#TRAINING_WEEK_STATUS" target="_self" >typeof TRAINING_WEEK_STATUS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+    <h3>src/app/shared/interfaces/Workout.ts</h3>
+    <section data-compodoc="block-typealias">
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="WorkoutStatus"></a>
+                    <span class="name "><b>WorkoutStatus</b><a href="#WorkoutStatus"><span class="icon ion-ios-link"></span></a></span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                    <code>        <code><a href="../miscellaneous/variables.html#WORKOUT_STATUS" target="_self" >typeof WORKOUT_STATUS[&#x27;number&#x27;]</a></code>
+</code>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'miscellaneous-typealiases';
+            var COMPODOC_CURRENT_PAGE_URL = 'typealiases.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

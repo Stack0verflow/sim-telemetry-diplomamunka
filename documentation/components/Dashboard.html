@@ -1,0 +1,3643 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  Dashboard</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/pages/dashboard/dashboard.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+    <p class="comment">
+        <h3>Implements</h3>
+    </p>
+    <p class="comment">
+                    <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+    </p>
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-dashboard</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+</div>
+                        <div>        <code><a href="../components/Card.html" target="_self" >Card</a></code>
+</div>
+                        <div>        <code><a href="../components/GameCard.html" target="_self" >GameCard</a></code>
+</div>
+                        <div>        <code><a href="../components/DataField.html" target="_self" >DataField</a></code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/common/DatePipe" target="_blank" >DatePipe</a></code>
+</div>
+                        <div>        <code><a href="../components/Selector.html" target="_self" >Selector</a></code>
+</div>
+                        <div>        <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+</div>
+                        <div>        <code><a href="../components/StatCard.html" target="_self" >StatCard</a></code>
+</div>
+                        <div>        <code><a href="../components/TrainingCard.html" target="_self" >TrainingCard</a></code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./dashboard.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./dashboard.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./dashboard.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <p class="comment"><i>No results matching.</i></p>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/Card.html" target="_self" >Card</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/GameCard.html" target="_self" >GameCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/DataField.html" target="_self" >DataField</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/common/DatePipe" target="_blank" >DatePipe</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/Selector.html" target="_self" >Selector</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/StatCard.html" target="_self" >StatCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/TrainingCard.html" target="_self" >TrainingCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#authService" >authService</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#cars" >cars</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#currentConsistencyScore" >currentConsistencyScore</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#currentSkillScore" >currentSkillScore</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#currentUser" >currentUser</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#games" >games</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#previousConsistencyScore" >previousConsistencyScore</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#previousSkillScore" >previousSkillScore</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#scoresRequestId" >scoresRequestId</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedCarClassForTraining" >selectedCarClassForTraining</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedGameForStats" >selectedGameForStats</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedGameForTraining" >selectedGameForTraining</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#sessions" >sessions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trackLayouts" >trackLayouts</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#tracks" >tracks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trainingPlans" >trainingPlans</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trainingWeeks" >trainingWeeks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#username" >username</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#userService" >userService</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#workouts" >workouts</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#clearOverallScores" >clearOverallScores</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBestLapThisWeek" >getBestLapThisWeek</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarClassOptions" >getCarClassOptions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarName" >getCarName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarNameBySession" >getCarNameBySession</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCurrentTrainingProgress" >getCurrentTrainingProgress</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getFavoriteGame" >getFavoriteGame</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameAbbreviation" >getGameAbbreviation</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameNames" >getGameNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getInstalledGames" >getInstalledGames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getPreferredCarClass" >getPreferredCarClass</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSelectedGameIdForTraining" >getSelectedGameIdForTraining</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionConditions" >getSessionConditions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionLength" >getSessionLength</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionTemperature" >getSessionTemperature</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionTotalLapCount" >getSessionTotalLapCount</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionType" >getSessionType</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTotalGameTime" >getTotalGameTime</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTotalLapCount" >getTotalLapCount</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrackNameByLayout" >getTrackNameByLayout</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrackNameBySession" >getTrackNameBySession</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getValidLapCount" >getValidLapCount</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#loadDashboardData" >loadDashboardData</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#loadInitialData" >loadInitialData</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#ngOnInit" >ngOnInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#updateOverallScores" >updateOverallScores</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedCarClass" >updateSelectedCarClass</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedGameForGameStats" >updateSelectedGameForGameStats</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedGameForTraining" >updateSelectedGameForTraining</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(commonService: <a href="../injectables/Common.html" target="_self">Common</a>, gameService: <a href="../injectables/Game.html" target="_self">GameService</a>, carService: <a href="../injectables/Car.html" target="_self">CarService</a>, trackService: <a href="../injectables/Track.html" target="_self">TrackService</a>, trackLayoutService: TrackLayoutService, sessionService: <a href="../injectables/Session.html" target="_self">SessionService</a>, trainingService: <a href="../injectables/Training.html" target="_self">TrainingService</a>, unitConversionService: <a href="../injectables/UnitConversion.html" target="_self">UnitConversion</a>, appInitialization: <a href="../injectables/AppInitialization.html" target="_self">AppInitialization</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="82" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:82</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>commonService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Common.html" target="_self" >Common</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>gameService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Game.html" target="_self" >GameService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>carService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Car.html" target="_self" >CarService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Track.html" target="_self" >TrackService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackLayoutService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/TrackLayout.html" target="_self" >TrackLayoutService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>sessionService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Session.html" target="_self" >SessionService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trainingService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Training.html" target="_self" >TrainingService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>unitConversionService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/UnitConversion.html" target="_self" >UnitConversion</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>appInitialization</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/AppInitialization.html" target="_self" >AppInitialization</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clearOverallScores"></a>
+                    <span class="name">
+                        <span ><b>clearOverallScores</b></span>
+                        <a href="#clearOverallScores"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>clearOverallScores()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="371"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:371</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBestLapThisWeek"></a>
+                    <span class="name">
+                        <span ><b>getBestLapThisWeek</b></span>
+                        <a href="#getBestLapThisWeek"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBestLapThisWeek()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="314"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:314</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/Lap.html" target="_self" >Lap</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarClassOptions"></a>
+                    <span class="name">
+                        <span ><b>getCarClassOptions</b></span>
+                        <a href="#getCarClassOptions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarClassOptions()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="416"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:416</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarName"></a>
+                    <span class="name">
+                        <span ><b>getCarName</b></span>
+                        <a href="#getCarName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarName(carId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="186"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:186</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Default value</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>carId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+                                            <td>
+                                                    <code>this.sessions[0].car_id</code>
+                                            </td>
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarNameBySession"></a>
+                    <span class="name">
+                        <span ><b>getCarNameBySession</b></span>
+                        <a href="#getCarNameBySession"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarNameBySession(sessionId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="215"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:215</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>sessionId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCurrentTrainingProgress"></a>
+                    <span class="name">
+                        <span ><b>getCurrentTrainingProgress</b></span>
+                        <a href="#getCurrentTrainingProgress"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCurrentTrainingProgress()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="378"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:378</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/TrainingProgress.html" target="_self" >TrainingProgress</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getFavoriteGame"></a>
+                    <span class="name">
+                        <span ><b>getFavoriteGame</b></span>
+                        <a href="#getFavoriteGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getFavoriteGame(returnGameCount: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank">boolean</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="273"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:273</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Default value</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>returnGameCount</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+                                            <td>
+                                                    <code>true</code>
+                                            </td>
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameAbbreviation"></a>
+                    <span class="name">
+                        <span ><b>getGameAbbreviation</b></span>
+                        <a href="#getGameAbbreviation"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameAbbreviation(gameId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="180"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:180</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Default value</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>gameId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+                                            <td>
+                                                    <code>this.sessions[0].game_id</code>
+                                            </td>
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameNames"></a>
+                    <span class="name">
+                        <span ><b>getGameNames</b></span>
+                        <a href="#getGameNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="300"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:300</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getInstalledGames"></a>
+                    <span class="name">
+                        <span ><b>getInstalledGames</b></span>
+                        <a href="#getInstalledGames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getInstalledGames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="176"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:176</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Game.html" target="_self" >Game[]</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getPreferredCarClass"></a>
+                    <span class="name">
+                        <span ><b>getPreferredCarClass</b></span>
+                        <a href="#getPreferredCarClass"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getPreferredCarClass()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="429"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:429</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSelectedGameIdForTraining"></a>
+                    <span class="name">
+                        <span ><b>getSelectedGameIdForTraining</b></span>
+                        <a href="#getSelectedGameIdForTraining"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSelectedGameIdForTraining()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="411"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:411</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string | undefined</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionConditions"></a>
+                    <span class="name">
+                        <span ><b>getSessionConditions</b></span>
+                        <a href="#getSessionConditions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionConditions()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="236"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:236</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionLength"></a>
+                    <span class="name">
+                        <span ><b>getSessionLength</b></span>
+                        <a href="#getSessionLength"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionLength()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="230"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:230</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionTemperature"></a>
+                    <span class="name">
+                        <span ><b>getSessionTemperature</b></span>
+                        <a href="#getSessionTemperature"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionTemperature()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="240"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:240</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionTotalLapCount"></a>
+                    <span class="name">
+                        <span ><b>getSessionTotalLapCount</b></span>
+                        <a href="#getSessionTotalLapCount"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionTotalLapCount()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="222"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:222</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionType"></a>
+                    <span class="name">
+                        <span ><b>getSessionType</b></span>
+                        <a href="#getSessionType"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionType()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="226"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:226</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTotalGameTime"></a>
+                    <span class="name">
+                        <span ><b>getTotalGameTime</b></span>
+                        <a href="#getTotalGameTime"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTotalGameTime()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="262"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:262</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTotalLapCount"></a>
+                    <span class="name">
+                        <span ><b>getTotalLapCount</b></span>
+                        <a href="#getTotalLapCount"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTotalLapCount()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="248"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:248</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrackNameByLayout"></a>
+                    <span class="name">
+                        <span ><b>getTrackNameByLayout</b></span>
+                        <a href="#getTrackNameByLayout"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrackNameByLayout(layoutId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="190"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:190</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Default value</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>layoutId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+                                            <td>
+                                                    <code>this.sessions[0].layout_id</code>
+                                            </td>
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrackNameBySession"></a>
+                    <span class="name">
+                        <span ><b>getTrackNameBySession</b></span>
+                        <a href="#getTrackNameBySession"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrackNameBySession(sessionId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="202"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:202</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>sessionId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getValidLapCount"></a>
+                    <span class="name">
+                        <span ><b>getValidLapCount</b></span>
+                        <a href="#getValidLapCount"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getValidLapCount()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="255"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:255</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadDashboardData"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>loadDashboardData</b></span>
+                        <a href="#loadDashboardData"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>loadDashboardData&lt;T&gt;(dataName: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>, load: () => void)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="164"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:164</a></div>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td class="col-md-4">
+                            <b>Type parameters :</b>
+                            <ul class="type-parameters">
+                                    <li>T</li>
+                            </ul>
+                        </td>
+                    </tr>
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Loads the specified dashboard data, handling any errors that occur during the loading process.
+Loading the data with this method ensures that any errors are caught and logged,
+preventing the application from crashing.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Description</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>dataName</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                            <td>
+                                                    <p>The name of the data being loaded.</p>
+
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                                <td>load</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/function" target="_blank" >function</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                            <td>
+                                                    <p>A function that returns a promise resolving to the data array.</p>
+
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;T[]&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                <p>A promise resolving to the loaded data array, or an empty array if loading fails.</p>
+
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadInitialData"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>loadInitialData</b></span>
+                        <a href="#loadInitialData"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>loadInitialData()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="118"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:118</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnInit"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>ngOnInit</b></span>
+                        <a href="#ngOnInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>ngOnInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="96"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:96</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateOverallScores"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>updateOverallScores</b></span>
+                        <a href="#updateOverallScores"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>updateOverallScores()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="334"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:334</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedCarClass"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedCarClass</b></span>
+                        <a href="#updateSelectedCarClass"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedCarClass(selectedCarClass: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="407"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:407</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedCarClass</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedGameForGameStats"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedGameForGameStats</b></span>
+                        <a href="#updateSelectedGameForGameStats"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedGameForGameStats(selectedGameForStats: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="304"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:304</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedGameForStats</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedGameForTraining"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedGameForTraining</b></span>
+                        <a href="#updateSelectedGameForTraining"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedGameForTraining(selectedGameForTraining: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="309"
+                                    class="link-to-prism">src/app/pages/dashboard/dashboard.ts:309</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedGameForTraining</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="authService"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>authService</b></span>
+                        <a href="#authService"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(Auth)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="58" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:58</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="cars"></a>
+                    <span class="name">
+                        <span ><b>cars</b></span>
+                        <a href="#cars"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Car.html" target="_self" >Car[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="67" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:67</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="currentConsistencyScore"></a>
+                    <span class="name">
+                        <span ><b>currentConsistencyScore</b></span>
+                        <a href="#currentConsistencyScore"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>number | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="80" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:80</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="currentSkillScore"></a>
+                    <span class="name">
+                        <span ><b>currentSkillScore</b></span>
+                        <a href="#currentSkillScore"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>number | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="78" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:78</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="currentUser"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>currentUser</b></span>
+                        <a href="#currentUser"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>this.authService.currentUser</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="60" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:60</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="games"></a>
+                    <span class="name">
+                        <span ><b>games</b></span>
+                        <a href="#games"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Game.html" target="_self" >Game[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="66" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:66</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="previousConsistencyScore"></a>
+                    <span class="name">
+                        <span ><b>previousConsistencyScore</b></span>
+                        <a href="#previousConsistencyScore"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>number | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="81" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:81</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="previousSkillScore"></a>
+                    <span class="name">
+                        <span ><b>previousSkillScore</b></span>
+                        <a href="#previousSkillScore"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>number | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="79" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:79</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="scoresRequestId"></a>
+                    <span class="name">
+                        <span ><b>scoresRequestId</b></span>
+                        <a href="#scoresRequestId"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>0</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="82" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:82</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedCarClassForTraining"></a>
+                    <span class="name">
+                        <span ><b>selectedCarClassForTraining</b></span>
+                        <a href="#selectedCarClassForTraining"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="77" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:77</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedGameForStats"></a>
+                    <span class="name">
+                        <span ><b>selectedGameForStats</b></span>
+                        <a href="#selectedGameForStats"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="75" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:75</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedGameForTraining"></a>
+                    <span class="name">
+                        <span ><b>selectedGameForTraining</b></span>
+                        <a href="#selectedGameForTraining"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="76" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:76</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="sessions"></a>
+                    <span class="name">
+                        <span ><b>sessions</b></span>
+                        <a href="#sessions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Session.html" target="_self" >Session[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="70" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:70</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trackLayouts"></a>
+                    <span class="name">
+                        <span ><b>trackLayouts</b></span>
+                        <a href="#trackLayouts"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>TrackLayout[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="69" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:69</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="tracks"></a>
+                    <span class="name">
+                        <span ><b>tracks</b></span>
+                        <a href="#tracks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Track.html" target="_self" >Track[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="68" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:68</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trainingPlans"></a>
+                    <span class="name">
+                        <span ><b>trainingPlans</b></span>
+                        <a href="#trainingPlans"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Training.html" target="_self" >TrainingPlan[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="71" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:71</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trainingWeeks"></a>
+                    <span class="name">
+                        <span ><b>trainingWeeks</b></span>
+                        <a href="#trainingWeeks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Training.html" target="_self" >TrainingWeek[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="72" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:72</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="username"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>username</b></span>
+                        <a href="#username"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>computed(
+        () &#x3D;&gt;
+            this.currentUser()?.username ?? this.userService.getGuestUsername(),
+    )</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="61" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:61</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userService"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>userService</b></span>
+                        <a href="#userService"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(UserService)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="57" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:57</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="workouts"></a>
+                    <span class="name">
+                        <span ><b>workouts</b></span>
+                        <a href="#workouts"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/Workout.html" target="_self" >Workout[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="73" class="link-to-prism">src/app/pages/dashboard/dashboard.ts:73</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Component, computed, inject, OnInit } from &#x27;@angular/core&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { RouterLink } from &#x27;@angular/router&#x27;;
+import { Card } from &#x27;../../shared/elements/card/card&#x27;;
+import { GameCard } from &#x27;../../shared/elements/game-card/game-card&#x27;;
+import { Game } from &#x27;../../shared/interfaces/Game&#x27;;
+import { Session } from &#x27;../../shared/interfaces/Session&#x27;;
+import { Track } from &#x27;../../shared/interfaces/Track&#x27;;
+import { TrackLayout } from &#x27;../../shared/interfaces/TrackLayout&#x27;;
+import { Car } from &#x27;../../shared/interfaces/Car&#x27;;
+import { AppInitialization } from &#x27;../../shared/services/app-initialization&#x27;;
+import { Common } from &#x27;../../shared/services/common&#x27;;
+import { Game as GameService } from &#x27;../../shared/services/game&#x27;;
+import { Car as CarService } from &#x27;../../shared/services/car&#x27;;
+import { Track as TrackService } from &#x27;../../shared/services/track&#x27;;
+import { TrackLayout as TrackLayoutService } from &#x27;../../shared/services/track-layout&#x27;;
+import { Session as SessionService } from &#x27;../../shared/services/session&#x27;;
+import { Training as TrainingService } from &#x27;../../shared/services/training&#x27;;
+import { User as UserService } from &#x27;../../shared/services/user&#x27;;
+import { DataField } from &#x27;../../shared/elements/data-field/data-field&#x27;;
+import { DatePipe } from &#x27;@angular/common&#x27;;
+import { Selector } from &#x27;../../shared/elements/selector/selector&#x27;;
+import { Lap } from &#x27;../../shared/interfaces/Lap&#x27;;
+import { LapTimeFormatPipe } from &#x27;../../shared/pipes/lap-time-format-pipe&#x27;;
+import { StatCard } from &#x27;../../shared/elements/stat-card/stat-card&#x27;;
+import { TrainingPlan } from &#x27;../../shared/interfaces/TrainingPlan&#x27;;
+import { TrainingWeek } from &#x27;../../shared/interfaces/TrainingWeek&#x27;;
+import { Workout } from &#x27;../../shared/interfaces/Workout&#x27;;
+import { TrainingCard } from &#x27;../../shared/elements/training-card/training-card&#x27;;
+import { TrainingProgress } from &#x27;../../shared/interfaces/TrainingProgress&#x27;;
+import { UnitConversion } from &#x27;../../shared/services/unit-conversion&#x27;;
+import { UnitType } from &#x27;../../shared/types/UnitConversion&#x27;;
+import { OverallScores } from &#x27;../../shared/interfaces/OverallScores&#x27;;
+import { environment } from &#x27;../../../environments/environment&#x27;;
+import { Auth } from &#x27;../../shared/services/auth&#x27;;
+
+@Component({
+    selector: &#x27;app-dashboard&#x27;,
+    imports: [
+        MatIconModule,
+        MatButtonModule,
+        RouterLink,
+        Card,
+        GameCard,
+        DataField,
+        DatePipe,
+        Selector,
+        LapTimeFormatPipe,
+        StatCard,
+        TrainingCard,
+    ],
+    templateUrl: &#x27;./dashboard.html&#x27;,
+    styleUrl: &#x27;./dashboard.scss&#x27;,
+})
+export class Dashboard implements OnInit {
+    private readonly userService &#x3D; inject(UserService);
+    private readonly authService &#x3D; inject(Auth);
+
+    readonly currentUser &#x3D; this.authService.currentUser;
+    readonly username &#x3D; computed(
+        () &#x3D;&gt;
+            this.currentUser()?.username ?? this.userService.getGuestUsername(),
+    );
+
+    games: Game[] &#x3D; [];
+    cars: Car[] &#x3D; [];
+    tracks: Track[] &#x3D; [];
+    trackLayouts: TrackLayout[] &#x3D; [];
+    sessions: Session[] &#x3D; [];
+    trainingPlans: TrainingPlan[] &#x3D; [];
+    trainingWeeks: TrainingWeek[] &#x3D; [];
+    workouts: Workout[] &#x3D; [];
+
+    selectedGameForStats: string &#x3D; &#x27;&#x27;;
+    selectedGameForTraining: string &#x3D; &#x27;&#x27;;
+    selectedCarClassForTraining: string &#x3D; &#x27;&#x27;;
+    currentSkillScore: number | null &#x3D; null;
+    previousSkillScore: number | null &#x3D; null;
+    currentConsistencyScore: number | null &#x3D; null;
+    previousConsistencyScore: number | null &#x3D; null;
+    scoresRequestId: number &#x3D; 0;
+
+    constructor(
+        private commonService: Common,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+        private sessionService: SessionService,
+        private trainingService: TrainingService,
+        private unitConversionService: UnitConversion,
+        private appInitialization: AppInitialization,
+    ) {}
+
+    async ngOnInit(): Promise&lt;void&gt; {
+        try {
+            // wait for the application to finish its startup process before loading the dashboard
+            await this.appInitialization.waitForStartup();
+            this.appInitialization.setStatus(&#x27;Loading Dashboard…&#x27;);
+
+            // load the initial data required for the dashboard
+            await this.loadInitialData();
+            this.selectedGameForStats &#x3D; this.getFavoriteGame(false);
+            this.selectedGameForTraining &#x3D; this.getFavoriteGame(false);
+            this.selectedCarClassForTraining &#x3D; this.getPreferredCarClass();
+
+            // update the overall scores based on the loaded data
+            await this.updateOverallScores();
+        } catch (error) {
+            console.error(&#x27;Failed to initialize Dashboard:&#x27;, error);
+        } finally {
+            // mark the application loading as finished
+            this.appInitialization.finishLoading();
+        }
+    }
+
+    async loadInitialData(): Promise&lt;void&gt; {
+        [
+            this.games,
+            this.cars,
+            this.tracks,
+            this.trackLayouts,
+            this.sessions,
+            this.trainingPlans,
+            this.trainingWeeks,
+            this.workouts,
+        ] &#x3D; await Promise.all([
+            this.loadDashboardData(&#x27;games&#x27;, () &#x3D;&gt;
+                this.gameService.getAllGames(),
+            ),
+            this.loadDashboardData(&#x27;cars&#x27;, () &#x3D;&gt; this.carService.getAllCars()),
+            this.loadDashboardData(&#x27;tracks&#x27;, () &#x3D;&gt;
+                this.trackService.getAllTracks(),
+            ),
+            this.loadDashboardData(&#x27;track layouts&#x27;, () &#x3D;&gt;
+                this.trackLayoutService.getAllTrackLayouts(),
+            ),
+            this.loadDashboardData(&#x27;sessions&#x27;, () &#x3D;&gt;
+                this.sessionService.getAllSessions(),
+            ),
+            this.loadDashboardData(&#x27;training plans&#x27;, () &#x3D;&gt;
+                this.trainingService.getAllTrainingPlans(),
+            ),
+            this.loadDashboardData(&#x27;training weeks&#x27;, () &#x3D;&gt;
+                this.trainingService.getAllTrainingWeeks(),
+            ),
+            this.loadDashboardData(&#x27;workouts&#x27;, () &#x3D;&gt;
+                this.trainingService.getAllWorkouts(),
+            ),
+        ]);
+
+        this.sessions.sort((a, b) &#x3D;&gt; (a.ended_at &lt; b.ended_at ? 1 : -1));
+    }
+
+    /**
+     * Loads the specified dashboard data, handling any errors that occur during the loading process.
+     * Loading the data with this method ensures that any errors are caught and logged,
+     * preventing the application from crashing.
+     * @param dataName The name of the data being loaded.
+     * @param load A function that returns a promise resolving to the data array.
+     * @returns A promise resolving to the loaded data array, or an empty array if loading fails.
+     */
+    async loadDashboardData&lt;T&gt;(
+        dataName: string,
+        load: () &#x3D;&gt; Promise&lt;T[]&gt;,
+    ): Promise&lt;T[]&gt; {
+        try {
+            return await load();
+        } catch (error) {
+            console.error(&#x60;Failed to load Dashboard ${dataName}:&#x60;, error);
+            return [];
+        }
+    }
+
+    getInstalledGames(): Game[] {
+        return this.games.filter((g) &#x3D;&gt; g.location);
+    }
+
+    getGameAbbreviation(gameId: string &#x3D; this.sessions[0].game_id): string {
+        return (
+            this.games.find((g) &#x3D;&gt; g.id &#x3D;&#x3D;&#x3D; gameId)?.abbreviation || &#x27;Unknown&#x27;
+        );
+    }
+
+    getCarName(carId: string &#x3D; this.sessions[0].car_id): string {
+        return this.cars.find((c) &#x3D;&gt; c.id &#x3D;&#x3D;&#x3D; carId)?.name || &#x27;Unknown&#x27;;
+    }
+
+    getTrackNameByLayout(
+        layoutId: string &#x3D; this.sessions[0].layout_id,
+    ): string {
+        const trackLayout &#x3D; this.trackLayouts.find((t) &#x3D;&gt; t.id &#x3D;&#x3D;&#x3D; layoutId);
+        const track &#x3D; this.tracks.find((t) &#x3D;&gt; t.id &#x3D;&#x3D;&#x3D; trackLayout?.track_id);
+
+        if (!track || !trackLayout) {
+            return &#x27;Unknown&#x27;;
+        }
+        return track.name;
+    }
+
+    getTrackNameBySession(sessionId: string): string {
+        const session &#x3D; this.sessions.find((s) &#x3D;&gt; s.id &#x3D;&#x3D;&#x3D; sessionId);
+        const trackLayout &#x3D; this.trackLayouts.find(
+            (t) &#x3D;&gt; t.id &#x3D;&#x3D;&#x3D; session?.layout_id,
+        );
+        const track &#x3D; this.tracks.find((t) &#x3D;&gt; t.id &#x3D;&#x3D;&#x3D; trackLayout?.track_id);
+
+        if (!session || !track || !trackLayout) {
+            return &#x27;Unknown&#x27;;
+        }
+        return track.name;
+    }
+
+    getCarNameBySession(sessionId: string): string {
+        const session &#x3D; this.sessions.find((s) &#x3D;&gt; s.id &#x3D;&#x3D;&#x3D; sessionId);
+        return (
+            this.cars.find((c) &#x3D;&gt; c.id &#x3D;&#x3D;&#x3D; session?.car_id)?.name || &#x27;Unknown&#x27;
+        );
+    }
+
+    getSessionTotalLapCount(): number {
+        return this.sessions[0].laps.length;
+    }
+
+    getSessionType(): string {
+        return this.sessions[0].session_type;
+    }
+
+    getSessionLength(): string {
+        return this.commonService.formatMsToHoursMinutesAndSeconds(
+            this.sessions[0].length,
+        );
+    }
+
+    getSessionConditions(): string {
+        return this.sessions[0].conditions;
+    }
+
+    getSessionTemperature(): string {
+        const temperature &#x3D; this.unitConversionService.convert(
+            this.sessions[0].average_temperature,
+            UnitType.TEMPERATURE,
+        );
+        return &#x60;${temperature.value.toFixed(1)}${temperature.unit}&#x60;;
+    }
+
+    getTotalLapCount(): number {
+        return this.sessions.reduce(
+            (sum, session) &#x3D;&gt; sum + session.laps.length,
+            0,
+        );
+    }
+
+    getValidLapCount(): number {
+        return this.sessions.reduce((sum, session) &#x3D;&gt; {
+            const validLaps &#x3D; session.laps.filter((l) &#x3D;&gt; l.is_valid).length;
+            return sum + validLaps;
+        }, 0);
+    }
+
+    getTotalGameTime(): string {
+        const fullGameTime &#x3D; this.sessions.reduce(
+            (sum, session) &#x3D;&gt; sum + session.length,
+            0,
+        );
+        return this.commonService.formatMsToHoursMinutesAndSeconds(
+            fullGameTime,
+            false,
+        );
+    }
+
+    getFavoriteGame(returnGameCount: boolean &#x3D; true): string {
+        const gameCount &#x3D; this.sessions.reduce(
+            (map: Map&lt;string, number&gt;, session) &#x3D;&gt; {
+                const gameId &#x3D; session.game_id;
+                if (gameId) {
+                    map.set(gameId, (map.get(gameId) || 0) + 1);
+                }
+                return map;
+            },
+            new Map&lt;string, number&gt;(),
+        );
+
+        if (gameCount.size &#x3D;&#x3D;&#x3D; 0) {
+            return &#x27;-&#x27;;
+        }
+
+        const gameId &#x3D; Array.from(gameCount.entries()).reduce((a, b) &#x3D;&gt;
+            b[1] &gt; a[1] ? b : a,
+        )[0];
+
+        if (returnGameCount) {
+            return &#x60;${this.getGameAbbreviation(gameId)} (${gameCount.get(gameId)} Sessions)&#x60;;
+        }
+
+        return this.games.find((g) &#x3D;&gt; g.id &#x3D;&#x3D;&#x3D; gameId)?.name || &#x27;Unknown&#x27;;
+    }
+
+    getGameNames(): string[] {
+        return this.games.map((g) &#x3D;&gt; g.name).sort((a, b) &#x3D;&gt; (a &lt;&#x3D; b ? -1 : 1));
+    }
+
+    updateSelectedGameForGameStats(selectedGameForStats: string): void {
+        this.selectedGameForStats &#x3D; selectedGameForStats;
+        void this.updateOverallScores();
+    }
+
+    updateSelectedGameForTraining(selectedGameForTraining: string): void {
+        this.selectedGameForTraining &#x3D; selectedGameForTraining;
+        this.selectedCarClassForTraining &#x3D; this.getPreferredCarClass();
+    }
+
+    getBestLapThisWeek(): Lap {
+        const oneWeekAgo &#x3D; new Date();
+        oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+        const selectedGameId &#x3D; this.games.find(
+            (g) &#x3D;&gt; g.name &#x3D;&#x3D;&#x3D; this.selectedGameForStats,
+        )?.id;
+
+        const laps: Lap[] &#x3D; this.sessions
+            .filter(
+                (s) &#x3D;&gt;
+                    s.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                    s.ended_at &amp;&amp;
+                    new Date(s.ended_at) &gt;&#x3D; oneWeekAgo,
+            )
+            .flatMap((s) &#x3D;&gt; s.laps || []);
+
+        return laps.sort((a, b) &#x3D;&gt; a.lap_time - b.lap_time)[0];
+    }
+
+    async updateOverallScores(): Promise&lt;void&gt; {
+        const requestId &#x3D; ++this.scoresRequestId;
+        const selectedGameId &#x3D; this.games.find(
+            (game) &#x3D;&gt; game.name &#x3D;&#x3D;&#x3D; this.selectedGameForStats,
+        )?.id;
+
+        this.clearOverallScores();
+
+        if (!selectedGameId) {
+            return;
+        }
+
+        let scores: OverallScores;
+        try {
+            scores &#x3D;
+                await this.trainingService.getOverallScores(selectedGameId);
+        } catch (error) {
+            // ensure that the error corresponds to the latest request,
+            // and only log the error if the requestId matches the current scoresRequestId
+            if (requestId &#x3D;&#x3D;&#x3D; this.scoresRequestId) {
+                console.error(&#x27;Failed to load overall scores:&#x27;, error);
+            }
+            return;
+        }
+
+        // ensure that the scores correspond to the latest request,
+        // and only update the scores if the requestId matches the current scoresRequestId
+        if (requestId !&#x3D;&#x3D; this.scoresRequestId) {
+            return;
+        }
+
+        this.currentSkillScore &#x3D; scores.current_skill_score;
+        this.previousSkillScore &#x3D; scores.previous_skill_score;
+        this.currentConsistencyScore &#x3D; scores.current_consistency_score;
+        this.previousConsistencyScore &#x3D; scores.previous_consistency_score;
+    }
+
+    clearOverallScores(): void {
+        this.currentSkillScore &#x3D; null;
+        this.previousSkillScore &#x3D; null;
+        this.currentConsistencyScore &#x3D; null;
+        this.previousConsistencyScore &#x3D; null;
+    }
+
+    getCurrentTrainingProgress(): TrainingProgress {
+        const selectedGameId &#x3D; this.getSelectedGameIdForTraining();
+
+        const trainingPlan: TrainingPlan &#x3D; this.trainingPlans.find(
+            (p) &#x3D;&gt;
+                p.game_id &#x3D;&#x3D;&#x3D; selectedGameId &amp;&amp;
+                p.car_class &#x3D;&#x3D;&#x3D; this.selectedCarClassForTraining &amp;&amp;
+                (p.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27; || p.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27;),
+        )!;
+
+        const planWeeks &#x3D; this.trainingWeeks
+            .filter((w) &#x3D;&gt; w.training_id &#x3D;&#x3D;&#x3D; trainingPlan?.id)
+            .sort((left, right) &#x3D;&gt; left.week_number - right.week_number);
+
+        const currentWeek: TrainingWeek &#x3D;
+            planWeeks.find((w) &#x3D;&gt; w.status &#x3D;&#x3D;&#x3D; &#x27;in progress&#x27;) ||
+            planWeeks.find((w) &#x3D;&gt; w.status &#x3D;&#x3D;&#x3D; &#x27;not started&#x27;)!;
+
+        const workouts: Workout[] &#x3D; this.workouts
+            .filter((w) &#x3D;&gt; w.training_week_id &#x3D;&#x3D;&#x3D; currentWeek?.id)
+            .sort((left, right) &#x3D;&gt; left.order_number - right.order_number);
+
+        return {
+            training_plan: trainingPlan,
+            training_week: currentWeek,
+            workouts: workouts,
+        };
+    }
+
+    updateSelectedCarClass(selectedCarClass: string): void {
+        this.selectedCarClassForTraining &#x3D; selectedCarClass;
+    }
+
+    getSelectedGameIdForTraining(): string | undefined {
+        return this.games.find((g) &#x3D;&gt; g.name &#x3D;&#x3D;&#x3D; this.selectedGameForTraining)
+            ?.id;
+    }
+
+    getCarClassOptions(): string[] {
+        const abbreviation &#x3D; this.games.find(
+            (g) &#x3D;&gt; g.name &#x3D;&#x3D;&#x3D; this.selectedGameForTraining,
+        )?.abbreviation;
+
+        if (!abbreviation) {
+            return [];
+        }
+
+        const carClasses &#x3D; environment.carClasses as Record&lt;string, string[]&gt;;
+        return carClasses[abbreviation] || [];
+    }
+
+    getPreferredCarClass(): string {
+        const options &#x3D; this.getCarClassOptions();
+        const selectedGameId &#x3D; this.getSelectedGameIdForTraining();
+
+        if (!selectedGameId || options.length &#x3D;&#x3D;&#x3D; 0) {
+            return &#x27;-&#x27;;
+        }
+
+        const classesByCarId &#x3D; new Map(
+            this.cars.map((car) &#x3D;&gt; [car.id, car.class]),
+        );
+        const sessionCounts &#x3D; new Map(options.map((option) &#x3D;&gt; [option, 0]));
+
+        // count the number of sessions for each car class for the selected game
+        for (const session of this.sessions) {
+            if (session.game_id !&#x3D;&#x3D; selectedGameId) {
+                continue;
+            }
+
+            const carClass &#x3D; classesByCarId.get(session.car_id);
+            if (carClass &amp;&amp; sessionCounts.has(carClass)) {
+                sessionCounts.set(
+                    carClass,
+                    (sessionCounts.get(carClass) || 0) + 1,
+                );
+            }
+        }
+
+        // find the car class with the highest session count, or
+        // return the first option if all counts are zero
+        return options.reduce((preferred, option) &#x3D;&gt;
+            (sessionCounts.get(option) || 0) &gt;
+            (sessionCounts.get(preferred) || 0)
+                ? option
+                : preferred,
+        );
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;section id&#x3D;&quot;heading&quot;&gt;
+    &lt;div&gt;
+        &lt;h1 class&#x3D;&quot;font-h1&quot;&gt;Dashboard&lt;/h1&gt;
+        &lt;p class&#x3D;&quot;font-main text-secondary&quot;&gt;Welcome back, {{ username() }}&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;button id&#x3D;&quot;start-session-button&quot; mat-button routerLink&#x3D;&quot;/live-session&quot;&gt;
+        &lt;mat-icon&gt;play_arrow&lt;/mat-icon&gt;Start Live Session
+    &lt;/button&gt;
+&lt;/section&gt;
+
+&lt;section class&#x3D;&quot;grid-6-cols&quot;&gt;
+    &lt;app-card class&#x3D;&quot;grid-col-6&quot;&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports_esports&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Installed Games&lt;/h2&gt;
+        &lt;/ng-container&gt;
+
+        @if (getInstalledGames().length &#x3D;&#x3D;&#x3D; 0) {
+            &lt;p class&#x3D;&quot;font-small margin-0 margin-top-20&quot;&gt;No games installed.&lt;/p&gt;
+        }
+
+        &lt;div id&#x3D;&quot;installed-games&quot; class&#x3D;&quot;grid-6-cols&quot;&gt;
+            @for (game of getInstalledGames(); track $index) {
+                &lt;app-game-card class&#x3D;&quot;grid-col-1&quot; [game]&#x3D;&quot;game&quot;&gt;&lt;/app-game-card&gt;
+            }
+        &lt;/div&gt;
+    &lt;/app-card&gt;
+
+    &lt;app-card class&#x3D;&quot;grid-col-4&quot;&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;calendar_today&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Last Session Summary&lt;/h2&gt;
+            @if (sessions.length &gt; 0) {
+                &lt;p class&#x3D;&quot;font-small text-no-margin text-secondary&quot;&gt;{{ sessions[0].started_at | date: &#x27;d MMMM y HH:mm&#x27; }}&lt;/p&gt;
+            }
+        &lt;/ng-container&gt;
+
+        @if (sessions.length &gt; 0) {
+            &lt;div id&#x3D;&quot;summary-data&quot; class&#x3D;&quot;grid-4-cols&quot;&gt;
+                &lt;app-data-field titleIcon&#x3D;&quot;sports_esports&quot; titleText&#x3D;&quot;Game&quot; [dataText]&#x3D;&quot;getGameAbbreviation()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;location_on&quot; titleText&#x3D;&quot;Track&quot; [dataText]&#x3D;&quot;getTrackNameByLayout()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;directions_car&quot; titleText&#x3D;&quot;Car&quot; [dataText]&#x3D;&quot;getCarName()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;repeat&quot; titleText&#x3D;&quot;Total Laps&quot; [dataText]&#x3D;&quot;getSessionTotalLapCount().toString()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;flag&quot; titleText&#x3D;&quot;Session Type&quot; [dataText]&#x3D;&quot;getSessionType()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;schedule&quot; titleText&#x3D;&quot;Session Length&quot; [dataText]&#x3D;&quot;getSessionLength()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;wb_sunny&quot; titleText&#x3D;&quot;Conditions&quot; [dataText]&#x3D;&quot;getSessionConditions()&quot;&gt;&lt;/app-data-field&gt;
+
+                &lt;app-data-field titleIcon&#x3D;&quot;thermostat&quot; titleText&#x3D;&quot;Temperature&quot; [dataText]&#x3D;&quot;getSessionTemperature()&quot;&gt;&lt;/app-data-field&gt;
+            &lt;/div&gt;
+        } @else {
+            &lt;p class&#x3D;&quot;font-small margin-0 margin-top-20 text-secondary&quot;&gt;No session recorded yet&lt;/p&gt;
+        }
+    &lt;/app-card&gt;
+
+    &lt;app-card class&#x3D;&quot;grid-col-2&quot;&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;trending_up&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Quick Stats&lt;/h2&gt;
+            &lt;p class&#x3D;&quot;font-small text-no-margin text-secondary&quot;&gt;Last 7 days&lt;/p&gt;
+        &lt;/ng-container&gt;
+
+        &lt;div id&#x3D;&quot;quick-stats-data&quot; class&#x3D;&quot;grid-3-cols&quot;&gt;
+            &lt;app-data-field titleIcon&#x3D;&quot;flag&quot; titleText&#x3D;&quot;Sessions&quot; [dataText]&#x3D;&quot;sessions.length.toString()&quot;&gt;&lt;/app-data-field&gt;
+
+            &lt;app-data-field titleIcon&#x3D;&quot;repeat&quot; titleText&#x3D;&quot;Total Laps&quot; [dataText]&#x3D;&quot;getTotalLapCount().toString()&quot;&gt;&lt;/app-data-field&gt;
+
+            &lt;app-data-field titleIcon&#x3D;&quot;check&quot; titleText&#x3D;&quot;Valid Laps&quot; [dataText]&#x3D;&quot;getValidLapCount().toString()&quot;&gt;&lt;/app-data-field&gt;
+
+            &lt;app-data-field titleIcon&#x3D;&quot;schedule&quot; titleText&#x3D;&quot;Game Time&quot; [dataText]&#x3D;&quot;getTotalGameTime()&quot;&gt;&lt;/app-data-field&gt;
+
+            &lt;app-data-field class&#x3D;&quot;grid-col-2&quot; titleIcon&#x3D;&quot;favorite&quot; titleText&#x3D;&quot;Favorite Game&quot; [dataText]&#x3D;&quot;getFavoriteGame()&quot;&gt;&lt;/app-data-field&gt;
+        &lt;/div&gt;
+    &lt;/app-card&gt;
+
+    &lt;app-card class&#x3D;&quot;grid-col-3&quot;&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;query_stats&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Game Stats&lt;/h2&gt;
+        &lt;/ng-container&gt;
+
+        &lt;app-selector
+            [options]&#x3D;&quot;getGameNames()&quot;
+            [selectedOption]&#x3D;&quot;selectedGameForStats&quot;
+            (selectedChange)&#x3D;&quot;updateSelectedGameForGameStats($event)&quot;
+        &gt;&lt;/app-selector&gt;
+
+        &lt;div class&#x3D;&quot;grid-6-cols&quot;&gt;
+            &lt;app-card id&#x3D;&quot;best-laps&quot; class&#x3D;&quot;grid-col-4&quot; customClassList&#x3D;&quot;bg-3&quot;&gt;
+                &lt;ng-container card-header&gt;
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot; style&#x3D;&quot;scale: 1;&quot;&gt;schedule&lt;/mat-icon&gt;
+                    &lt;h2 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;Best Lap This Week&lt;/h2&gt;
+                &lt;/ng-container&gt;
+
+                @if (getBestLapThisWeek(); as bestLap) {
+                    &lt;div class&#x3D;&quot;grid-4-cols lap-data-row&quot;&gt;
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;Lap Time&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-h2 text-no-margin text-normal text-accent&quot;&gt;{{ bestLap.lap_time | lapTimeFormat }}&lt;/span&gt;
+                        &lt;/div&gt;
+
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;S1&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-main text-no-margin text-normal&quot;&gt;{{ bestLap.sector1_time | lapTimeFormat }}&lt;/span&gt;
+                        &lt;/div&gt;
+
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;S2&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-main text-no-margin text-normal&quot;&gt;{{ bestLap.sector2_time | lapTimeFormat }}&lt;/span&gt;
+                        &lt;/div&gt;
+
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;S3&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-main text-no-margin text-normal&quot;&gt;{{ bestLap.sector3_time | lapTimeFormat }}&lt;/span&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                    &lt;hr /&gt;
+                    &lt;div class&#x3D;&quot;grid-2-cols lap-data-row&quot;&gt;
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;Track&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-small text-no-margin text-normal&quot;&gt;{{ getTrackNameBySession(bestLap.session_id) }}&lt;/span&gt;
+                        &lt;/div&gt;
+
+                        &lt;div class&#x3D;&quot;lap-data&quot;&gt;
+                            &lt;h3 class&#x3D;&quot;font-small text-no-margin text-normal text-secondary&quot;&gt;Car&lt;/h3&gt;
+                            &lt;span class&#x3D;&quot;font-small text-no-margin text-normal&quot;&gt;{{ getCarNameBySession(bestLap.session_id) }}&lt;/span&gt;
+                        &lt;/div&gt;
+                    &lt;/div&gt;
+                } @else {
+                    &lt;p class&#x3D;&quot;font-small&quot;&gt;No laps completed this week.&lt;/p&gt;
+                }
+            &lt;/app-card&gt;
+            &lt;div id&#x3D;&quot;stat-cards&quot; class&#x3D;&quot;grid-col-2&quot;&gt;
+                &lt;app-stat-card
+                    titleIcon&#x3D;&quot;workspace_premium&quot;
+                    titleText&#x3D;&quot;Skill Score&quot;
+                    [statValue]&#x3D;&quot;currentSkillScore&quot;
+                    [previousStatValue]&#x3D;&quot;previousSkillScore&quot;
+                &gt;&lt;/app-stat-card&gt;
+                &lt;app-stat-card
+                    titleIcon&#x3D;&quot;stacked_line_chart&quot;
+                    titleText&#x3D;&quot;Consistency&quot;
+                    [statValue]&#x3D;&quot;currentConsistencyScore&quot;
+                    statUnit&#x3D;&quot;%&quot;
+                    [previousStatValue]&#x3D;&quot;previousConsistencyScore&quot;
+                &gt;&lt;/app-stat-card&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/app-card&gt;
+
+    &lt;app-card class&#x3D;&quot;grid-col-3&quot;&gt;
+        &lt;ng-container card-header&gt;
+            &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports&lt;/mat-icon&gt;
+            &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Training Progress&lt;/h2&gt;
+
+            &lt;div id&#x3D;&quot;selectors&quot;&gt;
+            &lt;div class&#x3D;&quot;selector-control&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports_esports&lt;/mat-icon&gt;
+                &lt;app-selector
+                    [options]&#x3D;&quot;getGameNames()&quot;
+                    [selectedOption]&#x3D;&quot;selectedGameForTraining || &#x27;Game&#x27;&quot;
+                    (selectedChange)&#x3D;&quot;updateSelectedGameForTraining($event)&quot;
+                &gt;&lt;/app-selector&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;selector-control&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;directions_car&lt;/mat-icon&gt;
+                &lt;app-selector
+                    [options]&#x3D;&quot;getCarClassOptions()&quot;
+                    [selectedOption]&#x3D;&quot;selectedCarClassForTraining || &#x27;Car class&#x27;&quot;
+                    (selectedChange)&#x3D;&quot;updateSelectedCarClass($event)&quot;
+                &gt;&lt;/app-selector&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;/ng-container&gt;
+
+
+
+        &lt;app-training-card [trainingProgress]&#x3D;&quot;getCurrentTrainingProgress()&quot;&gt;&lt;/app-training-card&gt;
+    &lt;/app-card&gt;
+&lt;/section&gt;
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./dashboard.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #start-session-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+#installed-games {
+    grid-auto-flow: column;
+    overflow-x: auto;
+}
+
+#summary-data, #quick-stats-data {
+    margin-top: style-definitions.$card-padding;
+}
+
+#best-laps {
+    .lap-data-row {
+        margin-top: calc(2 * style-definitions.$data-row-gap);
+    }
+
+    .lap-data {
+        display: flex;
+        flex-direction: column;
+        row-gap: style-definitions.$data-row-gap;
+    }
+
+    hr {
+        margin: calc(2 * style-definitions.$data-row-gap) 0;
+        border-color: style-definitions.$light-gray;
+    }
+}
+
+#stat-cards {
+    display: flex;
+    flex-direction: column;
+    margin-top: style-definitions.$small-card-padding;
+    row-gap: calc(style-definitions.$card-padding / 2);
+}
+
+#selectors {
+    display: flex;
+    column-gap: style-definitions.$small-card-padding;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex: 1;
+
+    .selector-control {
+        display: flex;
+        align-items: center;
+        column-gap: calc(style-definitions.$small-card-padding / 2);
+
+        mat-icon {
+            padding-top: style-definitions.$selector-padding;
+            color: style-definitions.$main-color;
+        }
+
+        app-selector {
+            width: calc(style-definitions.$selector-base-width * 4 / 7);
+        }
+
+        &amp;:nth-of-type(2) app-selector {
+            width: calc(style-definitions.$selector-base-width / 5);
+        }
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><section id="heading">    <div>        <h1 class="font-h1">Dashboard</h1>        <p class="font-main text-secondary">Welcome back, {{ username() }}</p>    </div>    <button id="start-session-button" mat-button routerLink="/live-session">        <mat-icon>play_arrow</mat-icon>Start Live Session    </button></section><section class="grid-6-cols">    <app-card class="grid-col-6">        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>            <h2 class="font-main text-no-margin">Installed Games</h2>        </ng-container>        @if (getInstalledGames().length === 0) {            <p class="font-small margin-0 margin-top-20">No games installed.</p>        }        <div id="installed-games" class="grid-6-cols">            @for (game of getInstalledGames(); track $index) {                <app-game-card class="grid-col-1" [game]="game"></app-game-card>            }        </div>    </app-card>    <app-card class="grid-col-4">        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">calendar_today</mat-icon>            <h2 class="font-main text-no-margin">Last Session Summary</h2>            @if (sessions.length > 0) {                <p class="font-small text-no-margin text-secondary">{{ sessions[0].started_at | date: \'d MMMM y HH:mm\' }}</p>            }        </ng-container>        @if (sessions.length > 0) {            <div id="summary-data" class="grid-4-cols">                <app-data-field titleIcon="sports_esports" titleText="Game" [dataText]="getGameAbbreviation()"></app-data-field>                <app-data-field titleIcon="location_on" titleText="Track" [dataText]="getTrackNameByLayout()"></app-data-field>                <app-data-field titleIcon="directions_car" titleText="Car" [dataText]="getCarName()"></app-data-field>                <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getSessionTotalLapCount().toString()"></app-data-field>                <app-data-field titleIcon="flag" titleText="Session Type" [dataText]="getSessionType()"></app-data-field>                <app-data-field titleIcon="schedule" titleText="Session Length" [dataText]="getSessionLength()"></app-data-field>                <app-data-field titleIcon="wb_sunny" titleText="Conditions" [dataText]="getSessionConditions()"></app-data-field>                <app-data-field titleIcon="thermostat" titleText="Temperature" [dataText]="getSessionTemperature()"></app-data-field>            </div>        } @else {            <p class="font-small margin-0 margin-top-20 text-secondary">No session recorded yet</p>        }    </app-card>    <app-card class="grid-col-2">        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">trending_up</mat-icon>            <h2 class="font-main text-no-margin">Quick Stats</h2>            <p class="font-small text-no-margin text-secondary">Last 7 days</p>        </ng-container>        <div id="quick-stats-data" class="grid-3-cols">            <app-data-field titleIcon="flag" titleText="Sessions" [dataText]="sessions.length.toString()"></app-data-field>            <app-data-field titleIcon="repeat" titleText="Total Laps" [dataText]="getTotalLapCount().toString()"></app-data-field>            <app-data-field titleIcon="check" titleText="Valid Laps" [dataText]="getValidLapCount().toString()"></app-data-field>            <app-data-field titleIcon="schedule" titleText="Game Time" [dataText]="getTotalGameTime()"></app-data-field>            <app-data-field class="grid-col-2" titleIcon="favorite" titleText="Favorite Game" [dataText]="getFavoriteGame()"></app-data-field>        </div>    </app-card>    <app-card class="grid-col-3">        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">query_stats</mat-icon>            <h2 class="font-main text-no-margin">Game Stats</h2>        </ng-container>        <app-selector            [options]="getGameNames()"            [selectedOption]="selectedGameForStats"            (selectedChange)="updateSelectedGameForGameStats($event)"        ></app-selector>        <div class="grid-6-cols">            <app-card id="best-laps" class="grid-col-4" customClassList="bg-3">                <ng-container card-header>                    <mat-icon fontSet="material-icons-outlined" style="scale: 1;">schedule</mat-icon>                    <h2 class="font-small text-no-margin text-normal text-secondary">Best Lap This Week</h2>                </ng-container>                @if (getBestLapThisWeek(); as bestLap) {                    <div class="grid-4-cols lap-data-row">                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">Lap Time</h3>                            <span class="font-h2 text-no-margin text-normal text-accent">{{ bestLap.lap_time | lapTimeFormat }}</span>                        </div>                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">S1</h3>                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector1_time | lapTimeFormat }}</span>                        </div>                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">S2</h3>                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector2_time | lapTimeFormat }}</span>                        </div>                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">S3</h3>                            <span class="font-main text-no-margin text-normal">{{ bestLap.sector3_time | lapTimeFormat }}</span>                        </div>                    </div>                    <hr />                    <div class="grid-2-cols lap-data-row">                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">Track</h3>                            <span class="font-small text-no-margin text-normal">{{ getTrackNameBySession(bestLap.session_id) }}</span>                        </div>                        <div class="lap-data">                            <h3 class="font-small text-no-margin text-normal text-secondary">Car</h3>                            <span class="font-small text-no-margin text-normal">{{ getCarNameBySession(bestLap.session_id) }}</span>                        </div>                    </div>                } @else {                    <p class="font-small">No laps completed this week.</p>                }            </app-card>            <div id="stat-cards" class="grid-col-2">                <app-stat-card                    titleIcon="workspace_premium"                    titleText="Skill Score"                    [statValue]="currentSkillScore"                    [previousStatValue]="previousSkillScore"                ></app-stat-card>                <app-stat-card                    titleIcon="stacked_line_chart"                    titleText="Consistency"                    [statValue]="currentConsistencyScore"                    statUnit="%"                    [previousStatValue]="previousConsistencyScore"                ></app-stat-card>            </div>        </div>    </app-card>    <app-card class="grid-col-3">        <ng-container card-header>            <mat-icon fontSet="material-icons-outlined">sports</mat-icon>            <h2 class="font-main text-no-margin">Training Progress</h2>            <div id="selectors">            <div class="selector-control">                <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>                <app-selector                    [options]="getGameNames()"                    [selectedOption]="selectedGameForTraining || \'Game\'"                    (selectedChange)="updateSelectedGameForTraining($event)"                ></app-selector>            </div>            <div class="selector-control">                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>                <app-selector                    [options]="getCarClassOptions()"                    [selectedOption]="selectedCarClassForTraining || \'Car class\'"                    (selectedChange)="updateSelectedCarClass($event)"                ></app-selector>            </div>        </div>        </ng-container>        <app-training-card [trainingProgress]="getCurrentTrainingProgress()"></app-training-card>    </app-card></section></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'Dashboard'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'Dashboard.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

@@ -1,0 +1,2499 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  AiChatPanel</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/ai-chat-panel/ai-chat-panel.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+    <p class="comment">
+        <h3>Implements</h3>
+    </p>
+    <p class="comment">
+                    <code><a href="https://angular.dev/api/core/AfterViewInit" target="_blank" >AfterViewInit</a></code>
+    </p>
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">host</td>
+                <td class="col-md-9"><code>{<br>}</code></td>
+            </tr>
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-ai-chat-panel</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatProgressSpinnerModule</code>
+</div>
+                        <div>    <code>MatSlideToggleModule</code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./ai-chat-panel.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./ai-chat-panel.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./ai-chat-panel.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="../components/AppComponent.html" target="_self" >AppComponent</a></code>
+                                </li>
+                        </ul>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatProgressSpinnerModule</code>
+                                </li>
+                                <li>
+                                        <code>MatSlideToggleModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/AfterViewInit" target="_blank" >AfterViewInit</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Optional</span>
+                                <a href="#activeResize" >activeResize</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#chat" >chat</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#hostElement" >hostElement</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#injector" >injector</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#isResizing" >isResizing</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#maximumPanelWidth" >maximumPanelWidth</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier"></span>
+                                    <span class="modifier">Optional</span>
+                                <a href="#messageInput" >messageInput</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier"></span>
+                                    <span class="modifier">Optional</span>
+                                <a href="#messageLog" >messageLog</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#minimumPanelWidth" >minimumPanelWidth</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#panelWidth" >panelWidth</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#availablePanelWidth" >availablePanelWidth</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#clampPanelWidth" >clampPanelWidth</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#clear" >clear</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#constrainPanelWidth" >constrainPanelWidth</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#finishResize" >finishResize</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Private</span>
+                                <a href="#focusMessageInput" >focusMessageInput</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#ngAfterViewInit" >ngAfterViewInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#onComposerKeydown" >onComposerKeydown</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#onInput" >onInput</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#onResizeHandleKeydown" >onResizeHandleKeydown</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier"></span>
+                                <a href="#onWindowResize" >onWindowResize</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#resize" >resize</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#send" >send</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#startResize" >startResize</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#statusText" >statusText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#stop" >stop</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>HostListeners</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">HL</span><a href="#window:resize" >window:resize</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor()</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="61" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:61</a></div>
+                            </td>
+                        </tr>
+
+            </tbody>
+        </table>
+</section>
+
+
+
+
+    <section data-compodoc="block-methods">
+    <h3>HostListeners</h3>    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="window:resize"></a>
+                    <span class="name">
+                        <span ><b>window:resize</b></span>
+                        <a href="#window:resize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>window:resize()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="164"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:164</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="availablePanelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>availablePanelWidth</b></span>
+                        <a href="#availablePanelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>availablePanelWidth()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="233"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:233</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clampPanelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>clampPanelWidth</b></span>
+                        <a href="#clampPanelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>clampPanelWidth(width: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="226"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:226</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>width</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clear"></a>
+                    <span class="name">
+                        <span ><b>clear</b></span>
+                        <a href="#clear"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>clear()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="173"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:173</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="constrainPanelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>constrainPanelWidth</b></span>
+                        <a href="#constrainPanelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>constrainPanelWidth()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="217"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:217</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="finishResize"></a>
+                    <span class="name">
+                        <span ><b>finishResize</b></span>
+                        <a href="#finishResize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>finishResize(event: PointerEvent)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="125"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:125</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Finishes the current pointer resize operation.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                        <code>PointerEvent</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="focusMessageInput"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                        <span ><b>focusMessageInput</b></span>
+                        <a href="#focusMessageInput"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>focusMessageInput()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="222"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:222</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngAfterViewInit"></a>
+                    <span class="name">
+                        <span ><b>ngAfterViewInit</b></span>
+                        <a href="#ngAfterViewInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>ngAfterViewInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="85"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:85</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="onComposerKeydown"></a>
+                    <span class="name">
+                        <span ><b>onComposerKeydown</b></span>
+                        <a href="#onComposerKeydown"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>onComposerKeydown(event: KeyboardEvent)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="187"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:187</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Sends the current draft when the Enter key is pressed without the Shift key.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                        <code>KeyboardEvent</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="onInput"></a>
+                    <span class="name">
+                        <span ><b>onInput</b></span>
+                        <a href="#onInput"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>onInput(event: <a href="https://angular.dev/api/router/Event" target="_blank">Event</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="182"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:182</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                            <code><a href="https://angular.dev/api/router/Event" target="_blank" >Event</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="onResizeHandleKeydown"></a>
+                    <span class="name">
+                        <span ><b>onResizeHandleKeydown</b></span>
+                        <a href="#onResizeHandleKeydown"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>onResizeHandleKeydown(event: KeyboardEvent)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="139"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:139</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Supports horizontal resizing from the keyboard-accessible separator.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                        <code>KeyboardEvent</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="onWindowResize"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>onWindowResize</b></span>
+                        <a href="#onWindowResize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>onWindowResize()</code>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-4">
+                    <b>Decorators : </b>
+                    <br />
+                    <code>@HostListener(&#x27;window:resize&#x27;)<br /></code>
+                </td>
+            </tr>
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="164"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:164</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="resize"></a>
+                    <span class="name">
+                        <span ><b>resize</b></span>
+                        <a href="#resize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>resize(event: PointerEvent)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="110"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:110</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Updates the width while the resize handle owns the pointer.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                        <code>PointerEvent</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="send"></a>
+                    <span class="name">
+                        <span ><b>send</b></span>
+                        <a href="#send"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>send()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="168"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:168</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="startResize"></a>
+                    <span class="name">
+                        <span ><b>startResize</b></span>
+                        <a href="#startResize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>startResize(event: PointerEvent)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="90"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:90</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Starts resizing from the panel&#39;s left edge.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>event</td>
+                                            <td>
+                                                        <code>PointerEvent</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="statusText"></a>
+                    <span class="name">
+                        <span ><b>statusText</b></span>
+                        <a href="#statusText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>statusText(status: <a href="../miscellaneous/typealiases.html#AiChatWorkflowStatus" target="_self">AiChatWorkflowStatus</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="194"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:194</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>status</td>
+                                            <td>
+                                                            <code><a href="../miscellaneous/typealiases.html#AiChatWorkflowStatus" target="_self" >AiChatWorkflowStatus</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="stop"></a>
+                    <span class="name">
+                        <span ><b>stop</b></span>
+                        <a href="#stop"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>stop()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="178"
+                                    class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:178</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="activeResize"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Optional</span>
+                        <span ><b>activeResize</b></span>
+                        <a href="#activeResize"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>{ pointerId: number; startX: number; startWidth: number }</code>
+
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="57" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:57</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="chat"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>chat</b></span>
+                        <a href="#chat"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(AiChat)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="47" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:47</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="hostElement"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>hostElement</b></span>
+                        <a href="#hostElement"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject&lt;ElementRef&lt;HTMLElement&gt;&gt;(ElementRef)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="56" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:56</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="injector"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>injector</b></span>
+                        <a href="#injector"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(Injector)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="55" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:55</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isResizing"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>isResizing</b></span>
+                        <a href="#isResizing"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>signal(false)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="53" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:53</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="maximumPanelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>maximumPanelWidth</b></span>
+                        <a href="#maximumPanelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>signal(DEFAULT_PANEL_WIDTH)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="49" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:49</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="messageInput"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                            <span class="modifier">Optional</span>
+                        <span ><b>messageInput</b></span>
+                        <a href="#messageInput"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>ElementRef&lt;HTMLTextAreaElement&gt;</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @ViewChild(&#x27;messageInput&#x27;)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="45" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:45</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="messageLog"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                            <span class="modifier">Optional</span>
+                        <span ><b>messageLog</b></span>
+                        <a href="#messageLog"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>ElementRef&lt;HTMLElement&gt;</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @ViewChild(&#x27;messageLog&#x27;)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="44" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:44</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="minimumPanelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>minimumPanelWidth</b></span>
+                        <a href="#minimumPanelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>computed(() &#x3D;&gt;
+        Math.min(MINIMUM_PANEL_WIDTH, this.maximumPanelWidth()),
+    )</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="50" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:50</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="panelWidth"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>panelWidth</b></span>
+                        <a href="#panelWidth"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>signal(DEFAULT_PANEL_WIDTH)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="48" class="link-to-prism">src/app/shared/ai-chat-panel/ai-chat-panel.ts:48</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import {
+    AfterViewInit,
+    afterNextRender,
+    Component,
+    computed,
+    effect,
+    ElementRef,
+    HostListener,
+    inject,
+    Injector,
+    signal,
+    ViewChild,
+} from &#x27;@angular/core&#x27;;
+import { RouterLink } from &#x27;@angular/router&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { MatProgressSpinnerModule } from &#x27;@angular/material/progress-spinner&#x27;;
+import { MatSlideToggleModule } from &#x27;@angular/material/slide-toggle&#x27;;
+import { AiChat } from &#x27;../services/ai-chat&#x27;;
+import { AiChatWorkflowStatus } from &#x27;../interfaces/AiChat&#x27;;
+
+const DEFAULT_PANEL_WIDTH &#x3D; 420;
+const MINIMUM_PANEL_WIDTH &#x3D; 360;
+const KEYBOARD_RESIZE_STEP &#x3D; 24;
+
+@Component({
+    selector: &#x27;app-ai-chat-panel&#x27;,
+    imports: [
+        RouterLink,
+        MatButtonModule,
+        MatIconModule,
+        MatProgressSpinnerModule,
+        MatSlideToggleModule,
+    ],
+    host: {
+        &#x27;[style.width.px]&#x27;: &#x27;panelWidth()&#x27;,
+        &#x27;[style.flex-basis.px]&#x27;: &#x27;panelWidth()&#x27;,
+        &#x27;[class.resizing]&#x27;: &#x27;isResizing()&#x27;,
+    },
+    templateUrl: &#x27;./ai-chat-panel.html&#x27;,
+    styleUrl: &#x27;./ai-chat-panel.scss&#x27;,
+})
+export class AiChatPanel implements AfterViewInit {
+    @ViewChild(&#x27;messageLog&#x27;) messageLog?: ElementRef&lt;HTMLElement&gt;;
+    @ViewChild(&#x27;messageInput&#x27;) messageInput?: ElementRef&lt;HTMLTextAreaElement&gt;;
+
+    readonly chat &#x3D; inject(AiChat);
+    readonly panelWidth &#x3D; signal(DEFAULT_PANEL_WIDTH);
+    readonly maximumPanelWidth &#x3D; signal(DEFAULT_PANEL_WIDTH);
+    readonly minimumPanelWidth &#x3D; computed(() &#x3D;&gt;
+        Math.min(MINIMUM_PANEL_WIDTH, this.maximumPanelWidth()),
+    );
+    readonly isResizing &#x3D; signal(false);
+
+    private readonly injector &#x3D; inject(Injector);
+    private readonly hostElement &#x3D; inject&lt;ElementRef&lt;HTMLElement&gt;&gt;(ElementRef);
+    private activeResize?: {
+        pointerId: number;
+        startX: number;
+        startWidth: number;
+    };
+
+    constructor() {
+        // scrolls the message log to the bottom whenever chat messages or streaming text change
+        effect(() &#x3D;&gt; {
+            this.chat.messages();
+            this.chat.streamingText();
+            this.chat.workflowStatus();
+            afterNextRender(
+                () &#x3D;&gt; {
+                    const element &#x3D; this.messageLog?.nativeElement;
+                    if (element) {
+                        element.scrollTop &#x3D; element.scrollHeight;
+                    }
+                },
+                { injector: this.injector },
+            );
+        });
+
+        afterNextRender(() &#x3D;&gt; this.constrainPanelWidth(), {
+            injector: this.injector,
+        });
+    }
+
+    ngAfterViewInit(): void {
+        this.focusMessageInput();
+    }
+
+    /** Starts resizing from the panel&#x27;s left edge. */
+    startResize(event: PointerEvent): void {
+        if (!event.isPrimary || event.button !&#x3D;&#x3D; 0) {
+            return;
+        }
+
+        this.constrainPanelWidth();
+        const currentWidth &#x3D;
+            this.hostElement.nativeElement.getBoundingClientRect().width;
+        this.panelWidth.set(this.clampPanelWidth(currentWidth));
+        this.activeResize &#x3D; {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startWidth: currentWidth,
+        };
+        this.isResizing.set(true);
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        event.preventDefault();
+    }
+
+    /** Updates the width while the resize handle owns the pointer. */
+    resize(event: PointerEvent): void {
+        if (this.activeResize?.pointerId !&#x3D;&#x3D; event.pointerId) {
+            return;
+        }
+
+        const horizontalMovement &#x3D; this.activeResize.startX - event.clientX;
+        this.panelWidth.set(
+            this.clampPanelWidth(
+                this.activeResize.startWidth + horizontalMovement,
+            ),
+        );
+        event.preventDefault();
+    }
+
+    /** Finishes the current pointer resize operation. */
+    finishResize(event: PointerEvent): void {
+        if (this.activeResize?.pointerId !&#x3D;&#x3D; event.pointerId) {
+            return;
+        }
+
+        const handle &#x3D; event.currentTarget as HTMLElement;
+        if (handle.hasPointerCapture(event.pointerId)) {
+            handle.releasePointerCapture(event.pointerId);
+        }
+        this.activeResize &#x3D; undefined;
+        this.isResizing.set(false);
+    }
+
+    /** Supports horizontal resizing from the keyboard-accessible separator. */
+    onResizeHandleKeydown(event: KeyboardEvent): void {
+        this.constrainPanelWidth();
+        let nextWidth: number | undefined;
+        switch (event.key) {
+            case &#x27;ArrowLeft&#x27;:
+                nextWidth &#x3D; this.panelWidth() + KEYBOARD_RESIZE_STEP;
+                break;
+            case &#x27;ArrowRight&#x27;:
+                nextWidth &#x3D; this.panelWidth() - KEYBOARD_RESIZE_STEP;
+                break;
+            case &#x27;Home&#x27;:
+                nextWidth &#x3D; MINIMUM_PANEL_WIDTH;
+                break;
+            case &#x27;End&#x27;:
+                nextWidth &#x3D; this.maximumPanelWidth();
+                break;
+            default:
+                return;
+        }
+
+        this.panelWidth.set(this.clampPanelWidth(nextWidth));
+        event.preventDefault();
+    }
+
+    @HostListener(&#x27;window:resize&#x27;)
+    onWindowResize(): void {
+        this.constrainPanelWidth();
+    }
+
+    send(): void {
+        void this.chat.send();
+        this.focusMessageInput();
+    }
+
+    clear(): void {
+        this.chat.clear();
+        this.focusMessageInput();
+    }
+
+    stop(): void {
+        void this.chat.cancel();
+    }
+
+    onInput(event: Event): void {
+        this.chat.setDraft((event.target as HTMLTextAreaElement).value);
+    }
+
+    /** Sends the current draft when the Enter key is pressed without the Shift key. */
+    onComposerKeydown(event: KeyboardEvent): void {
+        if (event.key &#x3D;&#x3D;&#x3D; &#x27;Enter&#x27; &amp;&amp; !event.shiftKey) {
+            event.preventDefault();
+            this.send();
+        }
+    }
+
+    statusText(status: AiChatWorkflowStatus): string {
+        switch (status) {
+            case &#x27;routing&#x27;:
+                return &#x27;Choosing the right data…&#x27;;
+            case &#x27;queued&#x27;:
+                return &#x27;Request queued…&#x27;;
+            case &#x27;loading&#x27;:
+                return &#x27;Loading local model…&#x27;;
+            case &#x27;retrieving_data&#x27;:
+                return &#x27;Reading local telemetry summaries…&#x27;;
+            case &#x27;thinking&#x27;:
+                return &#x27;Thinking…&#x27;;
+            case &#x27;responding&#x27;:
+                return &#x27;Responding…&#x27;;
+            case &#x27;cancelling&#x27;:
+                return &#x27;Stopping…&#x27;;
+            case &#x27;error&#x27;:
+                return &#x27;Response failed&#x27;;
+            default:
+                return &#x27;&#x27;;
+        }
+    }
+
+    private constrainPanelWidth(): void {
+        this.maximumPanelWidth.set(this.availablePanelWidth());
+        this.panelWidth.update((width) &#x3D;&gt; this.clampPanelWidth(width));
+    }
+
+    private focusMessageInput(): void {
+        this.messageInput?.nativeElement.focus();
+    }
+
+    private clampPanelWidth(width: number): number {
+        const maximumWidth &#x3D; this.maximumPanelWidth();
+        return Math.round(
+            Math.min(maximumWidth, Math.max(this.minimumPanelWidth(), width)),
+        );
+    }
+
+    private availablePanelWidth(): number {
+        const host &#x3D; this.hostElement.nativeElement;
+        const document &#x3D; host.ownerDocument;
+        const viewportWidth &#x3D; document.documentElement.clientWidth;
+        const view &#x3D; document.defaultView;
+
+        if (!view || view.getComputedStyle(host).position &#x3D;&#x3D;&#x3D; &#x27;fixed&#x27;) {
+            return viewportWidth;
+        }
+
+        const parent &#x3D; host.parentElement;
+        if (!parent || parent.clientWidth &#x3D;&#x3D;&#x3D; 0) {
+            return viewportWidth;
+        }
+
+        const menu &#x3D; Array.from(parent.children).find(
+            (element) &#x3D;&gt; element.tagName.toLowerCase() &#x3D;&#x3D;&#x3D; &#x27;app-menu&#x27;,
+        );
+        const menuWidth &#x3D; menu?.getBoundingClientRect().width ?? 0;
+        return Math.max(1, Math.floor(parent.clientWidth - menuWidth));
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;div
+    class&#x3D;&quot;resize-handle&quot;
+    role&#x3D;&quot;separator&quot;
+    tabindex&#x3D;&quot;0&quot;
+    aria-label&#x3D;&quot;Resize AI Chat panel&quot;
+    aria-orientation&#x3D;&quot;vertical&quot;
+    [attr.aria-valuemin]&#x3D;&quot;minimumPanelWidth()&quot;
+    [attr.aria-valuemax]&#x3D;&quot;maximumPanelWidth()&quot;
+    [attr.aria-valuenow]&#x3D;&quot;panelWidth()&quot;
+    title&#x3D;&quot;Drag left or right to resize&quot;
+    (pointerdown)&#x3D;&quot;startResize($event)&quot;
+    (pointermove)&#x3D;&quot;resize($event)&quot;
+    (pointerup)&#x3D;&quot;finishResize($event)&quot;
+    (pointercancel)&#x3D;&quot;finishResize($event)&quot;
+    (keydown)&#x3D;&quot;onResizeHandleKeydown($event)&quot;
+&gt;&lt;/div&gt;
+
+&lt;aside id&#x3D;&quot;ai-chat-panel&quot; aria-label&#x3D;&quot;AI Chat&quot;&gt;
+    &lt;header&gt;
+        &lt;h2 class&#x3D;&quot;font-h3 text-no-margin&quot;&gt;AI Chat&lt;/h2&gt;
+        &lt;div class&#x3D;&quot;header-actions&quot;&gt;
+            &lt;button
+                mat-icon-button
+                type&#x3D;&quot;button&quot;
+                aria-label&#x3D;&quot;Clear AI chat conversation&quot;
+                title&#x3D;&quot;Clear conversation&quot;
+                [disabled]&#x3D;&quot;chat.messages().length &#x3D;&#x3D;&#x3D; 0 &amp;&amp; !chat.isActive()&quot;
+                (click)&#x3D;&quot;clear()&quot;
+            &gt;
+                &lt;mat-icon&gt;delete_outline&lt;/mat-icon&gt;
+            &lt;/button&gt;
+            &lt;button
+                mat-icon-button
+                type&#x3D;&quot;button&quot;
+                aria-label&#x3D;&quot;Close AI chat&quot;
+                title&#x3D;&quot;Close chat&quot;
+                (click)&#x3D;&quot;chat.closePanel()&quot;
+            &gt;
+                &lt;mat-icon&gt;close&lt;/mat-icon&gt;
+            &lt;/button&gt;
+        &lt;/div&gt;
+    &lt;/header&gt;
+
+    &lt;section
+        #messageLog
+        id&#x3D;&quot;ai-chat-message-log&quot;
+        role&#x3D;&quot;log&quot;
+        aria-live&#x3D;&quot;polite&quot;
+        aria-relevant&#x3D;&quot;additions text&quot;
+    &gt;
+        @if (chat.messages().length &#x3D;&#x3D;&#x3D; 0 &amp;&amp; !chat.isActive()) {
+            &lt;div class&#x3D;&quot;empty-chat text-secondary&quot;&gt;
+                &lt;mat-icon&gt;forum&lt;/mat-icon&gt;
+                &lt;p class&#x3D;&quot;font-small text-center&quot;&gt;
+                    Ask about your sessions, lap consistency, comparisons, or active training plans.
+                &lt;/p&gt;
+            &lt;/div&gt;
+        }
+
+        @for (message of chat.messages(); track message.id) {
+            &lt;div
+                class&#x3D;&quot;message&quot;
+                [class.user-message]&#x3D;&quot;message.role &#x3D;&#x3D;&#x3D; &#x27;user&#x27;&quot;
+                [class.assistant-message]&#x3D;&quot;message.role &#x3D;&#x3D;&#x3D; &#x27;assistant&#x27;&quot;
+                [class.incomplete-message]&#x3D;&quot;message.state !&#x3D;&#x3D; &#x27;complete&#x27;&quot;
+            &gt;
+                &lt;span class&#x3D;&quot;message-role font-label&quot;&gt;
+                    {{ message.role &#x3D;&#x3D;&#x3D; &#x27;user&#x27; ? &#x27;You&#x27; : &#x27;AI Coach&#x27; }}
+                &lt;/span&gt;
+                &lt;p class&#x3D;&quot;font-small&quot;&gt;{{ message.content }}&lt;/p&gt;
+                @if (message.state &#x3D;&#x3D;&#x3D; &#x27;failed&#x27;) {
+                    &lt;span class&#x3D;&quot;message-state font-label&quot;&gt;Not answered&lt;/span&gt;
+                } @else if (message.state &#x3D;&#x3D;&#x3D; &#x27;cancelled&#x27;) {
+                    &lt;span class&#x3D;&quot;message-state font-label&quot;&gt;Cancelled&lt;/span&gt;
+                }
+            &lt;/div&gt;
+        }
+
+        @if (chat.streamingText()) {
+            &lt;article class&#x3D;&quot;message assistant-message streaming-message&quot;&gt;
+                &lt;span class&#x3D;&quot;message-role font-label&quot;&gt;AI Coach&lt;/span&gt;
+                &lt;p class&#x3D;&quot;font-small&quot;&gt;{{ chat.streamingText() }}&lt;/p&gt;
+            &lt;/article&gt;
+        }
+    &lt;/section&gt;
+
+    @if (chat.isActive()) {
+        &lt;div id&#x3D;&quot;ai-chat-live-status&quot; role&#x3D;&quot;status&quot; aria-live&#x3D;&quot;polite&quot;&gt;
+            &lt;mat-spinner diameter&#x3D;&quot;18&quot; strokeWidth&#x3D;&quot;3&quot;&gt;&lt;/mat-spinner&gt;
+            &lt;span class&#x3D;&quot;font-label&quot;&gt;{{ statusText(chat.workflowStatus()) }}&lt;/span&gt;
+        &lt;/div&gt;
+    }
+
+    @if (chat.error(); as error) {
+        &lt;div class&#x3D;&quot;chat-error&quot; role&#x3D;&quot;alert&quot;&gt;
+            &lt;p class&#x3D;&quot;font-label text-no-margin&quot;&gt;{{ error.message }}&lt;/p&gt;
+            @if (error.code &#x3D;&#x3D;&#x3D; &#x27;model_not_installed&#x27;) {
+                &lt;a routerLink&#x3D;&quot;/settings&quot; fragment&#x3D;&quot;local-llm-model&quot; (click)&#x3D;&quot;chat.closePanel()&quot;&gt;
+                    Install the local LLM model
+                &lt;/a&gt;
+            }
+        &lt;/div&gt;
+    }
+
+    &lt;footer&gt;
+        &lt;div class&#x3D;&quot;actions&quot;&gt;
+            &lt;mat-slide-toggle
+                id&#x3D;&quot;ai-chat-thinking-toggle&quot;
+                [checked]&#x3D;&quot;chat.thinkingMode()&quot;
+                [disabled]&#x3D;&quot;chat.isActive()&quot;
+                aria-describedby&#x3D;&quot;ai-chat-thinking-description&quot;
+                title&#x3D;&quot;Uses additional reasoning for more precise answers, but responses take longer.&quot;
+                (change)&#x3D;&quot;chat.setThinkingMode($event.checked)&quot;
+            &gt;
+                Thinking mode
+            &lt;/mat-slide-toggle&gt;
+            @if (chat.isActive()) {
+                &lt;button
+                    mat-raised-button
+                    type&#x3D;&quot;button&quot;
+                    class&#x3D;&quot;stop-button&quot;
+                    (click)&#x3D;&quot;stop()&quot;
+                &gt;
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;stop&lt;/mat-icon&gt;
+                    Stop
+                &lt;/button&gt;
+            } @else {
+                &lt;button
+                    mat-raised-button
+                    type&#x3D;&quot;button&quot;
+                    class&#x3D;&quot;send-button&quot;
+                    [disabled]&#x3D;&quot;!chat.draft().trim()&quot;
+                    (click)&#x3D;&quot;send()&quot;
+                &gt;
+                    &lt;mat-icon&gt;send&lt;/mat-icon&gt;
+                    Send
+                &lt;/button&gt;
+            }
+        &lt;/div&gt;
+
+        &lt;div class&#x3D;&quot;composer&quot;&gt;
+            &lt;textarea
+                #messageInput
+                aria-label&#x3D;&quot;Message AI Chat&quot;
+                placeholder&#x3D;&quot;Ask about your driving…&quot;
+                maxlength&#x3D;&quot;4000&quot;
+                rows&#x3D;&quot;3&quot;
+                [value]&#x3D;&quot;chat.draft()&quot;
+                [readOnly]&#x3D;&quot;chat.isActive()&quot;
+                (input)&#x3D;&quot;onInput($event)&quot;
+                (keydown)&#x3D;&quot;onComposerKeydown($event)&quot;
+            &gt;&lt;/textarea&gt;
+        &lt;/div&gt;
+        &lt;span class&#x3D;&quot;character-count font-label text-secondary&quot;&gt;
+            {{ chat.draft().length }} / 4000
+        &lt;/span&gt;
+    &lt;/footer&gt;
+&lt;/aside&gt;
+
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./ai-chat-panel.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+:host {
+    position: relative;
+    width: 420px;
+    min-width: 360px;
+    max-width: calc(100vw - var(--current-menu-width, 0px));
+    height: 100%;
+    flex: 0 0 auto;
+    border-left: 1px solid style-definitions.$theme-level-6;
+    background: style-definitions.$theme-level-2;
+    box-sizing: border-box;
+}
+
+.resize-handle {
+    position: absolute;
+    z-index: 2;
+    inset: 0 auto 0 -5px;
+    width: 10px;
+    cursor: ew-resize;
+    touch-action: none;
+    outline: none;
+
+    &amp;::after {
+        content: &#x27;&#x27;;
+        position: absolute;
+        inset: 0 auto 0 4px;
+        width: 2px;
+        background: style-definitions.$main-color;
+        opacity: 0;
+        transition: opacity 0.15s ease-in-out;
+    }
+
+    &amp;:hover::after,
+    &amp;:focus-visible::after {
+        opacity: 1;
+    }
+}
+
+:host(.resizing) {
+    user-select: none;
+
+    .resize-handle::after {
+        opacity: 1;
+    }
+}
+
+#ai-chat-panel {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    box-sizing: border-box;
+
+    header {
+        padding: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        border-bottom: 1px solid style-definitions.$theme-level-6;
+        box-sizing: border-box;
+
+        .header-actions {
+            display: flex;
+        }
+    }
+}
+
+#ai-chat-message-log {
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    .empty-chat {
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        mat-icon {
+            width: 42px;
+            height: 42px;
+            font-size: 42px;
+        }
+    }
+
+    .message {
+        max-width: 88%;
+        padding: 12px 14px;
+        overflow-wrap: anywhere;
+        border-radius: style-definitions.$standard-border-radius;
+
+        p {
+            margin: 5px 0 0;
+            white-space: pre-wrap;
+        }
+    }
+
+    .user-message {
+        align-self: flex-end;
+        background: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+    }
+
+    .assistant-message {
+        align-self: flex-start;
+        background: style-definitions.$theme-level-4;
+    }
+
+    .incomplete-message {
+        opacity: 0.72;
+    }
+
+    .message-role,
+    .message-state {
+        font-weight: bold;
+    }
+}
+
+#ai-chat-live-status {
+    min-height: 28px;
+    padding: 6px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: style-definitions.$text-secondary-color;
+}
+
+.chat-error {
+    margin: 6px 20px;
+    padding: 10px 12px;
+    border-radius: style-definitions.$standard-border-radius;
+    background: style-definitions.$dark-red;
+    color: style-definitions.$white;
+
+    a {
+        color: inherit;
+        font-weight: 600;
+    }
+}
+
+footer {
+    padding: 14px 20px 18px;
+    border-top: 1px solid style-definitions.$theme-level-6;
+
+    .actions {
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+
+        p {
+            margin: 5px 0 0;
+            line-height: 1.35;
+        }
+
+        button {
+            min-width: 44px;
+            border-radius: style-definitions.$standard-border-radius;
+        }
+
+        .stop-button {
+            background: style-definitions.$dark-red !important;
+            color: style-definitions.$white !important;
+        }
+
+        .send-button {
+            background: style-definitions.$main-color !important;
+            color: style-definitions.$text-on-accent-color !important;
+
+            &amp;:disabled {
+                background: style-definitions.$theme-level-6 !important;
+            }
+        }
+    }
+
+    .composer {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+
+        textarea {
+            min-width: 0;
+            flex: 1;
+            resize: none;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid style-definitions.$theme-level-6;
+            border-radius: style-definitions.$standard-border-radius;
+            background: style-definitions.$theme-level-3;
+            color: style-definitions.$text-main-color;
+            font: inherit;
+
+            &amp;:focus {
+                outline: 2px solid style-definitions.$main-color;
+                border-color: transparent;
+            }
+        }
+    }
+
+    .character-count {
+        display: block;
+        margin-top: 5px;
+        text-align: left;
+    }
+}
+
+/* media queries */
+@media (max-width: 1100px) {
+    :host {
+        position: fixed;
+        z-index: 500;
+        inset: 0 0 0 auto;
+        width: min(420px, 100vw);
+        min-width: 0;
+        max-width: 100vw;
+        box-shadow: -8px 0 24px rgb(0 0 0 / 35%);
+    }
+}
+
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><div    class="resize-handle"    role="separator"    tabindex="0"    aria-label="Resize AI Chat panel"    aria-orientation="vertical"    [attr.aria-valuemin]="minimumPanelWidth()"    [attr.aria-valuemax]="maximumPanelWidth()"    [attr.aria-valuenow]="panelWidth()"    title="Drag left or right to resize"    (pointerdown)="startResize($event)"    (pointermove)="resize($event)"    (pointerup)="finishResize($event)"    (pointercancel)="finishResize($event)"    (keydown)="onResizeHandleKeydown($event)"></div><aside id="ai-chat-panel" aria-label="AI Chat">    <header>        <h2 class="font-h3 text-no-margin">AI Chat</h2>        <div class="header-actions">            <button                mat-icon-button                type="button"                aria-label="Clear AI chat conversation"                title="Clear conversation"                [disabled]="chat.messages().length === 0 && !chat.isActive()"                (click)="clear()"            >                <mat-icon>delete_outline</mat-icon>            </button>            <button                mat-icon-button                type="button"                aria-label="Close AI chat"                title="Close chat"                (click)="chat.closePanel()"            >                <mat-icon>close</mat-icon>            </button>        </div>    </header>    <section        #messageLog        id="ai-chat-message-log"        role="log"        aria-live="polite"        aria-relevant="additions text"    >        @if (chat.messages().length === 0 && !chat.isActive()) {            <div class="empty-chat text-secondary">                <mat-icon>forum</mat-icon>                <p class="font-small text-center">                    Ask about your sessions, lap consistency, comparisons, or active training plans.                </p>            </div>        }        @for (message of chat.messages(); track message.id) {            <div                class="message"                [class.user-message]="message.role === \'user\'"                [class.assistant-message]="message.role === \'assistant\'"                [class.incomplete-message]="message.state !== \'complete\'"            >                <span class="message-role font-label">                    {{ message.role === \'user\' ? \'You\' : \'AI Coach\' }}                </span>                <p class="font-small">{{ message.content }}</p>                @if (message.state === \'failed\') {                    <span class="message-state font-label">Not answered</span>                } @else if (message.state === \'cancelled\') {                    <span class="message-state font-label">Cancelled</span>                }            </div>        }        @if (chat.streamingText()) {            <article class="message assistant-message streaming-message">                <span class="message-role font-label">AI Coach</span>                <p class="font-small">{{ chat.streamingText() }}</p>            </article>        }    </section>    @if (chat.isActive()) {        <div id="ai-chat-live-status" role="status" aria-live="polite">            <mat-spinner diameter="18" strokeWidth="3"></mat-spinner>            <span class="font-label">{{ statusText(chat.workflowStatus()) }}</span>        </div>    }    @if (chat.error(); as error) {        <div class="chat-error" role="alert">            <p class="font-label text-no-margin">{{ error.message }}</p>            @if (error.code === \'model_not_installed\') {                <a routerLink="/settings" fragment="local-llm-model" (click)="chat.closePanel()">                    Install the local LLM model                </a>            }        </div>    }    <footer>        <div class="actions">            <mat-slide-toggle                id="ai-chat-thinking-toggle"                [checked]="chat.thinkingMode()"                [disabled]="chat.isActive()"                aria-describedby="ai-chat-thinking-description"                title="Uses additional reasoning for more precise answers, but responses take longer."                (change)="chat.setThinkingMode($event.checked)"            >                Thinking mode            </mat-slide-toggle>            @if (chat.isActive()) {                <button                    mat-raised-button                    type="button"                    class="stop-button"                    (click)="stop()"                >                    <mat-icon fontSet="material-icons-outlined">stop</mat-icon>                    Stop                </button>            } @else {                <button                    mat-raised-button                    type="button"                    class="send-button"                    [disabled]="!chat.draft().trim()"                    (click)="send()"                >                    <mat-icon>send</mat-icon>                    Send                </button>            }        </div>        <div class="composer">            <textarea                #messageInput                aria-label="Message AI Chat"                placeholder="Ask about your driving…"                maxlength="4000"                rows="3"                [value]="chat.draft()"                [readOnly]="chat.isActive()"                (input)="onInput($event)"                (keydown)="onComposerKeydown($event)"            ></textarea>        </div>        <span class="character-count font-label text-secondary">            {{ chat.draft().length }} / 4000        </span>    </footer></aside></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'AiChatPanel'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'AiChatPanel.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

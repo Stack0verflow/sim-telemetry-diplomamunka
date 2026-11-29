@@ -1,0 +1,1008 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content class">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Classes</li>
+  <li class="breadcrumb-item" >SessionValidationError</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/utilities/session-canonicalization.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" 
+                class="nav-link"
+                class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" 
+                class="nav-link"
+                
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" 
+                class="nav-link"
+                
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+            <p class="comment">
+                <h3>Description</h3>
+            </p>
+            <p class="comment">
+                <p>Reports a local session field that cannot be represented by the session API.</p>
+
+            </p>
+
+            <p class="comment">
+                <h3>Extends</h3>
+            </p>
+            <p class="comment">
+                        <code>Error</code>
+            </p>
+
+
+
+                <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <p class="comment"><i>No results matching.</i></p>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                        <code>Error</code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="tab-pane fade " id="api">
+            <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Public</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#field" >field</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+
+</section>
+
+            <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(field: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>, message: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="26" class="link-to-prism">src/app/shared/utilities/session-canonicalization.ts:26</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>field</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>message</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+            <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="field"></a>
+                    <span class="name">
+                            <span class="modifier">Public</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>field</b></span>
+                        <a href="#field"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="28" class="link-to-prism">src/app/shared/utilities/session-canonicalization.ts:28</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+
+
+
+
+
+
+    </div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Session } from &#x27;../interfaces/Session&#x27;;
+import {
+    SessionApiAnalysisFeedback,
+    SessionApiAnalysisMetric,
+    SessionApiLap,
+    SessionCanonicalMetadata,
+    SessionUpsertRequest,
+} from &#x27;../interfaces/SessionApi&#x27;;
+
+// UUIDs should be either in compact form (32 hexadecimal characters) or hyphenated form (8-4-4-4-12 hexadecimal characters)
+const UUID_COMPACT_PATTERN &#x3D; /^[0-9a-f]{32}$/i;
+const UUID_HYPHENATED_PATTERN &#x3D;
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// date-time fields should be in RFC 3339 format (e.g., 2026-10-12T16:00:00Z)
+const RFC_3339_PATTERN &#x3D;
+    /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|z|([+-])(\d{2}):(\d{2}))$/;
+
+// 32-bit signed integer range constants
+const INT_32_MIN &#x3D; -2147483648;
+const INT_32_MAX &#x3D; 2147483647;
+
+/**
+ * Reports a local session field that cannot be represented by the session API.
+ */
+export class SessionValidationError extends Error {
+    constructor(
+        public readonly field: string,
+        message: string,
+    ) {
+        super(&#x60;${field}: ${message}&#x60;);
+        this.name &#x3D; &#x27;SessionValidationError&#x27;;
+    }
+}
+
+/**
+ * Normalizes a local session ID.
+ *
+ * @param value The session ID to normalize.
+ * @returns The lowercase, hyphenated UUID.
+ */
+export function normalizeSessionId(value: unknown): string {
+    return normalizeUuid(value, &#x27;id&#x27;);
+}
+
+/**
+ * Converts a local session object to the normalized metadata used for hashing.
+ *
+ * @param session The local session object to be converted.
+ * @returns The &#x60;SessionCanonicalMetadata&#x60; object suitable for hashing.
+ */
+export function buildSessionCanonicalMetadata(
+    session: Session,
+): SessionCanonicalMetadata {
+    const id &#x3D; normalizeSessionId(session.id);
+
+    if (!Array.isArray(session.laps)) {
+        throw new SessionValidationError(&#x27;laps&#x27;, &#x27;must be an array&#x27;);
+    }
+
+    const laps &#x3D; session.laps.map((lap, index) &#x3D;&gt; {
+        const path &#x3D; &#x60;laps[${index}]&#x60;;
+        const lapSessionId &#x3D; normalizeUuid(
+            lap.session_id,
+            &#x60;${path}.session_id&#x60;,
+        );
+
+        if (lapSessionId !&#x3D;&#x3D; id) {
+            throw new SessionValidationError(
+                &#x60;${path}.session_id&#x60;,
+                &#x27;must match the containing session ID&#x27;,
+            );
+        }
+
+        return {
+            id: normalizeUuid(lap.id, &#x60;${path}.id&#x60;),
+            lapNumber: integerInRange(
+                lap.lap_number,
+                &#x60;${path}.lap_number&#x60;,
+                INT_32_MIN,
+                INT_32_MAX,
+            ),
+            lapTime: safeInteger(lap.lap_time, &#x60;${path}.lap_time&#x60;),
+            sector1Time: safeInteger(lap.sector1_time, &#x60;${path}.sector1_time&#x60;),
+            sector2Time: safeInteger(lap.sector2_time, &#x60;${path}.sector2_time&#x60;),
+            sector3Time: safeInteger(lap.sector3_time, &#x60;${path}.sector3_time&#x60;),
+            isValid: booleanValue(lap.is_valid, &#x60;${path}.is_valid&#x60;),
+            setupId: optionalUuid(lap.setup_id, &#x60;${path}.setup_id&#x60;),
+            trackConditions: stringValue(
+                lap.track_conditions,
+                &#x60;${path}.track_conditions&#x60;,
+            ),
+            weather: stringValue(lap.weather, &#x60;${path}.weather&#x60;),
+            airTemperature: finiteNumber(
+                lap.air_temperature,
+                &#x60;${path}.air_temperature&#x60;,
+            ),
+            trackTemperature: finiteNumber(
+                lap.track_temperature,
+                &#x60;${path}.track_temperature&#x60;,
+            ),
+            gripLevel: stringValue(lap.grip_level, &#x60;${path}.grip_level&#x60;),
+            rubberLevel: finiteNumber(lap.rubber_level, &#x60;${path}.rubber_level&#x60;),
+            windSpeed: finiteNumber(lap.wind_speed, &#x60;${path}.wind_speed&#x60;),
+            windDirection: stringValue(
+                lap.wind_direction,
+                &#x60;${path}.wind_direction&#x60;,
+            ),
+        } satisfies SessionApiLap;
+    });
+
+    const lapIds &#x3D; new Set&lt;string&gt;();
+    for (const [index, lap] of laps.entries()) {
+        if (lapIds.has(lap.id)) {
+            throw new SessionValidationError(
+                &#x60;laps[${index}].id&#x60;,
+                &#x27;must be unique within the session&#x27;,
+            );
+        }
+
+        lapIds.add(lap.id);
+    }
+
+    // sort laps by lap number in ascending order,
+    // and by ID lexicographically if lap numbers are equal
+    laps.sort(
+        (left, right) &#x3D;&gt;
+            left.lapNumber - right.lapNumber ||
+            compareStrings(left.id, right.id),
+    );
+
+    const referenceLapId &#x3D; optionalUuid(
+        session.reference_lap_id,
+        &#x27;referenceLapId&#x27;,
+    );
+
+    if (referenceLapId !&#x3D;&#x3D; null &amp;&amp; !lapIds.has(referenceLapId)) {
+        throw new SessionValidationError(
+            &#x27;referenceLapId&#x27;,
+            &#x27;must identify a lap in the session&#x27;,
+        );
+    }
+
+    return {
+        id,
+        gameId: normalizeUuid(session.game_id, &#x27;gameId&#x27;),
+        layoutId: normalizeUuid(session.layout_id, &#x27;layoutId&#x27;),
+        carId: stringValue(session.car_id, &#x27;carId&#x27;),
+        status: stringValue(session.status, &#x27;status&#x27;),
+        length: safeInteger(session.length, &#x27;length&#x27;),
+        sessionType: stringValue(session.session_type, &#x27;sessionType&#x27;),
+        isOnline: booleanValue(session.is_online, &#x27;isOnline&#x27;),
+        startedAt: normalizeTimestamp(session.started_at, &#x27;startedAt&#x27;),
+        endedAt: normalizeTimestamp(session.ended_at, &#x27;endedAt&#x27;),
+        conditions: stringValue(session.conditions, &#x27;conditions&#x27;),
+        averageTemperature: finiteNumber(
+            session.average_temperature,
+            &#x27;averageTemperature&#x27;,
+        ),
+        analysisStatus: stringValue(session.analysis_status, &#x27;analysisStatus&#x27;),
+        analysisGeneratedAt: optionalTimestamp(
+            session.analysis_generated_at,
+            &#x27;analysisGeneratedAt&#x27;,
+        ),
+        referenceLapId,
+        analysisMetrics: mapAnalysisMetrics(session),
+        analysisFeedback: mapAnalysisFeedback(session),
+        laps,
+    };
+}
+
+/**
+ * Serializes a &#x60;SessionCanonicalMetadata&#x60; object to a JSON string
+ * while keeping the field order intact.
+ */
+export function serializeSessionCanonicalMetadata(
+    metadata: SessionCanonicalMetadata,
+): string {
+    return JSON.stringify(metadata);
+}
+
+/**
+ * Calculates the lowercase SHA-256 hash of the canonical session metadata.
+ *
+ * @param metadata The &#x60;SessionCanonicalMetadata&#x60; object to hash.
+ * @returns A promise that resolves to the lowercase SHA-256 hash as a hexadecimal string.
+ */
+export async function hashSessionCanonicalMetadata(
+    metadata: SessionCanonicalMetadata,
+): Promise&lt;string&gt; {
+    if (globalThis.crypto?.subtle &#x3D;&#x3D;&#x3D; undefined) {
+        throw new Error(&#x27;Web Crypto SHA-256 is unavailable&#x27;);
+    }
+
+    const bytes &#x3D; new TextEncoder().encode(
+        serializeSessionCanonicalMetadata(metadata),
+    );
+    const digest &#x3D; await globalThis.crypto.subtle.digest(&#x27;SHA-256&#x27;, bytes);
+
+    return Array.from(new Uint8Array(digest), (byte) &#x3D;&gt;
+        byte.toString(16).padStart(2, &#x27;0&#x27;),
+    ).join(&#x27;&#x27;);
+}
+
+/**
+ * Builds a &#x60;SessionUpsertRequest&#x60; from a &#x60;Session&#x60; object
+ * by normalizing its canonical metadata and computing the metadata hash.
+ *
+ * @param session The &#x60;Session&#x60; object to be converted into an upsert request.
+ * @param isPublic Whether the session should be public or not.
+ * @returns A promise that resolves to a &#x60;SessionUpsertRequest&#x60; object.
+ */
+export async function buildSessionUpsertRequest(
+    session: Session,
+    isPublic: boolean,
+): Promise&lt;SessionUpsertRequest&gt; {
+    const normalizedVisibility &#x3D; booleanValue(isPublic, &#x27;isPublic&#x27;);
+    const canonicalMetadata &#x3D; buildSessionCanonicalMetadata(session);
+    const metadataHash &#x3D; await hashSessionCanonicalMetadata(canonicalMetadata);
+
+    return {
+        ...canonicalMetadata,
+        metadataHash,
+        isPublic: normalizedVisibility,
+    };
+}
+
+/**
+ * Maps the analysis metrics from a session to their canonical API representation.
+ *
+ * @param session The session object containing analysis metrics.
+ * @returns An array of standardized analysis metric objects suitable for the API.
+ */
+function mapAnalysisMetrics(session: Session): SessionApiAnalysisMetric[] {
+    if (!Array.isArray(session.analysis_metrics)) {
+        throw new SessionValidationError(&#x27;analysisMetrics&#x27;, &#x27;must be an array&#x27;);
+    }
+
+    return session.analysis_metrics.map((metric, index) &#x3D;&gt; {
+        const path &#x3D; &#x60;analysisMetrics[${index}]&#x60;;
+
+        return {
+            metrics_type: stringValue(
+                metric.metrics_type,
+                &#x60;${path}.metrics_type&#x60;,
+            ),
+            value: integerInRange(
+                metric.value,
+                &#x60;${path}.value&#x60;,
+                INT_32_MIN,
+                INT_32_MAX,
+            ),
+            raw_value: optionalFiniteNumber(
+                metric.raw_value,
+                &#x60;${path}.raw_value&#x60;,
+            ),
+            unit: optionalString(metric.unit, &#x60;${path}.unit&#x60;),
+            confidence: finiteNumber(metric.confidence, &#x60;${path}.confidence&#x60;),
+            sample_count: integerInRange(
+                metric.sample_count,
+                &#x60;${path}.sample_count&#x60;,
+                INT_32_MIN,
+                INT_32_MAX,
+            ),
+        };
+    });
+}
+
+/**
+ * Maps the analysis feedback from a session to their canonical API representation.
+ *
+ * @param session The session object containing analysis feedback.
+ * @returns An array of standardized analysis feedback objects suitable for the API.
+ */
+function mapAnalysisFeedback(session: Session): SessionApiAnalysisFeedback[] {
+    if (!Array.isArray(session.analysis_feedback)) {
+        throw new SessionValidationError(
+            &#x27;analysisFeedback&#x27;,
+            &#x27;must be an array&#x27;,
+        );
+    }
+
+    return session.analysis_feedback.map((feedback, index) &#x3D;&gt; {
+        const path &#x3D; &#x60;analysisFeedback[${index}]&#x60;;
+
+        if (!Array.isArray(feedback.supporting_lap_ids)) {
+            throw new SessionValidationError(
+                &#x60;${path}.supporting_lap_ids&#x60;,
+                &#x27;must be an array&#x27;,
+            );
+        }
+
+        return {
+            feedback_type: stringValue(
+                feedback.feedback_type,
+                &#x60;${path}.feedback_type&#x60;,
+            ),
+            message: stringValue(feedback.message, &#x60;${path}.message&#x60;),
+            corner: optionalIntegerInRange(
+                feedback.corner,
+                &#x60;${path}.corner&#x60;,
+                INT_32_MIN,
+                INT_32_MAX,
+            ),
+            severity: optionalString(feedback.severity, &#x60;${path}.severity&#x60;),
+            confidence: finiteNumber(feedback.confidence, &#x60;${path}.confidence&#x60;),
+            estimated_time_loss: optionalIntegerInRange(
+                feedback.estimated_time_loss,
+                &#x60;${path}.estimated_time_loss&#x60;,
+                INT_32_MIN,
+                INT_32_MAX,
+            ),
+            evidence: optionalString(feedback.evidence, &#x60;${path}.evidence&#x60;),
+            supporting_lap_ids: feedback.supporting_lap_ids.map(
+                (lapId, supportingIndex) &#x3D;&gt;
+                    normalizeUuid(
+                        lapId,
+                        &#x60;${path}.supporting_lap_ids[${supportingIndex}]&#x60;,
+                    ),
+            ),
+            track_position_start: optionalFiniteNumber(
+                feedback.track_position_start,
+                &#x60;${path}.track_position_start&#x60;,
+            ),
+            track_position_end: optionalFiniteNumber(
+                feedback.track_position_end,
+                &#x60;${path}.track_position_end&#x60;,
+            ),
+        };
+    });
+}
+
+/**
+ * Normalizes a UUID string to the standard hyphenated format.
+ *
+ * @param value The value to normalize as a UUID.
+ * @param field The name of the field being validated.
+ * @returns The normalized UUID string.
+ */
+function normalizeUuid(value: unknown, field: string): string {
+    if (typeof value !&#x3D;&#x3D; &#x27;string&#x27;) {
+        throw new SessionValidationError(field, &#x27;must be a UUID string&#x27;);
+    }
+
+    // if the value is already a hyphenated UUID in the correct format,
+    // we can return it directly in lowercase
+    if (UUID_HYPHENATED_PATTERN.test(value)) {
+        return value.toLowerCase();
+    }
+
+    let compact: string;
+    if (UUID_COMPACT_PATTERN.test(value)) {
+        compact &#x3D; value.toLowerCase();
+    } else {
+        throw new SessionValidationError(field, &#x27;must be a valid UUID&#x27;);
+    }
+
+    return [
+        compact.slice(0, 8),
+        compact.slice(8, 12),
+        compact.slice(12, 16),
+        compact.slice(16, 20),
+        compact.slice(20),
+    ].join(&#x27;-&#x27;);
+}
+
+/**
+ * Normalizes a UUID string to the standard hyphenated format if it is not null or undefined.
+ *
+ * @param value The value to normalize as a UUID.
+ * @param field The name of the field being validated.
+ * @returns The normalized UUID string, or null if the input was null or undefined.
+ */
+function optionalUuid(value: unknown, field: string): string | null {
+    return value &#x3D;&#x3D;&#x3D; null || value &#x3D;&#x3D;&#x3D; undefined
+        ? null
+        : normalizeUuid(value, field);
+}
+
+/**
+ * Normalizes an RFC 3339 timestamp with an explicit timezone and standardizes it to UTC.
+ *
+ * @param value The value to normalize as a timestamp.
+ * @param field The name of the field being validated.
+ * @returns The normalized timestamp string.
+ */
+function normalizeTimestamp(value: unknown, field: string): string {
+    if (typeof value !&#x3D;&#x3D; &#x27;string&#x27;) {
+        throw new SessionValidationError(
+            field,
+            &#x27;must be an RFC 3339 timestamp&#x27;,
+        );
+    }
+
+    const match &#x3D; RFC_3339_PATTERN.exec(value);
+
+    if (match &#x3D;&#x3D;&#x3D; null) {
+        throw new SessionValidationError(
+            field,
+            &#x27;must be an RFC 3339 timestamp with a timezone&#x27;,
+        );
+    }
+
+    const year &#x3D; Number(match[1]);
+    const month &#x3D; Number(match[2]);
+    const day &#x3D; Number(match[3]);
+    const hour &#x3D; Number(match[4]);
+    const minute &#x3D; Number(match[5]);
+    const second &#x3D; Number(match[6]);
+    const offsetHour &#x3D; match[10] &#x3D;&#x3D;&#x3D; undefined ? 0 : Number(match[10]);
+    const offsetMinute &#x3D; match[11] &#x3D;&#x3D;&#x3D; undefined ? 0 : Number(match[11]);
+
+    if (
+        month &lt; 1 ||
+        month &gt; 12 ||
+        day &lt; 1 ||
+        day &gt; daysInMonth(year, month) ||
+        hour &gt; 23 ||
+        minute &gt; 59 ||
+        second &gt; 59 ||
+        offsetHour &gt; 23 ||
+        offsetMinute &gt; 59
+    ) {
+        throw new SessionValidationError(field, &#x27;must be a valid timestamp&#x27;);
+    }
+
+    const timestamp &#x3D; new Date(value.replace(&#x27;t&#x27;, &#x27;T&#x27;).replace(/z$/, &#x27;Z&#x27;));
+
+    if (Number.isNaN(timestamp.getTime())) {
+        throw new SessionValidationError(field, &#x27;must be a valid timestamp&#x27;);
+    }
+
+    const normalized &#x3D; timestamp.toISOString().replace(&#x27;.000Z&#x27;, &#x27;Z&#x27;);
+
+    if (!/^\d{4}-/.test(normalized)) {
+        throw new SessionValidationError(
+            field,
+            &#x27;must normalize to a four-digit UTC year&#x27;,
+        );
+    }
+
+    return normalized;
+}
+
+/**
+ * Returns the timestamp if it is a valid RFC 3339 timestamp,
+ * or null if the value is null or undefined.
+ */
+function optionalTimestamp(value: unknown, field: string): string | null {
+    return value &#x3D;&#x3D;&#x3D; null || value &#x3D;&#x3D;&#x3D; undefined
+        ? null
+        : normalizeTimestamp(value, field);
+}
+
+/**
+ * Returns the number of days in the specified month of the specified year.
+ */
+function daysInMonth(year: number, month: number): number {
+    if (month &#x3D;&#x3D;&#x3D; 2) {
+        const isLeapYear &#x3D;
+            year % 4 &#x3D;&#x3D;&#x3D; 0 &amp;&amp; (year % 100 !&#x3D;&#x3D; 0 || year % 400 &#x3D;&#x3D;&#x3D; 0);
+        return isLeapYear ? 29 : 28;
+    }
+
+    return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+/**
+ * Returns the value if it is a finite number, or throws a &#x60;SessionValidationError&#x60; otherwise.
+ */
+function finiteNumber(value: unknown, field: string): number {
+    if (typeof value !&#x3D;&#x3D; &#x27;number&#x27; || !Number.isFinite(value)) {
+        throw new SessionValidationError(field, &#x27;must be a finite number&#x27;);
+    }
+
+    return value;
+}
+
+/**
+ * Returns the value if it is a finite number, or null if the value is null or undefined.
+ */
+function optionalFiniteNumber(value: unknown, field: string): number | null {
+    return value &#x3D;&#x3D;&#x3D; null || value &#x3D;&#x3D;&#x3D; undefined
+        ? null
+        : finiteNumber(value, field);
+}
+
+/**
+ * Returns the value if it is a safe integer, or throws a &#x60;SessionValidationError&#x60; otherwise.
+ * Safe integer is an integer that can be exactly represented as an IEEE-754 double precision number.
+ */
+function safeInteger(value: unknown, field: string): number {
+    if (typeof value !&#x3D;&#x3D; &#x27;number&#x27; || !Number.isSafeInteger(value)) {
+        throw new SessionValidationError(field, &#x27;must be a safe integer&#x27;);
+    }
+
+    return value;
+}
+
+/**
+ * Returns the value if it is an integer within the specified range,
+ * or throws a &#x60;SessionValidationError&#x60; otherwise.
+ */
+function integerInRange(
+    value: unknown,
+    field: string,
+    min: number,
+    max: number,
+): number {
+    if (
+        typeof value !&#x3D;&#x3D; &#x27;number&#x27; ||
+        !Number.isInteger(value) ||
+        value &lt; min ||
+        value &gt; max
+    ) {
+        throw new SessionValidationError(
+            field,
+            &#x60;must be an integer from ${min} to ${max}&#x60;,
+        );
+    }
+
+    return value;
+}
+
+/**
+ * Returns the value if it is an integer within the specified range,
+ * or null if the value is null or undefined.
+ */
+function optionalIntegerInRange(
+    value: unknown,
+    field: string,
+    min: number,
+    max: number,
+): number | null {
+    return value &#x3D;&#x3D;&#x3D; null || value &#x3D;&#x3D;&#x3D; undefined
+        ? null
+        : integerInRange(value, field, min, max);
+}
+
+/**
+ * Returns the value if it is a string, or throws a &#x60;SessionValidationError&#x60; otherwise.
+ */
+function stringValue(value: unknown, field: string): string {
+    if (typeof value !&#x3D;&#x3D; &#x27;string&#x27;) {
+        throw new SessionValidationError(field, &#x27;must be a string&#x27;);
+    }
+
+    return value;
+}
+
+/**
+ * Returns the value if it is a string, or null if the value is null or undefined.
+ */
+function optionalString(value: unknown, field: string): string | null {
+    return value &#x3D;&#x3D;&#x3D; null || value &#x3D;&#x3D;&#x3D; undefined
+        ? null
+        : stringValue(value, field);
+}
+
+/**
+ * Returns the value if it is a boolean, or throws a &#x60;SessionValidationError&#x60; otherwise.
+ */
+function booleanValue(value: unknown, field: string): boolean {
+    if (typeof value !&#x3D;&#x3D; &#x27;boolean&#x27;) {
+        throw new SessionValidationError(field, &#x27;must be a boolean&#x27;);
+    }
+
+    return value;
+}
+
+/**
+ * Compares two strings lexicographically.
+ */
+function compareStrings(left: string, right: string): number {
+    if (left &lt; right) {
+        return -1;
+    }
+
+    return left &gt; right ? 1 : 0;
+}
+</code></pre>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'class';
+            var COMPODOC_CURRENT_PAGE_URL = 'SessionValidationError.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

@@ -1,0 +1,976 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  Menu</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/menu/menu.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-menu</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+</div>
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLinkActive" target="_blank" >RouterLinkActive</a></code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./menu.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./menu.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./menu.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="../components/AppComponent.html" target="_self" >AppComponent</a></code>
+                                </li>
+                        </ul>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+                                </li>
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLinkActive" target="_blank" >RouterLinkActive</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#aiChat" >aiChat</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#authService" >authService</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#currentUser" >currentUser</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier"></span>
+                                <a href="#menuElement" >menuElement</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#username" >username</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#userService" >userService</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#toggleMenu" >toggleMenu</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+
+
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="toggleMenu"></a>
+                    <span class="name">
+                        <span ><b>toggleMenu</b></span>
+                        <a href="#toggleMenu"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>toggleMenu()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="34"
+                                    class="link-to-prism">src/app/shared/menu/menu.ts:34</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="aiChat"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>aiChat</b></span>
+                        <a href="#aiChat"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(AiChat)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="26" class="link-to-prism">src/app/shared/menu/menu.ts:26</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="authService"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>authService</b></span>
+                        <a href="#authService"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(Auth)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="25" class="link-to-prism">src/app/shared/menu/menu.ts:25</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="currentUser"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>currentUser</b></span>
+                        <a href="#currentUser"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>this.authService.currentUser</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="28" class="link-to-prism">src/app/shared/menu/menu.ts:28</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="menuElement"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>menuElement</b></span>
+                        <a href="#menuElement"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>ElementRef&lt;HTMLElement&gt;</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @ViewChild(&#x27;menu&#x27;)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="22" class="link-to-prism">src/app/shared/menu/menu.ts:22</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="username"></a>
+                    <span class="name">
+                            <span class="modifier">Readonly</span>
+                        <span ><b>username</b></span>
+                        <a href="#username"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>computed(
+        () &#x3D;&gt;
+            this.currentUser()?.username ?? this.userService.getGuestUsername(),
+    )</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="29" class="link-to-prism">src/app/shared/menu/menu.ts:29</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="userService"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>userService</b></span>
+                        <a href="#userService"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>inject(UserService)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="24" class="link-to-prism">src/app/shared/menu/menu.ts:24</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import {
+    Component,
+    computed,
+    ElementRef,
+    ViewChild,
+    inject,
+} from &#x27;@angular/core&#x27;;
+import { RouterLink, RouterLinkActive } from &#x27;@angular/router&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { User as UserService } from &#x27;../../shared/services/user&#x27;;
+import { Auth } from &#x27;../../shared/services/auth&#x27;;
+import { AiChat } from &#x27;../services/ai-chat&#x27;;
+
+@Component({
+    selector: &#x27;app-menu&#x27;,
+    imports: [RouterLink, MatIconModule, MatButtonModule, RouterLinkActive],
+    templateUrl: &#x27;./menu.html&#x27;,
+    styleUrl: &#x27;./menu.scss&#x27;,
+})
+export class Menu {
+    @ViewChild(&#x27;menu&#x27;) menuElement!: ElementRef&lt;HTMLElement&gt;;
+
+    private readonly userService &#x3D; inject(UserService);
+    private readonly authService &#x3D; inject(Auth);
+    readonly aiChat &#x3D; inject(AiChat);
+
+    readonly currentUser &#x3D; this.authService.currentUser;
+    readonly username &#x3D; computed(
+        () &#x3D;&gt;
+            this.currentUser()?.username ?? this.userService.getGuestUsername(),
+    );
+
+    toggleMenu() {
+        if (this.menuElement.nativeElement.classList.contains(&#x27;closed&#x27;)) {
+            this.menuElement.nativeElement.classList.remove(&#x27;closed&#x27;);
+        } else {
+            this.menuElement.nativeElement.classList.add(&#x27;closed&#x27;);
+        }
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;div id&#x3D;&quot;menu&quot; #menu&gt;
+    &lt;section id&#x3D;&quot;heading&quot;&gt;
+        &lt;div&gt;
+            &lt;h1 class&#x3D;&quot;text-normal font-h3 text-accent&quot;&gt;SimTelemetry&lt;/h1&gt;
+        &lt;h2 class&#x3D;&quot;text-normal font-small&quot;&gt;Racing Analytics&lt;/h2&gt;
+        &lt;/div&gt;
+        &lt;button mat-icon-button (click)&#x3D;&quot;toggleMenu()&quot;&gt;
+            &lt;mat-icon id&#x3D;&quot;icon-left&quot;&gt;keyboard_arrow_left&lt;/mat-icon&gt;
+            &lt;mat-icon id&#x3D;&quot;icon-right&quot;&gt;keyboard_arrow_right&lt;/mat-icon&gt;
+        &lt;/button&gt;
+    &lt;/section&gt;
+    &lt;nav&gt;
+        &lt;a routerLink&#x3D;&quot;dashboard&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;dashboard&lt;/mat-icon&gt;&lt;span&gt;Dashboard&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;live-session&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;sensors&lt;/mat-icon&gt;&lt;span&gt;Live Session&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;sessions&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;history&lt;/mat-icon&gt;&lt;span&gt;Session History&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;lap-comparison&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;ssid_chart&lt;/mat-icon&gt;&lt;span&gt;Lap Comparison&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;training&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;smart_toy&lt;/mat-icon&gt;&lt;span&gt;AI Coach&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;setups&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;build&lt;/mat-icon&gt;&lt;span&gt;Setup Manager&lt;/span&gt;&lt;/a&gt;
+        &lt;a routerLink&#x3D;&quot;settings&quot; routerLinkActive&#x3D;&quot;selected&quot;&gt;&lt;mat-icon&gt;settings&lt;/mat-icon&gt;&lt;span&gt;Settings&lt;/span&gt;&lt;/a&gt;
+    &lt;/nav&gt;
+    &lt;button
+            class&#x3D;&quot;ai-chat-button&quot;
+            type&#x3D;&quot;button&quot;
+            [class.selected]&#x3D;&quot;aiChat.panelOpen()&quot;
+            [attr.aria-expanded]&#x3D;&quot;aiChat.panelOpen()&quot;
+            aria-controls&#x3D;&quot;ai-chat-panel&quot;
+            (click)&#x3D;&quot;aiChat.togglePanel()&quot;
+        &gt;
+            &lt;mat-icon&gt;forum&lt;/mat-icon&gt;
+            &lt;span&gt;AI Chat&lt;/span&gt;
+        &lt;/button&gt;
+    &lt;a
+        id&#x3D;&quot;user&quot;
+        class&#x3D;&quot;bg-2&quot;
+        routerLink&#x3D;&quot;/settings&quot;
+        fragment&#x3D;&quot;account-sync&quot;
+        aria-label&#x3D;&quot;Open Account &amp; Sync settings&quot;
+    &gt;
+        &lt;img id&#x3D;&quot;profile-picture&quot; src&#x3D;&quot;assets/profile-default.png&quot; alt&#x3D;&quot;Profile picture&quot; /&gt;
+        &lt;p class&#x3D;&quot;font-small&quot;&gt;{{ username() }}&lt;/p&gt;
+    &lt;/a&gt;
+&lt;/div&gt;
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./menu.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+#menu {
+    width: style-definitions.$menu-width;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: all 0.3s ease-in-out;
+
+    &amp;.closed {
+        width: style-definitions.$menu-closed-width;
+
+        #heading :is(h1, h2), nav span, #user p {
+            display: none;
+        }
+
+        #heading {
+            justify-content: center;
+        }
+
+        #profile-picture {
+            width: 50px !important;
+        }
+
+        #icon-left {
+            display: none;
+        }
+
+        #icon-right {
+            display: block !important;
+        }
+
+        nav :is(a, button) {
+            justify-content: center;
+            padding: 10px;
+        }
+    }
+
+    #heading {
+        width: 100%;
+        height: style-definitions.$menu-section-height;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        border-bottom: 1px style-definitions.$medium-gray solid;
+        flex: 0 0 style-definitions.$menu-section-height;
+
+        #icon-right {
+            display: none;
+        }
+    }
+
+    nav {
+        display: flex;
+        flex-direction: column;
+        row-gap: 10px;
+        padding: 20px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+        box-sizing: border-box;
+    }
+
+    nav a, .ai-chat-button {
+        text-decoration: none;
+        display: flex;
+        position: relative;
+        column-gap: 20px;
+        padding: 20px;
+        justify-content: flex-start;
+        align-items: center;
+        font-size: large;
+        color: style-definitions.$text-main-color;
+        border-radius: style-definitions.$standard-border-radius;
+        border: 0;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        width: 100%;
+        box-sizing: border-box;
+
+        &amp;:hover {
+            background-color: style-definitions.$dark-gray-4;
+            cursor: pointer;
+        }
+
+        mat-icon {
+            scale: 1.4;
+        }
+
+        &amp;.selected {
+            background-color: style-definitions.$main-color;
+            color: style-definitions.$text-on-accent-color;
+
+            &amp;:hover {
+                background-color: style-definitions.$main-color-hover;
+            }
+        }
+    }
+
+    .ai-chat-button {
+        flex: 0 0 auto;
+        margin: 10px 20px;
+        width: calc(100% - 40px) !important;
+        box-sizing: border-box;
+
+        &amp;.selected {
+            background-color: style-definitions.$theme-level-6;
+
+            &amp;:hover {
+                background-color: style-definitions.$theme-level-4;
+            }
+        }
+    }
+
+    #user {
+        width: 100%;
+        height: style-definitions.$menu-section-height;
+        position: static;
+        flex: 0 0 style-definitions.$menu-section-height;
+        z-index: 99;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        column-gap: 10px;
+        justify-content: center;
+        align-items: center;
+        border-top: 1px style-definitions.$medium-gray solid;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &amp;:focus-visible {
+            outline: 2px solid style-definitions.$main-color;
+            outline-offset: -2px;
+        }
+
+        #profile-picture {
+            width: 15%;
+        }
+
+        p {
+            width: fit-content;
+            max-width: 70%;
+            overflow-wrap: break-word;
+            text-align: center;
+        }
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><div id="menu" #menu>    <section id="heading">        <div>            <h1 class="text-normal font-h3 text-accent">SimTelemetry</h1>        <h2 class="text-normal font-small">Racing Analytics</h2>        </div>        <button mat-icon-button (click)="toggleMenu()">            <mat-icon id="icon-left">keyboard_arrow_left</mat-icon>            <mat-icon id="icon-right">keyboard_arrow_right</mat-icon>        </button>    </section>    <nav>        <a routerLink="dashboard" routerLinkActive="selected"><mat-icon>dashboard</mat-icon><span>Dashboard</span></a>        <a routerLink="live-session" routerLinkActive="selected"><mat-icon>sensors</mat-icon><span>Live Session</span></a>        <a routerLink="sessions" routerLinkActive="selected"><mat-icon>history</mat-icon><span>Session History</span></a>        <a routerLink="lap-comparison" routerLinkActive="selected"><mat-icon>ssid_chart</mat-icon><span>Lap Comparison</span></a>        <a routerLink="training" routerLinkActive="selected"><mat-icon>smart_toy</mat-icon><span>AI Coach</span></a>        <a routerLink="setups" routerLinkActive="selected"><mat-icon>build</mat-icon><span>Setup Manager</span></a>        <a routerLink="settings" routerLinkActive="selected"><mat-icon>settings</mat-icon><span>Settings</span></a>    </nav>    <button            class="ai-chat-button"            type="button"            [class.selected]="aiChat.panelOpen()"            [attr.aria-expanded]="aiChat.panelOpen()"            aria-controls="ai-chat-panel"            (click)="aiChat.togglePanel()"        >            <mat-icon>forum</mat-icon>            <span>AI Chat</span>        </button>    <a        id="user"        class="bg-2"        routerLink="/settings"        fragment="account-sync"        aria-label="Open Account & Sync settings"    >        <img id="profile-picture" src="assets/profile-default.png" alt="Profile picture" />        <p class="font-small">{{ username() }}</p>    </a></div></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'Menu'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'Menu.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

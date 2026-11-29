@@ -1,0 +1,3184 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  Setups</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/pages/setups/setups.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+    <p class="comment">
+        <h3>Implements</h3>
+    </p>
+    <p class="comment">
+                    <code><a href="https://angular.dev/api/core/AfterViewInit" target="_blank" >AfterViewInit</a></code>
+                    <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+    </p>
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-setups</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>        <code><a href="../components/FilterCard.html" target="_self" >FilterCard</a></code>
+</div>
+                        <div>    <code>MatTableModule</code>
+</div>
+                        <div>    <code>MatSortModule</code>
+</div>
+                        <div>    <code>CapitalizePipe</code>
+</div>
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+</div>
+                        <div>        <code><a href="../components/SetupCard.html" target="_self" >SetupCard</a></code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./setups.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./setups.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./setups.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <p class="comment"><i>No results matching.</i></p>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                            <code><a href="../components/FilterCard.html" target="_self" >FilterCard</a></code>
+                                </li>
+                                <li>
+                                        <code>MatTableModule</code>
+                                </li>
+                                <li>
+                                        <code>MatSortModule</code>
+                                </li>
+                                <li>
+                                        <code>CapitalizePipe</code>
+                                </li>
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/router/RouterLink" target="_blank" >RouterLink</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/SetupCard.html" target="_self" >SetupCard</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/AfterViewInit" target="_blank" >AfterViewInit</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#cars" >cars</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#displayedColumns" >displayedColumns</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#favoriteSetups" >favoriteSetups</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#games" >games</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Private</span>
+                                    <span class="modifier">Readonly</span>
+                                <a href="#pendingCloudActionSetupIds" >pendingCloudActionSetupIds</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedCar" >selectedCar</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedConditions" >selectedConditions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedGame" >selectedGame</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedSetup" >selectedSetup</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#selectedTrack" >selectedTrack</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#setupDataSource" >setupDataSource</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#setups" >setups</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#setupsToCompare" >setupsToCompare</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier"></span>
+                                <a href="#sort" >sort</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trackLayouts" >trackLayouts</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#tracks" >tracks</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#clearSelectedSetup" >clearSelectedSetup</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#deleteSetup" >deleteSetup</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarName" >getCarName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarNames" >getCarNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getConditionNames" >getConditionNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameAbbreviationById" >getGameAbbreviationById</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameNames" >getGameNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSetupDataSource" >getSetupDataSource</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSetupIdsToCompare" >getSetupIdsToCompare</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrackAbbreviationById" >getTrackAbbreviationById</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrackNames" >getTrackNames</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#handleCloudAction" >handleCloudAction</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isCloudActionPending" >isCloudActionPending</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isSetupFavorite" >isSetupFavorite</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#loadInitialData" >loadInitialData</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#ngAfterViewInit" >ngAfterViewInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#ngOnInit" >ngOnInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#selectSetup" >selectSetup</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateFavoriteSetups" >updateFavoriteSetups</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedCar" >updateSelectedCar</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedConditions" >updateSelectedConditions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedGame" >updateSelectedGame</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSelectedTrack" >updateSelectedTrack</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updateSetupsToCompare" >updateSetupsToCompare</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(commonService: <a href="../injectables/Common.html" target="_self">Common</a>, cdr: <a href="https://angular.dev/api/core/ChangeDetectorRef" target="_blank">ChangeDetectorRef</a>, gameService: <a href="../injectables/Game.html" target="_self">GameService</a>, carService: <a href="../injectables/Car.html" target="_self">CarService</a>, trackService: <a href="../injectables/Track.html" target="_self">TrackService</a>, trackLayoutService: TrackLayoutService, setupService: <a href="../injectables/Setup.html" target="_self">SetupService</a>, sessionSynchronization: <a href="../injectables/SessionSynchronization.html" target="_self">SessionSynchronization</a>, setupSynchronization: <a href="../injectables/SetupSynchronization.html" target="_self">SetupSynchronization</a>, userService: <a href="../injectables/User.html" target="_self">UserService</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="81" class="link-to-prism">src/app/pages/setups/setups.ts:81</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>commonService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Common.html" target="_self" >Common</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>cdr</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="https://angular.dev/api/core/ChangeDetectorRef" target="_blank" >ChangeDetectorRef</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>gameService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Game.html" target="_self" >GameService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>carService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Car.html" target="_self" >CarService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Track.html" target="_self" >TrackService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackLayoutService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/TrackLayout.html" target="_self" >TrackLayoutService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>setupService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Setup.html" target="_self" >SetupService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>sessionSynchronization</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/SessionSynchronization.html" target="_self" >SessionSynchronization</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>setupSynchronization</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/SetupSynchronization.html" target="_self" >SetupSynchronization</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>userService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/User.html" target="_self" >UserService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clearSelectedSetup"></a>
+                    <span class="name">
+                        <span ><b>clearSelectedSetup</b></span>
+                        <a href="#clearSelectedSetup"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>clearSelectedSetup()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="257"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:257</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="deleteSetup"></a>
+                    <span class="name">
+                        <span ><b>deleteSetup</b></span>
+                        <a href="#deleteSetup"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>deleteSetup()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="378"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:378</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarName"></a>
+                    <span class="name">
+                        <span ><b>getCarName</b></span>
+                        <a href="#getCarName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarName(carName: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="166"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:166</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>carName</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >any</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarNames"></a>
+                    <span class="name">
+                        <span ><b>getCarNames</b></span>
+                        <a href="#getCarNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="192"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:192</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getConditionNames"></a>
+                    <span class="name">
+                        <span ><b>getConditionNames</b></span>
+                        <a href="#getConditionNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getConditionNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="205"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:205</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameAbbreviationById"></a>
+                    <span class="name">
+                        <span ><b>getGameAbbreviationById</b></span>
+                        <a href="#getGameAbbreviationById"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameAbbreviationById(gameId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="158"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:158</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>gameId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >any</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameNames"></a>
+                    <span class="name">
+                        <span ><b>getGameNames</b></span>
+                        <a href="#getGameNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="170"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:170</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSetupDataSource"></a>
+                    <span class="name">
+                        <span ><b>getSetupDataSource</b></span>
+                        <a href="#getSetupDataSource"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSetupDataSource()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="225"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:225</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/Setup.html" target="_self" >MatTableDataSource&lt;Setup&gt;</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSetupIdsToCompare"></a>
+                    <span class="name">
+                        <span ><b>getSetupIdsToCompare</b></span>
+                        <a href="#getSetupIdsToCompare"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSetupIdsToCompare()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="150"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:150</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrackAbbreviationById"></a>
+                    <span class="name">
+                        <span ><b>getTrackAbbreviationById</b></span>
+                        <a href="#getTrackAbbreviationById"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrackAbbreviationById(trackId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="162"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:162</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>trackId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >any</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrackNames"></a>
+                    <span class="name">
+                        <span ><b>getTrackNames</b></span>
+                        <a href="#getTrackNames"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrackNames()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="181"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:181</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>string[]</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="handleCloudAction"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>handleCloudAction</b></span>
+                        <a href="#handleCloudAction"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>handleCloudAction(setup: <a href="../injectables/Setup.html" target="_self">Setup</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="271"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:271</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setup</td>
+                                            <td>
+                                                            <code><a href="../injectables/Setup.html" target="_self" >Setup</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isCloudActionPending"></a>
+                    <span class="name">
+                        <span ><b>isCloudActionPending</b></span>
+                        <a href="#isCloudActionPending"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isCloudActionPending(setupId: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="267"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:267</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+                        <div class="io-description"><p>Checks if a cloud action is pending for the given setup ID.</p>
+</div>
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                                <td>Description</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setupId</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                            <td>
+                                                    <p>The ID of the setup to check.</p>
+
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                <p><code>true</code> if a cloud action is pending for the setup, otherwise <code>false</code>.</p>
+
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isSetupFavorite"></a>
+                    <span class="name">
+                        <span ><b>isSetupFavorite</b></span>
+                        <a href="#isSetupFavorite"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isSetupFavorite(setup: <a href="../injectables/Setup.html" target="_self">Setup</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="154"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:154</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setup</td>
+                                            <td>
+                                                            <code><a href="../injectables/Setup.html" target="_self" >Setup</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadInitialData"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>loadInitialData</b></span>
+                        <a href="#loadInitialData"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>loadInitialData()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="105"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:105</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngAfterViewInit"></a>
+                    <span class="name">
+                        <span ><b>ngAfterViewInit</b></span>
+                        <a href="#ngAfterViewInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>ngAfterViewInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="116"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:116</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnInit"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>ngOnInit</b></span>
+                        <a href="#ngOnInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>ngOnInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="96"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:96</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectSetup"></a>
+                    <span class="name">
+                        <span ><b>selectSetup</b></span>
+                        <a href="#selectSetup"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>selectSetup(setup: <a href="../injectables/Setup.html" target="_self">Setup</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="253"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:253</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setup</td>
+                                            <td>
+                                                            <code><a href="../injectables/Setup.html" target="_self" >Setup</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateFavoriteSetups"></a>
+                    <span class="name">
+                        <span ><b>updateFavoriteSetups</b></span>
+                        <a href="#updateFavoriteSetups"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateFavoriteSetups(setupIds: string[])</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="362"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:362</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setupIds</td>
+                                            <td>
+                                                        <code>string[]</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedCar"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedCar</b></span>
+                        <a href="#updateSelectedCar"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedCar(selectedCar: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="217"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:217</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedCar</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedConditions"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedConditions</b></span>
+                        <a href="#updateSelectedConditions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedConditions(selectedConditions: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="221"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:221</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedConditions</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedGame"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedGame</b></span>
+                        <a href="#updateSelectedGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedGame(selectedGame: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="209"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:209</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedGame</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSelectedTrack"></a>
+                    <span class="name">
+                        <span ><b>updateSelectedTrack</b></span>
+                        <a href="#updateSelectedTrack"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSelectedTrack(selectedTrack: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank">string</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="213"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:213</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>selectedTrack</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updateSetupsToCompare"></a>
+                    <span class="name">
+                        <span ><b>updateSetupsToCompare</b></span>
+                        <a href="#updateSetupsToCompare"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updateSetupsToCompare(setups: <a href="../injectables/Setup.html" target="_self">Setup[]</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="367"
+                                    class="link-to-prism">src/app/pages/setups/setups.ts:367</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>setups</td>
+                                            <td>
+                                                            <code><a href="../injectables/Setup.html" target="_self" >Setup[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="cars"></a>
+                    <span class="name">
+                        <span ><b>cars</b></span>
+                        <a href="#cars"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Car.html" target="_self" >Car[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="57" class="link-to-prism">src/app/pages/setups/setups.ts:57</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="displayedColumns"></a>
+                    <span class="name">
+                        <span ><b>displayedColumns</b></span>
+                        <a href="#displayedColumns"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[
+        &#x27;favorite&#x27;,
+        &#x27;name&#x27;,
+        &#x27;game&#x27;,
+        &#x27;track&#x27;,
+        &#x27;car&#x27;,
+        &#x27;conditions&#x27;,
+        &#x27;status&#x27;,
+    ]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="71" class="link-to-prism">src/app/pages/setups/setups.ts:71</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="favoriteSetups"></a>
+                    <span class="name">
+                        <span ><b>favoriteSetups</b></span>
+                        <a href="#favoriteSetups"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>string[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="61" class="link-to-prism">src/app/pages/setups/setups.ts:61</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="games"></a>
+                    <span class="name">
+                        <span ><b>games</b></span>
+                        <a href="#games"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Game.html" target="_self" >Game[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="56" class="link-to-prism">src/app/pages/setups/setups.ts:56</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="pendingCloudActionSetupIds"></a>
+                    <span class="name">
+                            <span class="modifier">Private</span>
+                            <span class="modifier">Readonly</span>
+                        <span ><b>pendingCloudActionSetupIds</b></span>
+                        <a href="#pendingCloudActionSetupIds"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>new Set&lt;string&gt;()</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="64" class="link-to-prism">src/app/pages/setups/setups.ts:64</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedCar"></a>
+                    <span class="name">
+                        <span ><b>selectedCar</b></span>
+                        <a href="#selectedCar"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="67" class="link-to-prism">src/app/pages/setups/setups.ts:67</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedConditions"></a>
+                    <span class="name">
+                        <span ><b>selectedConditions</b></span>
+                        <a href="#selectedConditions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="69" class="link-to-prism">src/app/pages/setups/setups.ts:69</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedGame"></a>
+                    <span class="name">
+                        <span ><b>selectedGame</b></span>
+                        <a href="#selectedGame"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="66" class="link-to-prism">src/app/pages/setups/setups.ts:66</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedSetup"></a>
+                    <span class="name">
+                        <span ><b>selectedSetup</b></span>
+                        <a href="#selectedSetup"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Setup.html" target="_self" >Setup | null</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="63" class="link-to-prism">src/app/pages/setups/setups.ts:63</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="selectedTrack"></a>
+                    <span class="name">
+                        <span ><b>selectedTrack</b></span>
+                        <a href="#selectedTrack"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>&#x27;&#x27;</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="68" class="link-to-prism">src/app/pages/setups/setups.ts:68</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="setupDataSource"></a>
+                    <span class="name">
+                        <span ><b>setupDataSource</b></span>
+                        <a href="#setupDataSource"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>unknown</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>new MatTableDataSource(this.setups)</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="81" class="link-to-prism">src/app/pages/setups/setups.ts:81</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="setups"></a>
+                    <span class="name">
+                        <span ><b>setups</b></span>
+                        <a href="#setups"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Setup.html" target="_self" >Setup[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="55" class="link-to-prism">src/app/pages/setups/setups.ts:55</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="setupsToCompare"></a>
+                    <span class="name">
+                        <span ><b>setupsToCompare</b></span>
+                        <a href="#setupsToCompare"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Setup.html" target="_self" >Setup[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="62" class="link-to-prism">src/app/pages/setups/setups.ts:62</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="sort"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                        <span ><b>sort</b></span>
+                        <a href="#sort"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>MatSort</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @ViewChild(MatSort)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="53" class="link-to-prism">src/app/pages/setups/setups.ts:53</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trackLayouts"></a>
+                    <span class="name">
+                        <span ><b>trackLayouts</b></span>
+                        <a href="#trackLayouts"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>TrackLayout[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="59" class="link-to-prism">src/app/pages/setups/setups.ts:59</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="tracks"></a>
+                    <span class="name">
+                        <span ><b>tracks</b></span>
+                        <a href="#tracks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Track.html" target="_self" >Track[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="58" class="link-to-prism">src/app/pages/setups/setups.ts:58</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import {
+    AfterViewInit,
+    ChangeDetectorRef,
+    Component,
+    OnInit,
+    ViewChild,
+} from &#x27;@angular/core&#x27;;
+import { FilterCard } from &#x27;../../shared/elements/filter-card/filter-card&#x27;;
+import { Game } from &#x27;../../shared/interfaces/Game&#x27;;
+import { Car } from &#x27;../../shared/interfaces/Car&#x27;;
+import { Track } from &#x27;../../shared/interfaces/Track&#x27;;
+import { TrackLayout } from &#x27;../../shared/interfaces/TrackLayout&#x27;;
+import { Game as GameService } from &#x27;../../shared/services/game&#x27;;
+import { Car as CarService } from &#x27;../../shared/services/car&#x27;;
+import { Track as TrackService } from &#x27;../../shared/services/track&#x27;;
+import { TrackLayout as TrackLayoutService } from &#x27;../../shared/services/track-layout&#x27;;
+import { Setup as SetupService } from &#x27;../../shared/services/setup&#x27;;
+import { environment } from &#x27;../../../environments/environment&#x27;;
+import { Setup } from &#x27;../../shared/interfaces/Setup&#x27;;
+
+import { MatSort, MatSortModule } from &#x27;@angular/material/sort&#x27;;
+import { MatTableDataSource, MatTableModule } from &#x27;@angular/material/table&#x27;;
+import { CapitalizePipe } from &#x27;../../shared/pipes/capitalize-pipe&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { RouterLink } from &#x27;@angular/router&#x27;;
+import { SetupCard } from &#x27;../../shared/elements/setup-card/setup-card&#x27;;
+import { Common } from &#x27;../../shared/services/common&#x27;;
+import { SessionSynchronization } from &#x27;../../shared/services/session-synchronization&#x27;;
+import { SetupSynchronization } from &#x27;../../shared/services/setup-synchronization&#x27;;
+import { User as UserService } from &#x27;../../shared/services/user&#x27;;
+import {
+    createApiFailureLog,
+    normalizeApiError,
+} from &#x27;../../shared/utilities/api-error&#x27;;
+
+@Component({
+    selector: &#x27;app-setups&#x27;,
+    imports: [
+        FilterCard,
+        MatTableModule,
+        MatSortModule,
+        CapitalizePipe,
+        MatIconModule,
+        MatButtonModule,
+        RouterLink,
+        SetupCard,
+    ],
+    templateUrl: &#x27;./setups.html&#x27;,
+    styleUrl: &#x27;./setups.scss&#x27;,
+})
+export class Setups implements AfterViewInit, OnInit {
+    @ViewChild(MatSort) sort!: MatSort;
+
+    setups: Setup[] &#x3D; [];
+    games: Game[] &#x3D; [];
+    cars: Car[] &#x3D; [];
+    tracks: Track[] &#x3D; [];
+    trackLayouts: TrackLayout[] &#x3D; [];
+
+    favoriteSetups: string[] &#x3D; [];
+    setupsToCompare: Setup[] &#x3D; [];
+    selectedSetup: Setup | null &#x3D; null;
+    private readonly pendingCloudActionSetupIds &#x3D; new Set&lt;string&gt;();
+
+    selectedGame: string &#x3D; &#x27;&#x27;;
+    selectedCar: string &#x3D; &#x27;&#x27;;
+    selectedTrack: string &#x3D; &#x27;&#x27;;
+    selectedConditions: string &#x3D; &#x27;&#x27;;
+
+    displayedColumns: string[] &#x3D; [
+        &#x27;favorite&#x27;,
+        &#x27;name&#x27;,
+        &#x27;game&#x27;,
+        &#x27;track&#x27;,
+        &#x27;car&#x27;,
+        &#x27;conditions&#x27;,
+        &#x27;status&#x27;,
+    ];
+
+    setupDataSource &#x3D; new MatTableDataSource(this.setups);
+
+    constructor(
+        private commonService: Common,
+        private cdr: ChangeDetectorRef,
+        private gameService: GameService,
+        private carService: CarService,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+        private setupService: SetupService,
+        private sessionSynchronization: SessionSynchronization,
+        private setupSynchronization: SetupSynchronization,
+        private userService: UserService,
+    ) {}
+
+    async ngOnInit(): Promise&lt;void&gt; {
+        await this.loadInitialData();
+        this.favoriteSetups &#x3D; this.commonService.getFavoriteSetups();
+        this.setupsToCompare &#x3D; this.commonService.getSetupsToCompare();
+
+        // update table data source
+        this.setupDataSource.data &#x3D; this.setups;
+    }
+
+    async loadInitialData(): Promise&lt;void&gt; {
+        [this.games, this.cars, this.tracks, this.trackLayouts, this.setups] &#x3D;
+            await Promise.all([
+                this.gameService.getAllGames(),
+                this.carService.getAllCars(),
+                this.trackService.getAllTracks(),
+                this.trackLayoutService.getAllTrackLayouts(),
+                this.setupService.getAllSetups(),
+            ]);
+    }
+
+    ngAfterViewInit(): void {
+        this.setupDataSource.sort &#x3D; this.sort;
+        this.setupDataSource.sortingDataAccessor &#x3D; (item, property) &#x3D;&gt; {
+            switch (property) {
+                case &#x27;favorite&#x27;:
+                    return this.isSetupFavorite(item) ? 0 : 1;
+                case &#x27;name&#x27;:
+                    return item[property];
+                case &#x27;game&#x27;:
+                    return (
+                        this.getGameAbbreviationById(
+                            item.game_id,
+                        )?.toLowerCase() || &#x27;&#x27;
+                    );
+                case &#x27;track&#x27;:
+                    return (
+                        this.getTrackAbbreviationById(
+                            item.track_id,
+                        )?.toLowerCase() || &#x27;&#x27;
+                    );
+                case &#x27;car&#x27;:
+                    return (
+                        this.getCarName(item.car_id ?? &#x27;&#x27;)?.toLowerCase() || &#x27;&#x27;
+                    );
+                case &#x27;conditions&#x27;:
+                    return item[property];
+                case &#x27;status&#x27;:
+                    return item[&#x27;is_synced&#x27;] ? 0 : 1;
+                default:
+                    return &#x27;&#x27;;
+            }
+        };
+    }
+
+    getSetupIdsToCompare(): string[] {
+        return this.setupsToCompare.flatMap((s) &#x3D;&gt; s.id);
+    }
+
+    isSetupFavorite(setup: Setup): boolean {
+        return this.favoriteSetups.includes(setup.id);
+    }
+
+    getGameAbbreviationById(gameId: string) {
+        return this.games.find((g) &#x3D;&gt; g.id &#x3D;&#x3D;&#x3D; gameId)?.abbreviation || &#x27;&#x27;;
+    }
+
+    getTrackAbbreviationById(trackId: string) {
+        return this.tracks.find((t) &#x3D;&gt; t.id &#x3D;&#x3D;&#x3D; trackId)?.abbreviation || &#x27;&#x27;;
+    }
+
+    getCarName(carName: string) {
+        return this.cars.find((c) &#x3D;&gt; c.id &#x3D;&#x3D;&#x3D; carName)?.name || &#x27;&#x27;;
+    }
+
+    getGameNames(): string[] {
+        const gamesIds: string[] &#x3D; this.setups.flatMap((s) &#x3D;&gt; s.game_id);
+        return Array.from(
+            new Set(
+                this.games
+                    .filter((g) &#x3D;&gt; gamesIds.includes(g.id))
+                    .flatMap((g) &#x3D;&gt; g.name),
+            ),
+        );
+    }
+
+    getTrackNames(): string[] {
+        const trackIds: string[] &#x3D; this.setups.flatMap((s) &#x3D;&gt; s.track_id);
+        return Array.from(
+            new Set(
+                this.tracks
+                    .filter((t) &#x3D;&gt; trackIds.includes(t.id))
+                    .flatMap((t) &#x3D;&gt; t.name),
+            ),
+        );
+    }
+
+    getCarNames(): string[] {
+        const carIds: string[] &#x3D; this.setups.flatMap((s) &#x3D;&gt;
+            s.car_id ? [s.car_id] : [],
+        );
+        return Array.from(
+            new Set(
+                this.cars
+                    .filter((c) &#x3D;&gt; carIds.includes(c.id))
+                    .flatMap((c) &#x3D;&gt; c.name),
+            ),
+        );
+    }
+
+    getConditionNames(): string[] {
+        return Array.from(new Set(this.setups.flatMap((s) &#x3D;&gt; s.conditions)));
+    }
+
+    updateSelectedGame(selectedGame: string): void {
+        this.selectedGame &#x3D; selectedGame;
+    }
+
+    updateSelectedTrack(selectedTrack: string): void {
+        this.selectedTrack &#x3D; selectedTrack;
+    }
+
+    updateSelectedCar(selectedCar: string): void {
+        this.selectedCar &#x3D; selectedCar;
+    }
+
+    updateSelectedConditions(selectedConditions: string): void {
+        this.selectedConditions &#x3D; selectedConditions;
+    }
+
+    getSetupDataSource(): MatTableDataSource&lt;Setup&gt; {
+        const selectedGameId: string &#x3D;
+            this.games.find((g) &#x3D;&gt; g.name &#x3D;&#x3D;&#x3D; this.selectedGame)?.id || &#x27;&#x27;;
+        const selectedTrackId: string &#x3D;
+            this.tracks.find((t) &#x3D;&gt; t.name &#x3D;&#x3D;&#x3D; this.selectedTrack)?.id || &#x27;&#x27;;
+        const selectedCarId: string &#x3D;
+            this.cars.find((c) &#x3D;&gt; c.name &#x3D;&#x3D;&#x3D; this.selectedCar)?.id || &#x27;&#x27;;
+
+        const filteredSetups: Setup[] &#x3D; this.setups.filter(
+            (s) &#x3D;&gt;
+                (!this.selectedGame ||
+                    this.selectedGame &#x3D;&#x3D;&#x3D; &#x27;All&#x27; ||
+                    s.game_id &#x3D;&#x3D;&#x3D; selectedGameId) &amp;&amp;
+                (!this.selectedTrack ||
+                    this.selectedTrack &#x3D;&#x3D;&#x3D; &#x27;All&#x27; ||
+                    s.track_id &#x3D;&#x3D;&#x3D; selectedTrackId) &amp;&amp;
+                (!this.selectedCar ||
+                    this.selectedCar &#x3D;&#x3D;&#x3D; &#x27;All&#x27; ||
+                    s.car_id &#x3D;&#x3D;&#x3D; selectedCarId) &amp;&amp;
+                (!this.selectedConditions ||
+                    this.selectedConditions &#x3D;&#x3D;&#x3D; &#x27;All&#x27; ||
+                    s.conditions &#x3D;&#x3D;&#x3D; this.selectedConditions),
+        );
+
+        this.setupDataSource.data &#x3D; filteredSetups;
+        return this.setupDataSource;
+    }
+
+    selectSetup(setup: Setup): void {
+        this.selectedSetup &#x3D; setup;
+    }
+
+    clearSelectedSetup(): void {
+        this.selectedSetup &#x3D; null;
+    }
+
+    /**
+     * Checks if a cloud action is pending for the given setup ID.
+     *
+     * @param setupId The ID of the setup to check.
+     * @returns &#x60;true&#x60; if a cloud action is pending for the setup, otherwise &#x60;false&#x60;.
+     */
+    isCloudActionPending(setupId: string): boolean {
+        return this.pendingCloudActionSetupIds.has(setupId);
+    }
+
+    async handleCloudAction(setup: Setup): Promise&lt;void&gt; {
+        // if a cloud action is already pending for this setup, return
+        if (this.isCloudActionPending(setup.id)) {
+            return;
+        }
+
+        this.pendingCloudActionSetupIds.add(setup.id);
+
+        try {
+            let repairSessionLinks: (() &#x3D;&gt; Promise&lt;void&gt;) | null &#x3D; null;
+
+            // if the setup is synced, remove it from the remote server,
+            // otherwise synchronize it to the server
+            if (setup.is_synced) {
+                await this.setupSynchronization.removeRemote(setup);
+            } else {
+                const settings &#x3D; this.userService.getSettings();
+                const affectedSessionIds &#x3D;
+                    await this.setupSynchronization.synchronizeOne(
+                        setup,
+                        settings.synced_setup_visibility,
+                    );
+
+                // if there are sessions affected by the setup synchronization, repair their links
+                if (
+                    affectedSessionIds.length &gt; 0 &amp;&amp;
+                    settings.auto_sync_sessions &amp;&amp;
+                    settings.session_sync_mode &#x3D;&#x3D;&#x3D; &#x27;after_session&#x27;
+                ) {
+                    repairSessionLinks &#x3D; () &#x3D;&gt;
+                        this.sessionSynchronization.synchronizeSetupLinks(
+                            affectedSessionIds,
+                            settings.synced_session_visibility,
+                        );
+                }
+            }
+
+            // refresh the local setup list
+            const refreshedSetups &#x3D; await this.setupService.getAllSetups();
+            this.setups &#x3D; refreshedSetups;
+            this.setupDataSource.data &#x3D; refreshedSetups;
+
+            // update the selected setup if necessary
+            if (this.selectedSetup?.id &#x3D;&#x3D;&#x3D; setup.id) {
+                this.selectedSetup &#x3D;
+                    refreshedSetups.find((item) &#x3D;&gt; item.id &#x3D;&#x3D;&#x3D; setup.id) ??
+                    null;
+            }
+
+            if (repairSessionLinks) {
+                try {
+                    await repairSessionLinks();
+                } catch (error) {
+                    const failure &#x3D; normalizeApiError(
+                        error,
+                        &#x27;Session setup-link repair failed&#x27;,
+                    );
+                    console.error(
+                        &#x27;Failed to synchronize sessions after setup upload:&#x27;,
+                        createApiFailureLog(
+                            &#x27;session_synchronization_failed&#x27;,
+                            &#x27;setup-card&#x27;,
+                            failure,
+                        ),
+                    );
+                    this.commonService.openSnackBar(
+                        &#x60;Setup synchronized, but linked session repair failed: ${failure.userMessage}&#x60;,
+                        &#x27;error&#x27;,
+                    );
+                }
+            }
+        } catch (error) {
+            const failure &#x3D; normalizeApiError(
+                error,
+                &#x27;Failed to update setup cloud status&#x27;,
+            );
+            console.error(
+                &#x27;Failed to update setup cloud status:&#x27;,
+                createApiFailureLog(
+                    &#x27;setup_synchronization_failed&#x27;,
+                    &#x27;setup-card&#x27;,
+                    failure,
+                ),
+            );
+            this.commonService.openSnackBar(failure.userMessage, &#x27;error&#x27;);
+        } finally {
+            // remove the setup ID from the pending cloud action set
+            this.pendingCloudActionSetupIds.delete(setup.id);
+        }
+    }
+
+    updateFavoriteSetups(setupIds: string[]): void {
+        this.favoriteSetups &#x3D; setupIds;
+        this.commonService.setFavoriteSetups(this.favoriteSetups);
+    }
+
+    updateSetupsToCompare(setups: Setup[]): void {
+        if (this.setupsToCompare.length &lt;&#x3D; 3) {
+            this.setupsToCompare &#x3D; setups;
+            this.commonService.setSetupsToCompare(this.setupsToCompare);
+        } else {
+            this.commonService.openSnackBar(
+                &#x27;You can only select 3 setups to compare&#x27;,
+            );
+        }
+    }
+
+    deleteSetup(): void {
+        console.log(&#x60;Deleting setup ${this.selectedSetup?.name}&#x60;);
+        this.setups &#x3D; this.setups.filter(
+            (s) &#x3D;&gt; s.id !&#x3D;&#x3D; this.selectedSetup?.id,
+        );
+        this.selectedSetup &#x3D; null;
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;section id&#x3D;&quot;heading&quot;&gt;
+    &lt;div&gt;
+        &lt;h1 class&#x3D;&quot;font-h1&quot;&gt;Setup Manager&lt;/h1&gt;
+        &lt;p class&#x3D;&quot;font-small text-secondary&quot;&gt;Manage and optimize your car setups&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;button id&#x3D;&quot;compare-setups-button&quot; mat-button routerLink&#x3D;&quot;/setup-comparison&quot; [disabled]&#x3D;&quot;setupsToCompare.length &#x3D;&#x3D;&#x3D; 0&quot;&gt;
+        &lt;mat-icon&gt;balance&lt;/mat-icon&gt;Compare Setups ({{ setupsToCompare.length }})
+    &lt;/button&gt;
+&lt;/section&gt;
+
+&lt;app-filter-card
+    [gameNames]&#x3D;&quot;getGameNames()&quot;
+    [trackNames]&#x3D;&quot;getTrackNames()&quot;
+    [carNames]&#x3D;&quot;getCarNames()&quot;
+    [conditionNames]&#x3D;&quot;getConditionNames()&quot;
+    (selectedGame)&#x3D;&quot;updateSelectedGame($event)&quot;
+    (selectedTrack)&#x3D;&quot;updateSelectedTrack($event)&quot;
+    (selectedCar)&#x3D;&quot;updateSelectedCar($event)&quot;
+    (selectedConditions)&#x3D;&quot;updateSelectedConditions($event)&quot;
+&gt;&lt;/app-filter-card&gt;
+
+&lt;p id&#x3D;&quot;setup-counter&quot; class&#x3D;&quot;font-small text-secondary&quot;&gt;Showing {{ getSetupDataSource().data.length }} of {{ setups.length }} setups&lt;/p&gt;
+
+&lt;section id&#x3D;&quot;setups-content&quot;&gt;
+    &lt;table mat-table [dataSource]&#x3D;&quot;getSetupDataSource()&quot; matSort&gt;
+        &lt;ng-container matColumnDef&#x3D;&quot;favorite&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by favorite&quot;&gt;
+                Fav.
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot;&gt;
+                @if (isSetupFavorite(element)) {
+                    &lt;mat-icon class&#x3D;&quot;favorite-icon&quot;&gt;favorite&lt;/mat-icon&gt;
+                } @else {
+                    &lt;mat-icon&gt;favorite_border&lt;/mat-icon&gt;
+                }
+            &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;name&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by name&quot;&gt;
+                Name
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot; class&#x3D;&quot;font-small&quot;&gt; {{ element.name }} &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;game&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by game&quot;&gt;
+                Game
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot; class&#x3D;&quot;font-small&quot;&gt; {{ getGameAbbreviationById(element.game_id) }} &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;track&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by track&quot;&gt;
+                Track
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot; class&#x3D;&quot;font-small&quot;&gt; {{ getTrackAbbreviationById(element.track_id) }} &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;car&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by car&quot;&gt;
+                Car
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot; class&#x3D;&quot;font-small&quot;&gt; {{ getCarName(element.car_id) }} &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;conditions&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by conditions&quot;&gt;
+                Conditions
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot; class&#x3D;&quot;font-small&quot;&gt; {{ element.conditions | capitalize }} &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;ng-container matColumnDef&#x3D;&quot;status&quot;&gt;
+            &lt;th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription&#x3D;&quot;Sort by status&quot;&gt;
+                Status
+            &lt;/th&gt;
+            &lt;td mat-cell *matCellDef&#x3D;&quot;let element&quot;&gt;
+                @if (element.is_synced) {
+                    &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot; class&#x3D;&quot;cloud-icon&quot; title&#x3D;&quot;Synchronized to cloud&quot;&gt;cloud&lt;/mat-icon&gt;
+                }
+            &lt;/td&gt;
+        &lt;/ng-container&gt;
+
+        &lt;tr mat-header-row *matHeaderRowDef&#x3D;&quot;displayedColumns&quot;&gt;&lt;/tr&gt;
+        &lt;tr
+            mat-row
+            *matRowDef&#x3D;&quot;let row; columns: displayedColumns;&quot;
+            [attr.data-testid]&#x3D;&quot;&#x27;setup-row-&#x27; + row.id&quot;
+            (click)&#x3D;&quot;selectSetup(row)&quot;
+        &gt;&lt;/tr&gt;
+    &lt;/table&gt;
+
+    @if (selectedSetup) {
+        &lt;app-setup-card
+            [setup]&#x3D;&quot;selectedSetup&quot;
+            [favoriteSetups]&#x3D;&quot;favoriteSetups&quot;
+            [setupsToCompare]&#x3D;&quot;setupsToCompare&quot;
+            [gameName]&#x3D;&quot;getGameAbbreviationById(selectedSetup.game_id)&quot;
+            [trackName]&#x3D;&quot;getTrackAbbreviationById(selectedSetup.track_id)&quot;
+            [carName]&#x3D;&quot;getCarName(selectedSetup.car_id ?? &#x27;&#x27;)&quot;
+            [cloudActionPending]&#x3D;&quot;isCloudActionPending(selectedSetup.id)&quot;
+            animate.enter&#x3D;&quot;enter-animation&quot;
+            (close)&#x3D;&quot;clearSelectedSetup()&quot;
+            (cloudAction)&#x3D;&quot;handleCloudAction($event)&quot;
+            (updateFavoriteSetups)&#x3D;&quot;updateFavoriteSetups($event)&quot;
+            (updateCompareStatus)&#x3D;&quot;updateSetupsToCompare($event)&quot;
+            (delete)&#x3D;&quot;deleteSetup()&quot;
+        &gt;&lt;/app-setup-card&gt;
+    }
+&lt;/section&gt;
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./setups.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #compare-setups-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+
+        &amp;:hover {
+            background-color: style-definitions.$main-color-hover;
+        }
+
+        &amp;:disabled {
+            opacity: 0.4;
+        }
+    }
+}
+
+#setup-counter {
+    margin: style-definitions.$small-card-padding 0;
+}
+
+#setups-content {
+    display: flex;
+    width: 100%;
+    column-gap: style-definitions.$small-card-padding;
+
+    table {
+        flex: 1;
+        min-width: 0;
+        height: fit-content;
+
+        th {
+            user-select: none;
+        }
+
+        .favorite-icon {
+            color: style-definitions.$main-color;
+        }
+
+        .cloud-icon {
+            color: style-definitions.$blue;
+        }
+    }
+
+    app-setup-card {
+        flex-shrink: 0;
+    }
+}
+
+.enter-animation {
+    animation: slide-in 0.4s;
+}
+
+@keyframes slide-in {
+    from {
+        transform: translateX(calc(style-definitions.$setup-card-width / 2));
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><section id="heading">    <div>        <h1 class="font-h1">Setup Manager</h1>        <p class="font-small text-secondary">Manage and optimize your car setups</p>    </div>    <button id="compare-setups-button" mat-button routerLink="/setup-comparison" [disabled]="setupsToCompare.length === 0">        <mat-icon>balance</mat-icon>Compare Setups ({{ setupsToCompare.length }})    </button></section><app-filter-card    [gameNames]="getGameNames()"    [trackNames]="getTrackNames()"    [carNames]="getCarNames()"    [conditionNames]="getConditionNames()"    (selectedGame)="updateSelectedGame($event)"    (selectedTrack)="updateSelectedTrack($event)"    (selectedCar)="updateSelectedCar($event)"    (selectedConditions)="updateSelectedConditions($event)"></app-filter-card><p id="setup-counter" class="font-small text-secondary">Showing {{ getSetupDataSource().data.length }} of {{ setups.length }} setups</p><section id="setups-content">    <table mat-table [dataSource]="getSetupDataSource()" matSort>        <ng-container matColumnDef="favorite">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by favorite">                Fav.            </th>            <td mat-cell *matCellDef="let element">                @if (isSetupFavorite(element)) {                    <mat-icon class="favorite-icon">favorite</mat-icon>                } @else {                    <mat-icon>favorite_border</mat-icon>                }            </td>        </ng-container>        <ng-container matColumnDef="name">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by name">                Name            </th>            <td mat-cell *matCellDef="let element" class="font-small"> {{ element.name }} </td>        </ng-container>        <ng-container matColumnDef="game">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by game">                Game            </th>            <td mat-cell *matCellDef="let element" class="font-small"> {{ getGameAbbreviationById(element.game_id) }} </td>        </ng-container>        <ng-container matColumnDef="track">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by track">                Track            </th>            <td mat-cell *matCellDef="let element" class="font-small"> {{ getTrackAbbreviationById(element.track_id) }} </td>        </ng-container>        <ng-container matColumnDef="car">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by car">                Car            </th>            <td mat-cell *matCellDef="let element" class="font-small"> {{ getCarName(element.car_id) }} </td>        </ng-container>        <ng-container matColumnDef="conditions">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by conditions">                Conditions            </th>            <td mat-cell *matCellDef="let element" class="font-small"> {{ element.conditions | capitalize }} </td>        </ng-container>        <ng-container matColumnDef="status">            <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by status">                Status            </th>            <td mat-cell *matCellDef="let element">                @if (element.is_synced) {                    <mat-icon fontSet="material-icons-outlined" class="cloud-icon" title="Synchronized to cloud">cloud</mat-icon>                }            </td>        </ng-container>        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>        <tr            mat-row            *matRowDef="let row; columns: displayedColumns;"            [attr.data-testid]="\'setup-row-\' + row.id"            (click)="selectSetup(row)"        ></tr>    </table>    @if (selectedSetup) {        <app-setup-card            [setup]="selectedSetup"            [favoriteSetups]="favoriteSetups"            [setupsToCompare]="setupsToCompare"            [gameName]="getGameAbbreviationById(selectedSetup.game_id)"            [trackName]="getTrackAbbreviationById(selectedSetup.track_id)"            [carName]="getCarName(selectedSetup.car_id ?? \'\')"            [cloudActionPending]="isCloudActionPending(selectedSetup.id)"            animate.enter="enter-animation"            (close)="clearSelectedSetup()"            (cloudAction)="handleCloudAction($event)"            (updateFavoriteSetups)="updateFavoriteSetups($event)"            (updateCompareStatus)="updateSetupsToCompare($event)"            (delete)="deleteSetup()"        ></app-setup-card>    }</section></div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'Setups'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'Setups.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

@@ -1,0 +1,4483 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content component">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Components</li>
+  <li class="breadcrumb-item"
+  >
+  LiveSession</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/pages/live-session/live-session.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" class="nav-link"
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" class="nav-link"
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+        <li class="nav-item">
+            <a href="#templateData" class="nav-link"
+                role="tab" id="templateData-tab" data-bs-toggle="tab" data-link="template">Template</a>
+        </li>
+        <li class="nav-item">
+            <a href="#styleData" class="nav-link"
+                role="tab" id="styleData-tab" data-bs-toggle="tab" data-link="style">Styles</a>
+        </li>
+        <li class="nav-item">
+            <a href="#tree" class="nav-link"
+                role="tab" id="tree-tab" data-bs-toggle="tab" data-link="dom-tree">DOM Tree</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+    <p class="comment">
+        <h3>Implements</h3>
+    </p>
+    <p class="comment">
+                    <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                    <code><a href="https://angular.dev/api/core/OnChanges" target="_blank" >OnChanges</a></code>
+                    <code><a href="https://angular.dev/api/core/AfterViewChecked" target="_blank" >AfterViewChecked</a></code>
+    </p>
+
+
+<section data-compodoc="block-metadata">
+    <h3>Metadata</h3>
+    <table class="table table-sm table-hover metadata">
+        <tbody>
+
+
+
+
+
+
+
+
+
+
+
+
+            <tr>
+                <td class="col-md-3">selector</td>
+                <td class="col-md-9"><code>app-live-session</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">standalone</td>
+                <td class="col-md-9"><code>true</code></td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">imports</td>
+                <td class="col-md-9">
+                        <div>    <code>MatIconModule</code>
+</div>
+                        <div>    <code>MatButtonModule</code>
+</div>
+                        <div>        <code><a href="../components/Card.html" target="_self" >Card</a></code>
+</div>
+                        <div>        <code><a href="../components/DataCard.html" target="_self" >DataCard</a></code>
+</div>
+                        <div>    <code>MatProgressBar</code>
+</div>
+                        <div>        <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/common/LowerCasePipe" target="_blank" >LowerCasePipe</a></code>
+</div>
+                        <div>        <code><a href="https://angular.dev/api/common/TitleCasePipe" target="_blank" >TitleCasePipe</a></code>
+</div>
+                        <div>    <code>ReplaceSpecialCharactersPipe</code>
+</div>
+                </td>
+            </tr>
+
+            <tr>
+                <td class="col-md-3">styleUrls</td>
+                <td class="col-md-9"><code>./live-session.scss</code></td>
+            </tr>
+
+
+
+
+            <tr>
+                <td class="col-md-3">templateUrl</td>
+                <td class="col-md-9"><code>./live-session.html</code></td>
+            </tr>
+
+
+
+            <tr>
+                <td class="col-md-3">styleUrl</td>
+                <td class="col-md-9"><code>./live-session.scss</code></td>
+            </tr>
+
+
+
+
+
+        </tbody>
+    </table>
+</section>
+
+        <section data-compodoc="block-relationships">
+            <h3>Relationships</h3>
+
+            <div class="row pt-3">
+                <div class="col-sm-6">
+                    <h4>Used by</h4>
+                        <p class="comment"><i>No results matching.</i></p>
+                </div>
+
+                <div class="col-sm-6">
+                    <h4>Depends on</h4>
+                        <ul class="list-unstyled relationships-list">
+                                <li>
+                                        <code>MatIconModule</code>
+                                </li>
+                                <li>
+                                        <code>MatButtonModule</code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/Card.html" target="_self" >Card</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="../components/DataCard.html" target="_self" >DataCard</a></code>
+                                </li>
+                                <li>
+                                        <code>MatProgressBar</code>
+                                </li>
+                                <li>
+                                            <code><a href="../interfaces/Lap.html" target="_self" >LapTimeFormatPipe</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/common/LowerCasePipe" target="_blank" >LowerCasePipe</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/common/TitleCasePipe" target="_blank" >TitleCasePipe</a></code>
+                                </li>
+                                <li>
+                                        <code>ReplaceSpecialCharactersPipe</code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnInit" target="_blank" >OnInit</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/OnChanges" target="_blank" >OnChanges</a></code>
+                                </li>
+                                <li>
+                                            <code><a href="https://angular.dev/api/core/AfterViewChecked" target="_blank" >AfterViewChecked</a></code>
+                                </li>
+                        </ul>
+                </div>
+            </div>
+        </section>
+</div>
+
+    <div class="tab-pane fade " id="api">    <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Properties</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#currentTelemetry" >currentTelemetry</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#laps" >laps</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#playerMarker" >playerMarker</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#sessionStarted" >sessionStarted</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#shouldAutoStartSession" >shouldAutoStartSession</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#startLine" >startLine</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#trackLayouts" >trackLayouts</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier">Optional</span>
+                                <a href="#trackLayoutSVG" >trackLayoutSVG</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                    <span class="modifier"></span>
+                                    <span class="modifier">Optional</span>
+                                <a href="#trackPath" >trackPath</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#tracks" >tracks</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#unlistenConnectionError" >unlistenConnectionError</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#unlistenLaps" >unlistenLaps</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--property" aria-hidden="true">P</span>
+                                <a href="#unlistenTelemetry" >unlistenTelemetry</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#drawStartFinishLine" >drawStartFinishLine</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getAbsValue" >getAbsValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBestLapNumber" >getBestLapNumber</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBestLapTime" >getBestLapTime</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBrakeBiasValue" >getBrakeBiasValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBrakePercentage" >getBrakePercentage</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getBrakePercentageText" >getBrakePercentageText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCarName" >getCarName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCurrentFlag" >getCurrentFlag</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCurrentLapNumber" >getCurrentLapNumber</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getCurrentLapTime" >getCurrentLapTime</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getEngineMapValue" >getEngineMapValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getEstimatedLaps" >getEstimatedLaps</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getEstimatedLapsText" >getEstimatedLapsText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getFuelAmount" >getFuelAmount</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getFuelAmountText" >getFuelAmountText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGameName" >getGameName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getGearText" >getGearText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getMaxRpmValue" >getMaxRpmValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getRpmValue" >getRpmValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getRpmValueText" >getRpmValueText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionAirTemperature" >getSessionAirTemperature</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionGrip" >getSessionGrip</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionStatus" >getSessionStatus</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionStatusIconColor" >getSessionStatusIconColor</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionTimeRemaining" >getSessionTimeRemaining</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionType" >getSessionType</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionWeather" >getSessionWeather</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionWeatherIcon" >getSessionWeatherIcon</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSessionWindSpeed" >getSessionWindSpeed</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getSpeedText" >getSpeedText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTemperatureText" >getTemperatureText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getThrottlePercentage" >getThrottlePercentage</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getThrottlePercentageText" >getThrottlePercentageText</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTrackName" >getTrackName</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTractionControlCutValue" >getTractionControlCutValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTractionControlValue" >getTractionControlValue</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTyreColor" >getTyreColor</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#getTyres" >getTyres</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isCarInPitLane" >isCarInPitLane</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isFastestLap" >isFastestLap</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isPitLimiterOn" >isPitLimiterOn</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isRevReached" >isRevReached</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#loadInitialData" >loadInitialData</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#ngAfterViewChecked" >ngAfterViewChecked</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#ngOnChanges" >ngOnChanges</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#ngOnInit" >ngOnInit</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#resetSessionState" >resetSessionState</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#setTrackLayoutSVG" >setTrackLayoutSVG</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#startSession" >startSession</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                    <span class="modifier">Async</span>
+                                <a href="#stopSession" >stopSession</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#updatePlayerMarker" >updatePlayerMarker</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+    <section data-compodoc="block-constructor">
+    <h3 id="constructor">Constructor</h3>
+        <table class="table table-sm table-bordered">
+            <tbody>
+                <tr>
+                    <td class="col-md-4">
+<code>constructor(cdr: <a href="https://angular.dev/api/core/ChangeDetectorRef" target="_blank">ChangeDetectorRef</a>, commonService: <a href="../injectables/Common.html" target="_self">Common</a>, trackService: <a href="../injectables/Track.html" target="_self">TrackService</a>, trackLayoutService: TrackLayoutService, router: <a href="https://angular.dev/api/router/Router" target="_blank">Router</a>, unitConversionService: <a href="../injectables/UnitConversion.html" target="_self">UnitConversion</a>, userService: <a href="../injectables/User.html" target="_self">User</a>)</code>
+                    </td>
+                </tr>
+                        <tr>
+                            <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="79" class="link-to-prism">src/app/pages/live-session/live-session.ts:79</a></div>
+                            </td>
+                        </tr>
+
+                <tr>
+                    <td class="col-md-4">
+                            <div>
+                                    <b>Parameters :</b>
+                                    <table class="params">
+                                        <thead>
+                                            <tr>
+                                                <td>Name</td>
+                                                    <td>Type</td>
+                                                <td>Optional</td>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                                <tr>
+                                                        <td>cdr</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="https://angular.dev/api/core/ChangeDetectorRef" target="_blank" >ChangeDetectorRef</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>commonService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Common.html" target="_self" >Common</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/Track.html" target="_self" >TrackService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>trackLayoutService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/TrackLayout.html" target="_self" >TrackLayoutService</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>router</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="https://angular.dev/api/router/Router" target="_blank" >Router</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>unitConversionService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/UnitConversion.html" target="_self" >UnitConversion</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                                <tr>
+                                                        <td>userService</td>
+                                                  
+                                                        <td>
+                                                                        <code><a href="../injectables/User.html" target="_self" >User</a></code>
+                                                        </td>
+                                                  
+                                                    <td>
+                                                            No
+                                                    </td>
+                                                    
+                                                </tr>
+                                        </tbody>
+                                    </table>
+                            </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+</section>
+
+
+
+
+
+    <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="drawStartFinishLine"></a>
+                    <span class="name">
+                        <span ><b>drawStartFinishLine</b></span>
+                        <a href="#drawStartFinishLine"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>drawStartFinishLine()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="134"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:134</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getAbsValue"></a>
+                    <span class="name">
+                        <span ><b>getAbsValue</b></span>
+                        <a href="#getAbsValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getAbsValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="452"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:452</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBestLapNumber"></a>
+                    <span class="name">
+                        <span ><b>getBestLapNumber</b></span>
+                        <a href="#getBestLapNumber"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBestLapNumber()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="507"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:507</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBestLapTime"></a>
+                    <span class="name">
+                        <span ><b>getBestLapTime</b></span>
+                        <a href="#getBestLapTime"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBestLapTime()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="514"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:514</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBrakeBiasValue"></a>
+                    <span class="name">
+                        <span ><b>getBrakeBiasValue</b></span>
+                        <a href="#getBrakeBiasValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBrakeBiasValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="480"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:480</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBrakePercentage"></a>
+                    <span class="name">
+                        <span ><b>getBrakePercentage</b></span>
+                        <a href="#getBrakePercentage"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBrakePercentage()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="408"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:408</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getBrakePercentageText"></a>
+                    <span class="name">
+                        <span ><b>getBrakePercentageText</b></span>
+                        <a href="#getBrakePercentageText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getBrakePercentageText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="412"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:412</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCarName"></a>
+                    <span class="name">
+                        <span ><b>getCarName</b></span>
+                        <a href="#getCarName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCarName()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="329"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:329</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCurrentFlag"></a>
+                    <span class="name">
+                        <span ><b>getCurrentFlag</b></span>
+                        <a href="#getCurrentFlag"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCurrentFlag()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="498"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:498</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCurrentLapNumber"></a>
+                    <span class="name">
+                        <span ><b>getCurrentLapNumber</b></span>
+                        <a href="#getCurrentLapNumber"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCurrentLapNumber()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="486"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:486</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getCurrentLapTime"></a>
+                    <span class="name">
+                        <span ><b>getCurrentLapTime</b></span>
+                        <a href="#getCurrentLapTime"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getCurrentLapTime()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="494"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:494</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getEngineMapValue"></a>
+                    <span class="name">
+                        <span ><b>getEngineMapValue</b></span>
+                        <a href="#getEngineMapValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getEngineMapValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="468"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:468</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getEstimatedLaps"></a>
+                    <span class="name">
+                        <span ><b>getEstimatedLaps</b></span>
+                        <a href="#getEstimatedLaps"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getEstimatedLaps()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="539"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:539</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getEstimatedLapsText"></a>
+                    <span class="name">
+                        <span ><b>getEstimatedLapsText</b></span>
+                        <a href="#getEstimatedLapsText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getEstimatedLapsText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="543"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:543</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getFuelAmount"></a>
+                    <span class="name">
+                        <span ><b>getFuelAmount</b></span>
+                        <a href="#getFuelAmount"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getFuelAmount()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="527"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:527</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getFuelAmountText"></a>
+                    <span class="name">
+                        <span ><b>getFuelAmountText</b></span>
+                        <a href="#getFuelAmountText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getFuelAmountText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="531"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:531</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGameName"></a>
+                    <span class="name">
+                        <span ><b>getGameName</b></span>
+                        <a href="#getGameName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGameName()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="321"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:321</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getGearText"></a>
+                    <span class="name">
+                        <span ><b>getGearText</b></span>
+                        <a href="#getGearText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getGearText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="456"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:456</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getMaxRpmValue"></a>
+                    <span class="name">
+                        <span ><b>getMaxRpmValue</b></span>
+                        <a href="#getMaxRpmValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getMaxRpmValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="420"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:420</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getRpmValue"></a>
+                    <span class="name">
+                        <span ><b>getRpmValue</b></span>
+                        <a href="#getRpmValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getRpmValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="416"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:416</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getRpmValueText"></a>
+                    <span class="name">
+                        <span ><b>getRpmValueText</b></span>
+                        <a href="#getRpmValueText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getRpmValueText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="424"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:424</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionAirTemperature"></a>
+                    <span class="name">
+                        <span ><b>getSessionAirTemperature</b></span>
+                        <a href="#getSessionAirTemperature"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionAirTemperature()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="378"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:378</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionGrip"></a>
+                    <span class="name">
+                        <span ><b>getSessionGrip</b></span>
+                        <a href="#getSessionGrip"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionGrip()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="374"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:374</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionStatus"></a>
+                    <span class="name">
+                        <span ><b>getSessionStatus</b></span>
+                        <a href="#getSessionStatus"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionStatus()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="291"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:291</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionStatusIconColor"></a>
+                    <span class="name">
+                        <span ><b>getSessionStatusIconColor</b></span>
+                        <a href="#getSessionStatusIconColor"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionStatusIconColor()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="306"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:306</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>&quot;red&quot; | &quot;green&quot; | &quot;gray&quot; | &quot;blue&quot; | &quot;Status unknown&quot;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionTimeRemaining"></a>
+                    <span class="name">
+                        <span ><b>getSessionTimeRemaining</b></span>
+                        <a href="#getSessionTimeRemaining"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionTimeRemaining()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="394"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:394</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionType"></a>
+                    <span class="name">
+                        <span ><b>getSessionType</b></span>
+                        <a href="#getSessionType"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionType()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="335"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:335</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionWeather"></a>
+                    <span class="name">
+                        <span ><b>getSessionWeather</b></span>
+                        <a href="#getSessionWeather"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionWeather()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="343"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:343</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionWeatherIcon"></a>
+                    <span class="name">
+                        <span ><b>getSessionWeatherIcon</b></span>
+                        <a href="#getSessionWeatherIcon"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionWeatherIcon()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="355"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:355</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSessionWindSpeed"></a>
+                    <span class="name">
+                        <span ><b>getSessionWindSpeed</b></span>
+                        <a href="#getSessionWindSpeed"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSessionWindSpeed()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="386"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:386</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getSpeedText"></a>
+                    <span class="name">
+                        <span ><b>getSpeedText</b></span>
+                        <a href="#getSpeedText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getSpeedText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="439"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:439</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTemperatureText"></a>
+                    <span class="name">
+                        <span ><b>getTemperatureText</b></span>
+                        <a href="#getTemperatureText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTemperatureText(temperature: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="571"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:571</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>temperature</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getThrottlePercentage"></a>
+                    <span class="name">
+                        <span ><b>getThrottlePercentage</b></span>
+                        <a href="#getThrottlePercentage"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getThrottlePercentage()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="400"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:400</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getThrottlePercentageText"></a>
+                    <span class="name">
+                        <span ><b>getThrottlePercentageText</b></span>
+                        <a href="#getThrottlePercentageText"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getThrottlePercentageText()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="404"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:404</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTrackName"></a>
+                    <span class="name">
+                        <span ><b>getTrackName</b></span>
+                        <a href="#getTrackName"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTrackName()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="325"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:325</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTractionControlCutValue"></a>
+                    <span class="name">
+                        <span ><b>getTractionControlCutValue</b></span>
+                        <a href="#getTractionControlCutValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTractionControlCutValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="476"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:476</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTractionControlValue"></a>
+                    <span class="name">
+                        <span ><b>getTractionControlValue</b></span>
+                        <a href="#getTractionControlValue"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTractionControlValue()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="472"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:472</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTyreColor"></a>
+                    <span class="name">
+                        <span ><b>getTyreColor</b></span>
+                        <a href="#getTyreColor"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTyreColor(temperature: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="579"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:579</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>temperature</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/string" target="_blank" >string</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="getTyres"></a>
+                    <span class="name">
+                        <span ><b>getTyres</b></span>
+                        <a href="#getTyres"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>getTyres()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="547"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:547</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>{}</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isCarInPitLane"></a>
+                    <span class="name">
+                        <span ><b>isCarInPitLane</b></span>
+                        <a href="#isCarInPitLane"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isCarInPitLane()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="490"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:490</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isFastestLap"></a>
+                    <span class="name">
+                        <span ><b>isFastestLap</b></span>
+                        <a href="#isFastestLap"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isFastestLap(lapTime: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="522"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:522</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>lapTime</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isPitLimiterOn"></a>
+                    <span class="name">
+                        <span ><b>isPitLimiterOn</b></span>
+                        <a href="#isPitLimiterOn"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isPitLimiterOn()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="435"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:435</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isRevReached"></a>
+                    <span class="name">
+                        <span ><b>isRevReached</b></span>
+                        <a href="#isRevReached"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isRevReached(index: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="428"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:428</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>index</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadInitialData"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>loadInitialData</b></span>
+                        <a href="#loadInitialData"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>loadInitialData()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="106"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:106</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngAfterViewChecked"></a>
+                    <span class="name">
+                        <span ><b>ngAfterViewChecked</b></span>
+                        <a href="#ngAfterViewChecked"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>ngAfterViewChecked()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="158"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:158</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnChanges"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>ngOnChanges</b></span>
+                        <a href="#ngOnChanges"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>ngOnChanges(changes: <a href="https://angular.dev/api/core/SimpleChanges" target="_blank">SimpleChanges</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="113"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:113</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>changes</td>
+                                            <td>
+                                                            <code><a href="https://angular.dev/api/core/SimpleChanges" target="_blank" >SimpleChanges</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="ngOnInit"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>ngOnInit</b></span>
+                        <a href="#ngOnInit"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>ngOnInit()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="97"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:97</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="resetSessionState"></a>
+                    <span class="name">
+                        <span ><b>resetSessionState</b></span>
+                        <a href="#resetSessionState"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>resetSessionState()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="269"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:269</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="setTrackLayoutSVG"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>setTrackLayoutSVG</b></span>
+                        <a href="#setTrackLayoutSVG"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>setTrackLayoutSVG()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="123"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:123</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="startSession"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>startSession</b></span>
+                        <a href="#startSession"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>startSession()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="207"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:207</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="stopSession"></a>
+                    <span class="name">
+                            <span class="modifier">Async</span>
+                        <span ><b>stopSession</b></span>
+                        <a href="#stopSession"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+                        <span class="modifier-icon icon ion-ios-reset"></span>
+                    <code>stopSession()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="261"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:261</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;void&gt;</code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="updatePlayerMarker"></a>
+                    <span class="name">
+                        <span ><b>updatePlayerMarker</b></span>
+                        <a href="#updatePlayerMarker"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>updatePlayerMarker()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="163"
+                                    class="link-to-prism">src/app/pages/live-session/live-session.ts:163</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://www.typescriptlang.org/docs/handbook/basic-types.html" target="_blank" >void</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+    <section data-compodoc="block-properties">
+    
+    <h3 id="inputs">
+        Properties
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="currentTelemetry"></a>
+                    <span class="name">
+                        <span ><b>currentTelemetry</b></span>
+                        <a href="#currentTelemetry"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/Telemetry.html" target="_self" >Telemetry | null</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="77" class="link-to-prism">src/app/pages/live-session/live-session.ts:77</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="laps"></a>
+                    <span class="name">
+                        <span ><b>laps</b></span>
+                        <a href="#laps"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/Lap.html" target="_self" >Lap[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="78" class="link-to-prism">src/app/pages/live-session/live-session.ts:78</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="playerMarker"></a>
+                    <span class="name">
+                        <span ><b>playerMarker</b></span>
+                        <a href="#playerMarker"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/object" target="_blank" >object</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>{
+        x: 0,
+        y: 0,
+    }</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="69" class="link-to-prism">src/app/pages/live-session/live-session.ts:69</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="sessionStarted"></a>
+                    <span class="name">
+                        <span ><b>sessionStarted</b></span>
+                        <a href="#sessionStarted"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>false</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="52" class="link-to-prism">src/app/pages/live-session/live-session.ts:52</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="shouldAutoStartSession"></a>
+                    <span class="name">
+                        <span ><b>shouldAutoStartSession</b></span>
+                        <a href="#shouldAutoStartSession"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="79" class="link-to-prism">src/app/pages/live-session/live-session.ts:79</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="startLine"></a>
+                    <span class="name">
+                        <span ><b>startLine</b></span>
+                        <a href="#startLine"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/object" target="_blank" >object</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>{
+        x1: 100,
+        y1: 100,
+        x2: 100,
+        y2: 100,
+    }</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="63" class="link-to-prism">src/app/pages/live-session/live-session.ts:63</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trackLayouts"></a>
+                    <span class="name">
+                        <span ><b>trackLayouts</b></span>
+                        <a href="#trackLayouts"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>TrackLayout[]</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="75" class="link-to-prism">src/app/pages/live-session/live-session.ts:75</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trackLayoutSVG"></a>
+                    <span class="name">
+                            <span class="modifier">Optional</span>
+                        <span ><b>trackLayoutSVG</b></span>
+                        <a href="#trackLayoutSVG"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../interfaces/TrackLayoutSVG.html" target="_self" >TrackLayoutSVG</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>{
+        path: &#x27;&#x27;,
+        transform: &#x27;&#x27;,
+    }</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="59" class="link-to-prism">src/app/pages/live-session/live-session.ts:59</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="trackPath"></a>
+                    <span class="name">
+                            <span class="modifier"></span>
+                            <span class="modifier">Optional</span>
+                        <span ><b>trackPath</b></span>
+                        <a href="#trackPath"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>ElementRef&lt;SVGPathElement&gt;</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <b>Decorators : </b>
+                        <br />
+                        <code>
+                            @ViewChild(&#x27;trackPath&#x27;)<br />
+                        </code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="58" class="link-to-prism">src/app/pages/live-session/live-session.ts:58</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="tracks"></a>
+                    <span class="name">
+                        <span ><b>tracks</b></span>
+                        <a href="#tracks"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>        <code><a href="../injectables/Track.html" target="_self" >Track[]</a></code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>[]</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="74" class="link-to-prism">src/app/pages/live-session/live-session.ts:74</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="unlistenConnectionError"></a>
+                    <span class="name">
+                        <span ><b>unlistenConnectionError</b></span>
+                        <a href="#unlistenConnectionError"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UnlistenFn | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="55" class="link-to-prism">src/app/pages/live-session/live-session.ts:55</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="unlistenLaps"></a>
+                    <span class="name">
+                        <span ><b>unlistenLaps</b></span>
+                        <a href="#unlistenLaps"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UnlistenFn | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="54" class="link-to-prism">src/app/pages/live-session/live-session.ts:54</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="unlistenTelemetry"></a>
+                    <span class="name">
+                        <span ><b>unlistenTelemetry</b></span>
+                        <a href="#unlistenTelemetry"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Type : </i>    <code>UnlistenFn | null</code>
+
+                    </td>
+                </tr>
+                <tr>
+                    <td class="col-md-4">
+                        <i>Default value : </i><code>null</code>
+                    </td>
+                </tr>
+                    <tr>
+                        <td class="col-md-4">
+                                <div class="io-line">Defined in <a href="" data-line="53" class="link-to-prism">src/app/pages/live-session/live-session.ts:53</a></div>
+                        </td>
+                    </tr>
+
+
+        </tbody>
+    </table>
+</section>
+
+</div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import {
+    AfterViewChecked,
+    ChangeDetectorRef,
+    Component,
+    ElementRef,
+    OnChanges,
+    OnInit,
+    SimpleChanges,
+    ViewChild,
+} from &#x27;@angular/core&#x27;;
+import { MatButtonModule } from &#x27;@angular/material/button&#x27;;
+import { MatIconModule } from &#x27;@angular/material/icon&#x27;;
+import { invoke } from &#x27;@tauri-apps/api/core&#x27;;
+import { listen, UnlistenFn } from &#x27;@tauri-apps/api/event&#x27;;
+import { Telemetry } from &#x27;../../shared/interfaces/Telemetry&#x27;;
+import { Card } from &#x27;../../shared/elements/card/card&#x27;;
+import { Common } from &#x27;../../shared/services/common&#x27;;
+import { DataCard } from &#x27;../../shared/elements/data-card/data-card&#x27;;
+import { MatProgressBar } from &#x27;@angular/material/progress-bar&#x27;;
+import { LapTimeFormatPipe } from &#x27;../../shared/pipes/lap-time-format-pipe&#x27;;
+import { LowerCasePipe, TitleCasePipe } from &#x27;@angular/common&#x27;;
+import { Lap } from &#x27;../../shared/interfaces/Lap&#x27;;
+import { TrackLayoutSVG } from &#x27;../../shared/interfaces/TrackLayoutSVG&#x27;;
+import { ReplaceSpecialCharactersPipe } from &#x27;../../shared/pipes/replace-special-characters-pipe&#x27;;
+import { environment } from &#x27;../../../environments/environment&#x27;;
+import { Track } from &#x27;../../shared/interfaces/Track&#x27;;
+import { TrackLayout } from &#x27;../../shared/interfaces/TrackLayout&#x27;;
+import { Track as TrackService } from &#x27;../../shared/services/track&#x27;;
+import { TrackLayout as TrackLayoutService } from &#x27;../../shared/services/track-layout&#x27;;
+import { Router } from &#x27;@angular/router&#x27;;
+import { UnitConversion } from &#x27;../../shared/services/unit-conversion&#x27;;
+import { UnitType } from &#x27;../../shared/types/UnitConversion&#x27;;
+import { User } from &#x27;../../shared/services/user&#x27;;
+
+@Component({
+    selector: &#x27;app-live-session&#x27;,
+    imports: [
+        MatIconModule,
+        MatButtonModule,
+        Card,
+        DataCard,
+        MatProgressBar,
+        LapTimeFormatPipe,
+        LowerCasePipe,
+        TitleCasePipe,
+        ReplaceSpecialCharactersPipe,
+    ],
+    templateUrl: &#x27;./live-session.html&#x27;,
+    styleUrl: &#x27;./live-session.scss&#x27;,
+})
+export class LiveSession implements OnInit, OnChanges, AfterViewChecked {
+    sessionStarted: boolean &#x3D; false;
+    unlistenTelemetry: UnlistenFn | null &#x3D; null;
+    unlistenLaps: UnlistenFn | null &#x3D; null;
+    unlistenConnectionError: UnlistenFn | null &#x3D; null;
+
+    @ViewChild(&#x27;trackPath&#x27;)
+    trackPath?: ElementRef&lt;SVGPathElement&gt;;
+    trackLayoutSVG?: TrackLayoutSVG &#x3D; {
+        path: &#x27;&#x27;,
+        transform: &#x27;&#x27;,
+    };
+    startLine &#x3D; {
+        x1: 100,
+        y1: 100,
+        x2: 100,
+        y2: 100,
+    };
+    playerMarker &#x3D; {
+        x: 0,
+        y: 0,
+    };
+
+    tracks: Track[] &#x3D; [];
+    trackLayouts: TrackLayout[] &#x3D; [];
+
+    currentTelemetry: Telemetry | null &#x3D; null;
+    laps: Lap[] &#x3D; [];
+    shouldAutoStartSession: boolean;
+
+    constructor(
+        private cdr: ChangeDetectorRef,
+        private commonService: Common,
+        private trackService: TrackService,
+        private trackLayoutService: TrackLayoutService,
+        private router: Router,
+        private unitConversionService: UnitConversion,
+        private userService: User,
+    ) {
+        // check if the current navigation should start the session automatically
+        const navigationInfo &#x3D; this.router.currentNavigation()?.extras.info as
+            | { autoStartSession?: boolean }
+            | undefined;
+        this.shouldAutoStartSession &#x3D; navigationInfo?.autoStartSession &#x3D;&#x3D;&#x3D; true;
+    }
+
+    async ngOnInit(): Promise&lt;void&gt; {
+        await this.loadInitialData();
+
+        // if shouldAutoStartSession is true then start the session automatically
+        if (this.shouldAutoStartSession) {
+            await this.startSession();
+        }
+    }
+
+    async loadInitialData(): Promise&lt;void&gt; {
+        [this.tracks, this.trackLayouts] &#x3D; await Promise.all([
+            this.trackService.getAllTracks(),
+            this.trackLayoutService.getAllTrackLayouts(),
+        ]);
+    }
+
+    async ngOnChanges(changes: SimpleChanges): Promise&lt;void&gt; {
+        if (
+            this.currentTelemetry?.static_info.track_name &amp;&amp;
+            changes[this.currentTelemetry?.static_info.track_name]
+        ) {
+            await this.setTrackLayoutSVG();
+            this.drawStartFinishLine();
+        }
+    }
+
+    async setTrackLayoutSVG(): Promise&lt;void&gt; {
+        console.log(
+            &#x27;loading svg for track&#x27;,
+            this.currentTelemetry?.static_info.track_name,
+        );
+        this.trackLayoutSVG &#x3D; await this.commonService.loadTrackSVG(
+            this.currentTelemetry?.static_info.track_name!,
+        );
+        console.log(&#x27;svg loaded&#x27;, this.trackLayoutSVG);
+    }
+
+    drawStartFinishLine(): void {
+        if (this.trackPath) {
+            const path &#x3D; this.trackPath.nativeElement;
+            const trackLength &#x3D; path.getTotalLength();
+            const offset &#x3D;
+                environment.layoutOffsets.find(
+                    (o) &#x3D;&gt;
+                        o.trackName &#x3D;&#x3D;&#x3D;
+                        this.currentTelemetry?.static_info.track_name.toLowerCase(),
+                )?.offset ?? 0;
+            const startLength &#x3D; offset * trackLength;
+
+            const point1 &#x3D; path.getPointAtLength(startLength);
+            const point2 &#x3D; path.getPointAtLength(startLength + 5);
+
+            this.startLine &#x3D; {
+                x1: point1.x,
+                y1: point1.y,
+                x2: point2.x,
+                y2: point2.y,
+            };
+        }
+    }
+
+    ngAfterViewChecked(): void {
+        this.drawStartFinishLine();
+        this.updatePlayerMarker();
+    }
+
+    updatePlayerMarker(): void {
+        if (
+            this.trackLayoutSVG &amp;&amp;
+            this.trackPath &amp;&amp;
+            this.currentTelemetry?.session.normalized_track_position
+        ) {
+            const path &#x3D; this.trackPath.nativeElement;
+            const length &#x3D; path.getTotalLength();
+
+            const normalizedTrackPosition &#x3D;
+                this.currentTelemetry.session.normalized_track_position;
+            const offset &#x3D;
+                environment.layoutOffsets.find(
+                    (o) &#x3D;&gt;
+                        o.trackName &#x3D;&#x3D;&#x3D;
+                        this.currentTelemetry?.static_info.track_name.toLowerCase(),
+                )?.offset ?? 0;
+
+            const isTrackClockwise: boolean &#x3D;
+                this.tracks.find(
+                    (t) &#x3D;&gt;
+                        t.abbreviation.toLowerCase() &#x3D;&#x3D;&#x3D;
+                        this.currentTelemetry?.static_info.track_name
+                            .replaceAll(/[^a-zA-Z0-9\s]+/g, &#x27; &#x27;)
+                            .replaceAll(/\s+/g, &#x27; &#x27;)
+                            .trim()
+                            .toLowerCase(),
+                )?.is_clockwise ?? true;
+
+            const pathPosition &#x3D; isTrackClockwise
+                ? 1 - normalizedTrackPosition
+                : normalizedTrackPosition;
+
+            const pos &#x3D; (pathPosition + offset) % 1;
+            const point &#x3D; path.getPointAtLength(length * pos);
+
+            this.playerMarker &#x3D; {
+                x: point.x,
+                y: point.y,
+            };
+        }
+    }
+
+    // starts listening to telemetry data
+    async startSession(): Promise&lt;void&gt; {
+        let isFirstTelemetry &#x3D; true;
+
+        this.unlistenTelemetry &#x3D; await listen(&#x27;telemetry&#x27;, async (event) &#x3D;&gt; {
+            const data: Telemetry &#x3D; JSON.parse(event.payload as string);
+            //console.log(&#x27;Telemetry received:&#x27;, data);
+            this.currentTelemetry &#x3D; data;
+
+            if (isFirstTelemetry) {
+                await this.setTrackLayoutSVG();
+                this.drawStartFinishLine();
+                isFirstTelemetry &#x3D; false;
+            }
+
+            this.updatePlayerMarker();
+            this.cdr.detectChanges();
+        });
+
+        this.unlistenLaps &#x3D; await listen(&#x27;lap_completed&#x27;, (event) &#x3D;&gt; {
+            const data: Lap &#x3D; event.payload as Lap;
+            console.log(&#x27;Lap received:&#x27;, data);
+
+            // if we get the same lap multiple times
+            if (
+                this.laps.findIndex((l) &#x3D;&gt; l.lap_number &#x3D;&#x3D;&#x3D; data.lap_number) &#x3D;&#x3D;&#x3D;
+                -1
+            ) {
+                this.laps.push(data);
+            }
+        });
+
+        // listen for telemetry connection errors and stop the session if it fails
+        this.unlistenConnectionError &#x3D; await listen&lt;string&gt;(
+            &#x27;telemetry_connection_failed&#x27;,
+            async (event) &#x3D;&gt; {
+                try {
+                    await invoke(&#x27;stop_session&#x27;);
+                } finally {
+                    this.resetSessionState();
+                    this.commonService.openSnackBar(event.payload, &#x27;error&#x27;);
+                }
+            },
+        );
+
+        // pass the desired sampling rate for the telemetry
+        const samplingRate &#x3D;
+            this.userService.getSettings().default_sampling_rate;
+        await invoke(&#x27;start_session&#x27;, { samplingRate });
+
+        this.sessionStarted &#x3D; true;
+
+        this.commonService.openSnackBar(&#x27;Session started&#x27;, &#x27;success&#x27;);
+    }
+
+    async stopSession(): Promise&lt;void&gt; {
+        await invoke(&#x27;stop_session&#x27;);
+
+        this.resetSessionState();
+
+        this.commonService.openSnackBar(&#x27;Session saved&#x27;, &#x27;success&#x27;);
+    }
+
+    resetSessionState(): void {
+        if (this.unlistenTelemetry) {
+            this.unlistenTelemetry();
+            this.unlistenTelemetry &#x3D; null;
+        }
+
+        if (this.unlistenLaps) {
+            this.unlistenLaps();
+            this.unlistenLaps &#x3D; null;
+        }
+
+        if (this.unlistenConnectionError) {
+            this.unlistenConnectionError();
+            this.unlistenConnectionError &#x3D; null;
+        }
+
+        this.sessionStarted &#x3D; false;
+        this.currentTelemetry &#x3D; null;
+        this.laps &#x3D; [];
+        this.cdr.detectChanges();
+    }
+
+    getSessionStatus(): string {
+        switch (this.currentTelemetry?.session.game_status) {
+            case &#x27;Off&#x27;:
+                return &#x27;Session offline&#x27;;
+            case &#x27;Live&#x27;:
+                return &#x27;Session in progress&#x27;;
+            case &#x27;Pause&#x27;:
+                return &#x27;Session paused&#x27;;
+            case &#x27;Replay&#x27;:
+                return &#x27;Watching replay&#x27;;
+            default:
+                return &#x27;Session offline&#x27;;
+        }
+    }
+
+    getSessionStatusIconColor() {
+        switch (this.currentTelemetry?.session.game_status) {
+            case &#x27;Off&#x27;:
+                return &#x27;red&#x27;;
+            case &#x27;Live&#x27;:
+                return &#x27;green&#x27;;
+            case &#x27;Pause&#x27;:
+                return &#x27;gray&#x27;;
+            case &#x27;Replay&#x27;:
+                return &#x27;blue&#x27;;
+            default:
+                return &#x27;Status unknown&#x27;;
+        }
+    }
+
+    getGameName(): string {
+        return this.currentTelemetry?.static_info.game_name ?? &#x27;No info&#x27;;
+    }
+
+    getTrackName(): string {
+        return this.currentTelemetry?.static_info.track_name ?? &#x27;No info&#x27;;
+    }
+
+    getCarName(): string {
+        return this.commonService.formatCarIdToCarName(
+            this.currentTelemetry?.static_info.car_model ?? &#x27;No info&#x27;,
+        );
+    }
+
+    getSessionType(): string {
+        const isOnlineText: string &#x3D; this.currentTelemetry?.static_info
+            .is_online
+            ? &#x27;Online&#x27;
+            : &#x27;Offline&#x27;;
+        return isOnlineText + &#x27; &#x27; + this.currentTelemetry?.session.session_type;
+    }
+
+    getSessionWeather(): string {
+        const rainIntensity &#x3D; this.currentTelemetry?.session.rain_intensity;
+        if (rainIntensity) {
+            if (rainIntensity &#x3D;&#x3D;&#x3D; &#x27;No Rain&#x27;) {
+                return &#x27;Dry&#x27;;
+            }
+
+            return rainIntensity;
+        }
+        return &#x27;No info&#x27;;
+    }
+
+    getSessionWeatherIcon(): string {
+        switch (this.currentTelemetry?.session.rain_intensity) {
+            case &#x27;No Rain&#x27;:
+                return &#x27;wb_sunny&#x27;;
+            case &#x27;Drizzle&#x27;:
+                return &#x27;wb_cloudy&#x27;;
+            case &#x27;Light Rain&#x27;:
+                return &#x27;water&#x27;;
+            case &#x27;Medium Rain&#x27;:
+                return &#x27;water&#x27;;
+            case &#x27;Heavy Rain&#x27;:
+                return &#x27;waves&#x27;;
+            case &#x27;Thunderstorm&#x27;:
+                return &#x27;thunderstorm&#x27;;
+            default:
+                return &#x27;Status unknown&#x27;;
+        }
+    }
+
+    getSessionGrip(): string {
+        return this.currentTelemetry?.session.track_grip ?? &#x27;No info&#x27;;
+    }
+
+    getSessionAirTemperature(): string {
+        const temperature &#x3D; this.unitConversionService.convert(
+            this.currentTelemetry?.physics.air_temp ?? 0,
+            UnitType.TEMPERATURE,
+        );
+        return &#x60;${temperature.value.toFixed(1)} ${temperature.unit}&#x60;;
+    }
+
+    getSessionWindSpeed(): string {
+        const wind &#x3D; this.unitConversionService.convert(
+            this.currentTelemetry?.session.wind_speed ?? 0,
+            UnitType.WIND,
+        );
+        return &#x60;${wind.value.toFixed(2)} ${wind.unit}&#x60;;
+    }
+
+    getSessionTimeRemaining(): string {
+        const timeLeft: number &#x3D;
+            this.currentTelemetry?.session.session_time_left ?? 0;
+        return this.commonService.formatMsToHoursMinutesAndSeconds(timeLeft);
+    }
+
+    getThrottlePercentage(): number {
+        return Math.round((this.currentTelemetry?.physics.throttle ?? 0) * 100);
+    }
+
+    getThrottlePercentageText(): string {
+        return &#x60;${this.getThrottlePercentage()}%&#x60;;
+    }
+
+    getBrakePercentage(): number {
+        return Math.round((this.currentTelemetry?.physics.brake ?? 0) * 100);
+    }
+
+    getBrakePercentageText(): string {
+        return &#x60;${this.getBrakePercentage()}%&#x60;;
+    }
+
+    getRpmValue(): number {
+        return this.currentTelemetry?.physics.rpm ?? 0;
+    }
+
+    getMaxRpmValue(): number {
+        return this.currentTelemetry?.static_info.max_rpm ?? 0;
+    }
+
+    getRpmValueText(): string {
+        return this.getRpmValue().toString();
+    }
+
+    isRevReached(index: number): boolean {
+        const rpmPercentage: number &#x3D;
+            this.getRpmValue() / this.getMaxRpmValue();
+
+        return rpmPercentage &gt;&#x3D; (index + 1) / 12;
+    }
+
+    isPitLimiterOn(): boolean {
+        return this.currentTelemetry?.physics.is_pit_limiter_on ?? false;
+    }
+
+    getSpeedText(): string {
+        const physics &#x3D; this.currentTelemetry?.physics;
+        if (!physics || physics.is_engine_running &#x3D;&#x3D;&#x3D; false) {
+            return &#x27;ENGINE&lt;br/&gt;OFF&#x27;;
+        }
+
+        const speed &#x3D; this.unitConversionService.convert(
+            physics.speed,
+            UnitType.SPEED,
+        );
+        return &#x60;&lt;span class&#x3D;&quot;font-xxl&quot;&gt;${Math.round(speed.value)}&lt;/span&gt;&lt;br/&gt;&lt;span class&#x3D;&quot;font-h2&quot;&gt;${speed.unit}&lt;/span&gt;&#x60;;
+    }
+
+    getAbsValue(): number {
+        return this.currentTelemetry?.physics.abs_level ?? 0;
+    }
+
+    getGearText(): string {
+        const gear: number &#x3D; this.currentTelemetry?.physics.gear ?? 0;
+
+        if (gear &#x3D;&#x3D;&#x3D; 0) {
+            return &#x27;N&#x27;;
+        } else if (gear &lt; 0) {
+            return &#x27;R&#x27;;
+        }
+
+        return gear.toString();
+    }
+
+    getEngineMapValue(): number {
+        return this.currentTelemetry?.physics.engine_map ?? 0;
+    }
+
+    getTractionControlValue(): number {
+        return this.currentTelemetry?.physics.tc_level ?? 0;
+    }
+
+    getTractionControlCutValue(): number {
+        return this.currentTelemetry?.physics.tc_cut_level ?? 0;
+    }
+
+    getBrakeBiasValue(): number {
+        return (
+            Number(this.currentTelemetry?.physics.brake_bias?.toFixed(2)) || 0
+        );
+    }
+
+    getCurrentLapNumber(): number {
+        return (this.currentTelemetry?.session.completed_laps ?? 0) + 1;
+    }
+
+    isCarInPitLane(): boolean {
+        return this.currentTelemetry?.session.is_in_pit_lane ?? false;
+    }
+
+    getCurrentLapTime(): number {
+        return this.currentTelemetry?.session.current_lap_time ?? 0;
+    }
+
+    getCurrentFlag(): string {
+        const flagType: string &#x3D; this.currentTelemetry?.session.flag_type ?? &#x27;&#x27;;
+        if (flagType &#x3D;&#x3D;&#x3D; &#x27;No Flag&#x27;) {
+            return &#x27;Green&#x27;;
+        }
+
+        return flagType.split(&#x27; &#x27;)[0];
+    }
+
+    getBestLapNumber(): number {
+        const bestLapTime: number &#x3D; this.getBestLapTime();
+        return (
+            this.laps.find((l) &#x3D;&gt; l.lap_time &#x3D;&#x3D;&#x3D; bestLapTime)?.lap_number ?? 0
+        );
+    }
+
+    getBestLapTime(): number {
+        const laps &#x3D; [...this.laps];
+        const bestLap: Lap &#x3D; laps
+            .filter((l) &#x3D;&gt; l.is_valid)
+            .sort((a, b) &#x3D;&gt; a.lap_time - b.lap_time)[0];
+        return bestLap ? bestLap.lap_time : 0;
+    }
+
+    isFastestLap(lapTime: number): boolean {
+        const bestLapTime: number &#x3D; this.getBestLapTime();
+        return lapTime &#x3D;&#x3D;&#x3D; bestLapTime;
+    }
+
+    getFuelAmount(): number {
+        return this.currentTelemetry?.physics.fuel ?? 0;
+    }
+
+    getFuelAmountText(): string {
+        const fuel &#x3D; this.unitConversionService.convert(
+            this.getFuelAmount(),
+            UnitType.FUEL,
+        );
+        return &#x60;${fuel.value.toFixed(2)} ${fuel.unit}&#x60;;
+    }
+
+    getEstimatedLaps(): number {
+        return this.currentTelemetry?.session.fuel_estimated_laps ?? 0;
+    }
+
+    getEstimatedLapsText(): string {
+        return this.getEstimatedLaps().toFixed(1);
+    }
+
+    getTyres() {
+        return [
+            {
+                position: &#x27;Front Left&#x27;,
+                temp:
+                    this.currentTelemetry?.physics.tyre_temps?.front_left ?? 0,
+            },
+            {
+                position: &#x27;Front Right&#x27;,
+                temp:
+                    this.currentTelemetry?.physics.tyre_temps?.front_right ?? 0,
+            },
+            {
+                position: &#x27;Rear Left&#x27;,
+                temp: this.currentTelemetry?.physics.tyre_temps?.rear_left ?? 0,
+            },
+            {
+                position: &#x27;Rear Right&#x27;,
+                temp:
+                    this.currentTelemetry?.physics.tyre_temps?.rear_right ?? 0,
+            },
+        ];
+    }
+
+    getTemperatureText(temperature: number): string {
+        const convertedTemperature &#x3D; this.unitConversionService.convert(
+            temperature,
+            UnitType.TEMPERATURE,
+        );
+        return &#x60;${convertedTemperature.value.toFixed(1)} ${convertedTemperature.unit}&#x60;;
+    }
+
+    getTyreColor(temperature: number): string {
+        const minTemperature &#x3D; 30;
+        const maxTemperature &#x3D; 120;
+
+        const normalizedTemp &#x3D; Math.max(
+            0,
+            Math.min(
+                1,
+                (temperature - minTemperature) /
+                    (maxTemperature - minTemperature),
+            ),
+        );
+
+        const hue &#x3D; 240 - normalizedTemp * 240;
+
+        return &#x60;hsl(${hue}, 100%, 50%)&#x60;;
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="templateData">
+        <pre class="line-numbers"><code class="language-html">&lt;section id&#x3D;&quot;heading&quot;&gt;
+    &lt;div&gt;
+        &lt;h1 class&#x3D;&quot;font-h1&quot;&gt;Live Session&lt;/h1&gt;
+        &lt;p class&#x3D;&quot;font-small text-secondary&quot;&gt;Real-time telemetry and data&lt;/p&gt;
+    &lt;/div&gt;
+    @if (sessionStarted) {
+        &lt;button id&#x3D;&quot;start-session-button&quot; mat-button (click)&#x3D;&quot;stopSession()&quot;&gt;
+            &lt;mat-icon&gt;stop&lt;/mat-icon&gt;Stop Session
+        &lt;/button&gt;
+    } @else {
+        &lt;button id&#x3D;&quot;start-session-button&quot; mat-button (click)&#x3D;&quot;startSession()&quot;&gt;
+            &lt;mat-icon&gt;play_arrow&lt;/mat-icon&gt;Start Live Session
+        &lt;/button&gt;
+    }
+&lt;/section&gt;
+
+&lt;app-card id&#x3D;&quot;status-bar&quot; customClassList&#x3D;&quot;padding-20&quot; cardContentCustomClassList&#x3D;&quot;flex-row space-between&quot;&gt;
+    &lt;div id&#x3D;&quot;status-infos&quot;&gt;
+        &lt;div class&#x3D;&quot;info icon-{{ getSessionStatusIconColor() }}&quot; title&#x3D;&quot;Session Status&quot;&gt;
+            &lt;mat-icon id&#x3D;&quot;session-status-icon&quot;&gt;fiber_manual_record&lt;/mat-icon&gt;
+            &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionStatus() }}&lt;/span&gt;
+        &lt;/div&gt;
+        @if (currentTelemetry) {
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Game Name&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;sports_esports&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getGameName() }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Track Name&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;location_on&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getTrackName() | replaceSpecialCharacters | titlecase }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Car Model&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;directions_car&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getCarName() | titlecase }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Session Type&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;flag&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionType() }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Current Weather&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;{{ getSessionWeatherIcon() }}&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionWeather() }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Grip Level&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;route&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionGrip() }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Air Temperature&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;thermostat&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionAirTemperature() }}&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class&#x3D;&quot;info&quot; title&#x3D;&quot;Wind Speed&quot;&gt;
+                &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;air&lt;/mat-icon&gt;
+                &lt;span class&#x3D;&quot;font-small&quot;&gt;{{ getSessionWindSpeed() }}&lt;/span&gt;
+            &lt;/div&gt;
+        } @else {
+            &lt;p class&#x3D;&quot;info font-small&quot;&gt;{{ sessionStarted ? &#x27;Waiting for the game to start&#x27; : &#x27;Start a new session to watch live telemetry&#x27; }}&lt;/p&gt;
+        }
+    &lt;/div&gt;
+    &lt;div title&#x3D;&quot;Time Remaining&quot;&gt;
+        &lt;mat-icon fontSet&#x3D;&quot;material-icons-outlined&quot;&gt;schedule&lt;/mat-icon&gt;
+        &lt;span class&#x3D;&quot;font-main&quot;&gt;{{ getSessionTimeRemaining() }}&lt;/span&gt;
+    &lt;/div&gt;
+&lt;/app-card&gt;
+
+@if (sessionStarted &amp;&amp; currentTelemetry) {
+    &lt;section class&#x3D;&quot;grid-4-cols&quot;&gt;
+        &lt;section class&#x3D;&quot;grid-col-1 grid-3-cols&quot;&gt;
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-3&quot;
+                labelText&#x3D;&quot;Throttle&quot;
+                [labelValue]&#x3D;&quot;getThrottlePercentageText()&quot;
+            &gt;
+                &lt;mat-progress-bar class&#x3D;&quot;bar-green&quot; mode&#x3D;&quot;determinate&quot; [value]&#x3D;&quot;getThrottlePercentage()&quot;&gt;&lt;/mat-progress-bar&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-3&quot;
+                labelText&#x3D;&quot;Brake&quot;
+                [labelValue]&#x3D;&quot;getBrakePercentageText()&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+            &gt;
+                &lt;mat-progress-bar class&#x3D;&quot;bar-red&quot; mode&#x3D;&quot;determinate&quot; [value]&#x3D;&quot;getBrakePercentage()&quot;&gt;&lt;/mat-progress-bar&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-3&quot;
+                labelText&#x3D;&quot;RPM&quot;
+                [labelValue]&#x3D;&quot;getRpmValueText()&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+            &gt;
+                &lt;div id&#x3D;rev-bars&gt;
+                    @for (_ of [].constructor(12); track $index) {
+                        &lt;div class&#x3D;&quot;rev-bar&quot; [class.reached]&#x3D;&quot;isRevReached($index)&quot;&gt;&lt;/div&gt;
+                    }
+                &lt;/div&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-3&quot;
+                labelText&#x3D;&quot;Speed&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+                cardContentCustomClassList&#x3D;&quot;flex-row space-between align-center&quot;
+            &gt;
+                &lt;div class&#x3D;&quot;status-lights&quot;&gt;
+                    @for (_ of [].constructor(3); track $index) {
+                        &lt;div class&#x3D;&quot;status-light&quot; [class.pit-limiter]&#x3D;&quot;isPitLimiterOn()&quot;&gt;&lt;/div&gt;
+                    }
+                &lt;/div&gt;
+
+                &lt;p class&#x3D;&quot;speed-text font-xl text-no-margin text-center&quot; [innerHTML]&#x3D;&quot;getSpeedText()&quot;&gt;&lt;/p&gt;
+
+                &lt;div class&#x3D;&quot;status-lights&quot;&gt;
+                    @for (_ of [].constructor(3); track $index) {
+                        &lt;div class&#x3D;&quot;status-light&quot; [class.pit-limiter]&#x3D;&quot;isPitLimiterOn()&quot;&gt;&lt;/div&gt;
+                    }
+                &lt;/div&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;ABS&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getAbsValue() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;Gear&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getGearText() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;Eng. Map&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getEngineMapValue() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;TC&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getTractionControlValue() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;TC Cut&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getTractionControlCutValue() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;Brk. Bias&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-h1 margin-10 text-center&quot;&gt;{{ getBrakeBiasValue() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+        &lt;/section&gt;
+
+        &lt;section class&#x3D;&quot;grid-col-2&quot;&gt;
+            &lt;app-card id&#x3D;&quot;status-bar&quot; customClassList&#x3D;&quot;padding-20&quot; cardContentCustomClassList&#x3D;&quot;flex-row space-between&quot;&gt;
+                &lt;p class&#x3D;&quot;font-main&quot;&gt;Lap {{ getCurrentLapNumber() }}&lt;/p&gt;
+                &lt;p class&#x3D;&quot;font-h3 margin-5&quot;&gt;{{ isCarInPitLane() ? &#x27;IN PIT&#x27; : (getCurrentLapTime() | lapTimeFormat) }}&lt;/p&gt;
+                &lt;div&gt;
+                    &lt;img class&#x3D;&quot;flags&quot; src&#x3D;&quot;assets/flags/{{ getCurrentFlag() | lowercase }}.png&quot; alt&#x3D;&quot;{{ getCurrentFlag() | lowercase }} flag&quot;/&gt;
+                    &lt;p class&#x3D;&quot;font-small&quot;&gt;{{ getCurrentFlag() }}&lt;/p&gt;
+                &lt;/div&gt;
+            &lt;/app-card&gt;
+            &lt;app-card&gt;
+                &lt;ng-container card-header&gt;
+                    &lt;h2 class&#x3D;&quot;font-main text-no-margin&quot;&gt;Track Map&lt;/h2&gt;
+                &lt;/ng-container&gt;
+
+                @if (trackLayoutSVG &amp;&amp; trackLayoutSVG.path) {
+                    &lt;svg class&#x3D;&quot;track-layout&quot; viewbox&#x3D;&quot;0 0 512 512&quot;&gt;
+                        &lt;g [attr.transform]&#x3D;&quot;trackLayoutSVG.transform&quot;&gt;
+                            &lt;path
+                                #trackPath
+                                [attr.d]&#x3D;&quot;trackLayoutSVG.path&quot;
+                                fill&#x3D;&quot;none&quot;
+                                stroke&#x3D;&quot;#666&quot;
+                                stroke-width&#x3D;&quot;10&quot;
+                            /&gt;
+                        &lt;/g&gt;
+
+                        &lt;circle
+                            class&#x3D;&quot;player-marker&quot;
+                            [attr.cx]&#x3D;&quot;playerMarker.x&quot;
+                            [attr.cy]&#x3D;&quot;playerMarker.y&quot;
+                            r&#x3D;&quot;10&quot;
+                        /&gt;
+
+                        &lt;line
+                            [attr.x1]&#x3D;&quot;startLine.x1&quot;
+                            [attr.y1]&#x3D;&quot;startLine.y1&quot;
+                            [attr.x2]&#x3D;&quot;startLine.x2&quot;
+                            [attr.y2]&#x3D;&quot;startLine.y2&quot;
+                            stroke&#x3D;&quot;white&quot;
+                            stroke-width&#x3D;&quot;20&quot;
+                        /&gt;
+                    &lt;/svg&gt;
+                } @else {
+                    &lt;div class&#x3D;&quot;track-unavailable&quot;&gt;
+                        &lt;img
+                            src&#x3D;&quot;assets/track-layouts/track-unavailable.png&quot;
+                            alt&#x3D;&quot;Track layout unavailable&quot;
+                            width&#x3D;&quot;300&quot;
+                            height&#x3D;&quot;300&quot;
+                        /&gt;
+                        &lt;p class&#x3D;&quot;font-main text-no-margin text-secondary text-center&quot;&gt;No track layout available&lt;/p&gt;
+                    &lt;/div&gt;
+                }
+            &lt;/app-card&gt;
+        &lt;/section&gt;
+
+        &lt;section class&#x3D;&quot;grid-col-1 grid-2-cols&quot;&gt;
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-2&quot;
+                labelText&#x3D;&quot;Best Lap&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                @if (laps.length &gt; 0) {
+                    &lt;p class&#x3D;&quot;font-h3 margin-5 text-center&quot;&gt;
+                        &lt;span&gt;Lap {{ getBestLapNumber() }} - &lt;/span&gt;
+                        &lt;span class&#x3D;&quot;best-lap-time&quot;&gt;{{ getBestLapTime() | lapTimeFormat }}&lt;/span&gt;
+                    &lt;/p&gt;
+                } @else {
+                    &lt;p class&#x3D;&quot;font-main margin-5 text-center&quot;&gt;No laps completed yet&lt;/p&gt;
+                }
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;Fuel Amount&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-main text-center&quot;&gt;{{ getFuelAmountText() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-1&quot;
+                labelText&#x3D;&quot;Est. Laps Left&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;p class&#x3D;&quot;font-main text-center&quot;&gt;{{ getEstimatedLapsText() }}&lt;/p&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-2&quot;
+                labelText&#x3D;&quot;Tyre Temps&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                &lt;div id&#x3D;&quot;tyres&quot; class&#x3D;&quot;grid-2-cols&quot;&gt;
+                    @for (tyre of getTyres(); track $index) {
+                        &lt;div class&#x3D;&quot;tyre-item grid-col-1&quot;&gt;
+                            &lt;div class&#x3D;&quot;tyre&quot; [style.background-color]&#x3D;&quot;getTyreColor(tyre.temp)&quot;&gt;&lt;/div&gt;
+                            &lt;div class&#x3D;&quot;data&quot;&gt;
+                                &lt;p class&#x3D;&quot;font-small text-no-margin text-secondary&quot;&gt;{{ tyre.position }}&lt;/p&gt;
+                                &lt;p class&#x3D;&quot;font-h3 margin-0 margin-top-10&quot;&gt;{{ getTemperatureText(tyre.temp) }}&lt;/p&gt;
+                            &lt;/div&gt;
+                        &lt;/div&gt;
+                    }
+                &lt;/div&gt;
+            &lt;/app-data-card&gt;
+
+            &lt;app-data-card
+                class&#x3D;&quot;grid-col-2&quot;
+                labelText&#x3D;&quot;Lap Times&quot;
+                customClassList&#x3D;&quot;margin-top-5&quot;
+                cardHeaderCustomClassList&#x3D;&quot;justify-center&quot;
+            &gt;
+                @if (laps.length &gt; 0) {
+                    &lt;div id&#x3D;&quot;lap-times&quot; class&#x3D;&quot;grid-2-cols margin-top-10&quot;&gt;
+                        @for (lap of laps; track $index) {
+                            &lt;div class&#x3D;&quot;lap grid-col-1&quot;&gt;
+                                &lt;p class&#x3D;&quot;font-small text-secondary text-no-margin&quot;&gt;Lap {{ lap.lap_number }}&lt;/p&gt;
+                                &lt;p
+                                    class&#x3D;&quot;font-small text-no-margin&quot;
+                                    [class.invalid]&#x3D;&quot;!lap.is_valid&quot;
+                                    [class.fastest]&#x3D;&quot;isFastestLap(lap.lap_time)&quot;
+                                &gt;
+                                    {{ lap.lap_time | lapTimeFormat }}
+                                &lt;/p&gt;
+                            &lt;/div&gt;
+                        }
+                    &lt;/div&gt;
+                } @else {
+                    &lt;p class&#x3D;&quot;font-main margin-5 text-center&quot;&gt;No laps completed yet&lt;/p&gt;
+                }
+            &lt;/app-data-card&gt;
+        &lt;/section&gt;
+    &lt;/section&gt;
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="styleData">
+                <p class="comment">
+                    <code>./live-session.scss</code>
+                </p>
+                <pre class="line-numbers"><code class="language-scss">@use &#x27;../../../utilities/style-definitions.scss&#x27;;
+
+section {
+    height: fit-content;
+}
+
+#heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    #start-session-button {
+        background-color: style-definitions.$main-color;
+        color: style-definitions.$text-on-accent-color;
+        border-radius: style-definitions.$standard-border-radius;
+    }
+}
+
+#status-bar {
+    mat-icon {
+        color: style-definitions.$light-gray;
+    }
+
+    div {
+        display: flex;
+        align-items: center;
+        column-gap: 6px;
+    }
+
+    #status-infos {
+        display: flex;
+
+        .info:first-child {
+            padding-right: calc(style-definitions.$small-card-padding / 2);
+        }
+
+        .info:not(:first-child) {
+            padding: 0 calc(style-definitions.$small-card-padding / 2);
+            border-left: 2px style-definitions.$medium-gray solid;
+        }
+    }
+}
+
+::ng-deep .bar-green .mdc-linear-progress__bar-inner {
+    border-color: style-definitions.$green;
+}
+
+::ng-deep .bar-red .mdc-linear-progress__bar-inner {
+    background-color: style-definitions.$red;
+}
+
+#rev-bars {
+    display: flex;
+    column-gap: calc(style-definitions.$small-card-padding / 2);
+
+    .rev-bar {
+        height: style-definitions.$rev-bar-height;
+        width: calc(100% / 12);
+        background-color: style-definitions.$medium-gray;
+        border: 0px red solid;
+        border-radius: calc(style-definitions.$standard-border-radius / 2);
+
+        &amp;.reached {
+            &amp;:nth-of-type(1), &amp;:nth-of-type(2), &amp;:nth-of-type(3), &amp;:nth-of-type(4) {
+                background-color: style-definitions.$green;
+            }
+
+            &amp;:nth-of-type(5), &amp;:nth-of-type(6), &amp;:nth-of-type(7), &amp;:nth-of-type(8) {
+                background-color: style-definitions.$yellow;
+            }
+
+            &amp;:nth-of-type(9), &amp;:nth-of-type(10), &amp;:nth-of-type(11), &amp;:nth-of-type(12) {
+                background-color: style-definitions.$red;
+            }
+        }
+    }
+}
+
+.flags {
+    height: style-definitions.$flag-height;
+}
+
+.status-lights {
+    display: flex;
+    flex-direction: column;
+    row-gap: calc(style-definitions.$status-light-height / 3);
+
+    .status-light {
+        height: style-definitions.$status-light-height;
+        width: style-definitions.$status-light-height;
+        background-color: style-definitions.$medium-gray;
+        border-radius: 50%;
+
+        &amp;.pit-limiter {
+            background-color: style-definitions.$yellow;
+            animation: blink 600ms infinite;
+        }
+    }
+}
+
+@keyframes blink {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.15;
+    }
+}
+
+.speed-text {
+    line-height: 0.85;
+}
+
+.track-unavailable {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.track-layout {
+    display: flex;
+    justify-self: center;
+    width: 512px;
+    height: 512px;
+    overflow: visible;
+}
+
+.player-marker {
+    fill: dodgerblue;
+}
+
+.best-lap-time {
+    color: style-definitions.$purple;
+}
+
+#tyres {
+    margin-top: 10px;
+
+    .tyre-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .tyre {
+        width: 50px;
+        height: 80px;
+        border-radius: 22px;
+        border: 3px solid style-definitions.$light-gray;
+        transition: background-color 0.3s ease;
+    }
+
+    .data {
+        display: flex;
+        flex-direction: column;
+    }
+}
+
+#lap-times {
+    max-height: style-definitions.$lap-times-height;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    .lap {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 10px;
+    }
+
+    .invalid {
+        color: style-definitions.$red;
+    }
+
+    .fastest {
+        color: style-definitions.$purple;
+    }
+}
+</code></pre>
+    </div>
+
+    <div class="tab-pane fade " id="tree">
+        <div id="tree-container"></div>
+        <div class="tree-legend">
+            <div class="title">
+                <b>Legend</b>
+            </div>
+            <div>
+                <div class="color htmlelement"></div><span>Html element</span>
+            </div>
+            <div>
+                <div class="color component"></div><span>Component</span>
+            </div>
+            <div>
+                <div class="color directive"></div><span>Html element with directive</span>
+            </div>
+        </div>
+    </div>
+
+    
+</div>
+
+<script src="../js/libs/vis-network.min.js"></script>
+<script src="../js/libs/htmlparser.js"></script>
+<script src="../js/libs/deep-iterator.js"></script>
+<script>
+        var COMPONENT_TEMPLATE = '<div><section id="heading">    <div>        <h1 class="font-h1">Live Session</h1>        <p class="font-small text-secondary">Real-time telemetry and data</p>    </div>    @if (sessionStarted) {        <button id="start-session-button" mat-button (click)="stopSession()">            <mat-icon>stop</mat-icon>Stop Session        </button>    } @else {        <button id="start-session-button" mat-button (click)="startSession()">            <mat-icon>play_arrow</mat-icon>Start Live Session        </button>    }</section><app-card id="status-bar" customClassList="padding-20" cardContentCustomClassList="flex-row space-between">    <div id="status-infos">        <div class="info icon-{{ getSessionStatusIconColor() }}" title="Session Status">            <mat-icon id="session-status-icon">fiber_manual_record</mat-icon>            <span class="font-small">{{ getSessionStatus() }}</span>        </div>        @if (currentTelemetry) {            <div class="info" title="Game Name">                <mat-icon fontSet="material-icons-outlined">sports_esports</mat-icon>                <span class="font-small">{{ getGameName() }}</span>            </div>            <div class="info" title="Track Name">                <mat-icon fontSet="material-icons-outlined">location_on</mat-icon>                <span class="font-small">{{ getTrackName() | replaceSpecialCharacters | titlecase }}</span>            </div>            <div class="info" title="Car Model">                <mat-icon fontSet="material-icons-outlined">directions_car</mat-icon>                <span class="font-small">{{ getCarName() | titlecase }}</span>            </div>            <div class="info" title="Session Type">                <mat-icon fontSet="material-icons-outlined">flag</mat-icon>                <span class="font-small">{{ getSessionType() }}</span>            </div>            <div class="info" title="Current Weather">                <mat-icon fontSet="material-icons-outlined">{{ getSessionWeatherIcon() }}</mat-icon>                <span class="font-small">{{ getSessionWeather() }}</span>            </div>            <div class="info" title="Grip Level">                <mat-icon fontSet="material-icons-outlined">route</mat-icon>                <span class="font-small">{{ getSessionGrip() }}</span>            </div>            <div class="info" title="Air Temperature">                <mat-icon fontSet="material-icons-outlined">thermostat</mat-icon>                <span class="font-small">{{ getSessionAirTemperature() }}</span>            </div>            <div class="info" title="Wind Speed">                <mat-icon fontSet="material-icons-outlined">air</mat-icon>                <span class="font-small">{{ getSessionWindSpeed() }}</span>            </div>        } @else {            <p class="info font-small">{{ sessionStarted ? \'Waiting for the game to start\' : \'Start a new session to watch live telemetry\' }}</p>        }    </div>    <div title="Time Remaining">        <mat-icon fontSet="material-icons-outlined">schedule</mat-icon>        <span class="font-main">{{ getSessionTimeRemaining() }}</span>    </div></app-card>@if (sessionStarted && currentTelemetry) {    <section class="grid-4-cols">        <section class="grid-col-1 grid-3-cols">            <app-data-card                class="grid-col-3"                labelText="Throttle"                [labelValue]="getThrottlePercentageText()"            >                <mat-progress-bar class="bar-green" mode="determinate" [value]="getThrottlePercentage()"></mat-progress-bar>            </app-data-card>            <app-data-card                class="grid-col-3"                labelText="Brake"                [labelValue]="getBrakePercentageText()"                customClassList="margin-top-5"            >                <mat-progress-bar class="bar-red" mode="determinate" [value]="getBrakePercentage()"></mat-progress-bar>            </app-data-card>            <app-data-card                class="grid-col-3"                labelText="RPM"                [labelValue]="getRpmValueText()"                customClassList="margin-top-5"            >                <div id=rev-bars>                    @for (_ of [].constructor(12); track $index) {                        <div class="rev-bar" [class.reached]="isRevReached($index)"></div>                    }                </div>            </app-data-card>            <app-data-card                class="grid-col-3"                labelText="Speed"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"                cardContentCustomClassList="flex-row space-between align-center"            >                <div class="status-lights">                    @for (_ of [].constructor(3); track $index) {                        <div class="status-light" [class.pit-limiter]="isPitLimiterOn()"></div>                    }                </div>                <p class="speed-text font-xl text-no-margin text-center" [innerHTML]="getSpeedText()"></p>                <div class="status-lights">                    @for (_ of [].constructor(3); track $index) {                        <div class="status-light" [class.pit-limiter]="isPitLimiterOn()"></div>                    }                </div>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="ABS"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getAbsValue() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="Gear"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getGearText() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="Eng. Map"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getEngineMapValue() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="TC"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getTractionControlValue() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="TC Cut"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getTractionControlCutValue() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="Brk. Bias"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-h1 margin-10 text-center">{{ getBrakeBiasValue() }}</p>            </app-data-card>        </section>        <section class="grid-col-2">            <app-card id="status-bar" customClassList="padding-20" cardContentCustomClassList="flex-row space-between">                <p class="font-main">Lap {{ getCurrentLapNumber() }}</p>                <p class="font-h3 margin-5">{{ isCarInPitLane() ? \'IN PIT\' : (getCurrentLapTime() | lapTimeFormat) }}</p>                <div>                    <img class="flags" src="assets/flags/{{ getCurrentFlag() | lowercase }}.png" alt="{{ getCurrentFlag() | lowercase }} flag"/>                    <p class="font-small">{{ getCurrentFlag() }}</p>                </div>            </app-card>            <app-card>                <ng-container card-header>                    <h2 class="font-main text-no-margin">Track Map</h2>                </ng-container>                @if (trackLayoutSVG && trackLayoutSVG.path) {                    <svg class="track-layout" viewbox="0 0 512 512">                        <g [attr.transform]="trackLayoutSVG.transform">                            <path                                #trackPath                                [attr.d]="trackLayoutSVG.path"                                fill="none"                                stroke="#666"                                stroke-width="10"                            />                        </g>                        <circle                            class="player-marker"                            [attr.cx]="playerMarker.x"                            [attr.cy]="playerMarker.y"                            r="10"                        />                        <line                            [attr.x1]="startLine.x1"                            [attr.y1]="startLine.y1"                            [attr.x2]="startLine.x2"                            [attr.y2]="startLine.y2"                            stroke="white"                            stroke-width="20"                        />                    </svg>                } @else {                    <div class="track-unavailable">                        <img                            src="assets/track-layouts/track-unavailable.png"                            alt="Track layout unavailable"                            width="300"                            height="300"                        />                        <p class="font-main text-no-margin text-secondary text-center">No track layout available</p>                    </div>                }            </app-card>        </section>        <section class="grid-col-1 grid-2-cols">            <app-data-card                class="grid-col-2"                labelText="Best Lap"                cardHeaderCustomClassList="justify-center"            >                @if (laps.length > 0) {                    <p class="font-h3 margin-5 text-center">                        <span>Lap {{ getBestLapNumber() }} - </span>                        <span class="best-lap-time">{{ getBestLapTime() | lapTimeFormat }}</span>                    </p>                } @else {                    <p class="font-main margin-5 text-center">No laps completed yet</p>                }            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="Fuel Amount"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-main text-center">{{ getFuelAmountText() }}</p>            </app-data-card>            <app-data-card                class="grid-col-1"                labelText="Est. Laps Left"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <p class="font-main text-center">{{ getEstimatedLapsText() }}</p>            </app-data-card>            <app-data-card                class="grid-col-2"                labelText="Tyre Temps"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                <div id="tyres" class="grid-2-cols">                    @for (tyre of getTyres(); track $index) {                        <div class="tyre-item grid-col-1">                            <div class="tyre" [style.background-color]="getTyreColor(tyre.temp)"></div>                            <div class="data">                                <p class="font-small text-no-margin text-secondary">{{ tyre.position }}</p>                                <p class="font-h3 margin-0 margin-top-10">{{ getTemperatureText(tyre.temp) }}</p>                            </div>                        </div>                    }                </div>            </app-data-card>            <app-data-card                class="grid-col-2"                labelText="Lap Times"                customClassList="margin-top-5"                cardHeaderCustomClassList="justify-center"            >                @if (laps.length > 0) {                    <div id="lap-times" class="grid-2-cols margin-top-10">                        @for (lap of laps; track $index) {                            <div class="lap grid-col-1">                                <p class="font-small text-secondary text-no-margin">Lap {{ lap.lap_number }}</p>                                <p                                    class="font-small text-no-margin"                                    [class.invalid]="!lap.is_valid"                                    [class.fastest]="isFastestLap(lap.lap_time)"                                >                                    {{ lap.lap_time | lapTimeFormat }}                                </p>                            </div>                        }                    </div>                } @else {                    <p class="font-main margin-5 text-center">No laps completed yet</p>                }            </app-data-card>        </section>    </section>}</div>'
+    var COMPONENTS = [{'name': 'AiChatPanel', 'selector': 'app-ai-chat-panel'},{'name': 'AppComponent', 'selector': 'app-root'},{'name': 'Card', 'selector': 'app-card'},{'name': 'ChallengeCard', 'selector': 'app-challenge-card'},{'name': 'ConfirmDialog', 'selector': 'app-confirm-dialog'},{'name': 'CornerMapEditor', 'selector': 'app-corner-map-editor'},{'name': 'Dashboard', 'selector': 'app-dashboard'},{'name': 'DataCard', 'selector': 'app-data-card'},{'name': 'DataField', 'selector': 'app-data-field'},{'name': 'FilterCard', 'selector': 'app-filter-card'},{'name': 'GameCard', 'selector': 'app-game-card'},{'name': 'LapComparison', 'selector': 'app-lap-comparison'},{'name': 'LiveSession', 'selector': 'app-live-session'},{'name': 'Menu', 'selector': 'app-menu'},{'name': 'Selector', 'selector': 'app-selector'},{'name': 'SessionAnalysis', 'selector': 'app-session-analysis'},{'name': 'SessionCard', 'selector': 'app-session-card'},{'name': 'Sessions', 'selector': 'app-sessions'},{'name': 'Settings', 'selector': 'app-settings'},{'name': 'SetupCard', 'selector': 'app-setup-card'},{'name': 'SetupComparison', 'selector': 'app-setup-comparison'},{'name': 'Setups', 'selector': 'app-setups'},{'name': 'StatCard', 'selector': 'app-stat-card'},{'name': 'Training', 'selector': 'app-training'},{'name': 'TrainingCard', 'selector': 'app-training-card'},{'name': 'WorkoutCard', 'selector': 'app-workout-card'}];
+    var DIRECTIVES = [];
+    var ACTUAL_COMPONENT = {'name': 'LiveSession'};
+</script>
+<script src="../js/tree.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'component';
+            var COMPODOC_CURRENT_PAGE_URL = 'LiveSession.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

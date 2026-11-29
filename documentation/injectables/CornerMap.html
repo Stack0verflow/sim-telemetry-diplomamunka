@@ -1,0 +1,1422 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="../images/favicon.ico">
+	   <link rel="stylesheet" href="../styles/style.css">
+        <link rel="stylesheet" href="../styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="../" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content injectable">
+                   <div class="content-data">
+
+
+
+
+
+
+
+
+
+
+
+
+<ol class="breadcrumb">
+  <li class="breadcrumb-item">Injectables</li>
+  <li class="breadcrumb-item" >CornerMap</li>
+</ol>
+
+<div class="io-file io-file-path" data-compodoc="entity-file-path">
+    <span class="icon ion-ios-document" aria-hidden="true"></span>
+    <code>src/app/shared/services/corner-map.ts</code>
+</div>
+
+<ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item">
+            <a href="#info" 
+                class="nav-link"
+                class="nav-link active"
+                role="tab" id="info-tab" data-bs-toggle="tab" data-link="info">Info</a>
+        </li>
+        <li class="nav-item">
+            <a href="#api" 
+                class="nav-link"
+                
+                role="tab" id="api-tab" data-bs-toggle="tab" data-link="api">API</a>
+        </li>
+        <li class="nav-item">
+            <a href="#source" 
+                class="nav-link"
+                
+                role="tab" id="source-tab" data-bs-toggle="tab" data-link="source">Source</a>
+        </li>
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade active in" id="info">
+
+
+
+        <section data-compodoc="block-metadata">
+            <h3>Metadata</h3>
+            <table class="table table-sm table-hover metadata">
+                <tbody>
+                    <tr>
+                        <td class="col-md-3">providedIn</td>
+                        <td class="col-md-9"><code>root</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+
+            </div>
+
+    <div class="tab-pane fade " id="api">
+            <section data-compodoc="block-index">
+    <h3 id="index">Index</h3>
+
+        <table class="table table-sm table-bordered index-table">
+            <tbody>
+                <tr>
+                    <td class="col-md-3">
+                        <h6><b>Methods</b></h6>
+                    </td>
+                    <td class="col-md-9">
+                        <ul class="index-list">
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#aggregate" >aggregate</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#clamp" >clamp</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#detectSuggestions" >detectSuggestions</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#emptyAggregation" >emptyAggregation</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#exportRecord" >exportRecord</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#importRecord" >importRecord</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#interpolate" >interpolate</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#isSustained" >isSustained</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#loadRecord" >loadRecord</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#resample" >resample</a>
+                            </li>
+                            <li>
+                                <span class="reference-badge reference-badge--method" aria-hidden="true">M</span>
+                                <a href="#toSegments" >toSegments</a>
+                            </li>
+                        </ul>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+
+
+
+
+</section>
+
+
+            <section data-compodoc="block-methods">
+    
+    <h3 id="methods">
+        Methods
+    </h3>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="aggregate"></a>
+                    <span class="name">
+                        <span ><b>aggregate</b></span>
+                        <a href="#aggregate"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>aggregate(inputs: LapTelemetryInput[])</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="38"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:38</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>inputs</td>
+                                            <td>
+                                                        <code>LapTelemetryInput[]</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/AggregatedCornerMapTelemetry.html" target="_self" >AggregatedCornerMapTelemetry</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="clamp"></a>
+                    <span class="name">
+                        <span ><b>clamp</b></span>
+                        <a href="#clamp"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>clamp(value: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>, minimum: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>, maximum: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="311"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:311</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>value</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>minimum</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>maximum</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="detectSuggestions"></a>
+                    <span class="name">
+                        <span ><b>detectSuggestions</b></span>
+                        <a href="#detectSuggestions"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>detectSuggestions(samples: <a href="../interfaces/Sample.html" target="_self">Sample[]</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="132"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:132</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>samples</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Sample.html" target="_self" >Sample[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>{ markers: TrackMapMarker[]; suggestions: EditableCornerDefinition[] }</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="emptyAggregation"></a>
+                    <span class="name">
+                        <span ><b>emptyAggregation</b></span>
+                        <a href="#emptyAggregation"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>emptyAggregation()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="315"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:315</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/AggregatedCornerMapTelemetry.html" target="_self" >AggregatedCornerMapTelemetry</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="exportRecord"></a>
+                    <span class="name">
+                        <span ><b>exportRecord</b></span>
+                        <a href="#exportRecord"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>exportRecord(record: <a href="../miscellaneous/typealiases.html#CornerMapRecord" target="_self">CornerMapRecord</a>)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="33"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:33</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>record</td>
+                                            <td>
+                                                            <code><a href="../miscellaneous/typealiases.html#CornerMapRecord" target="_self" >CornerMapRecord</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>Promise&lt;string | null&gt;</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="importRecord"></a>
+                    <span class="name">
+                        <span ><b>importRecord</b></span>
+                        <a href="#importRecord"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>importRecord()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="29"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:29</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/CornerMap.html" target="_self" >Promise&lt;CornerMapRecord | null&gt;</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="interpolate"></a>
+                    <span class="name">
+                        <span ><b>interpolate</b></span>
+                        <a href="#interpolate"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>interpolate(checkpoints: <a href="../interfaces/Sample.html" target="_self">Sample[]</a>, position: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>, key: "speed" | "brake" | "throttle")</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="260"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:260</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>checkpoints</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Sample.html" target="_self" >Sample[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>position</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>key</td>
+                                            <td>
+                                                        <code>&quot;speed&quot; | &quot;brake&quot; | &quot;throttle&quot;</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="isSustained"></a>
+                    <span class="name">
+                        <span ><b>isSustained</b></span>
+                        <a href="#isSustained"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>isSustained(samples: <a href="../interfaces/Sample.html" target="_self">Sample[]</a>, start: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>, count: <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank">number</a>, predicate: (sample: <a href="../interfaces/Sample.html">Sample</a>) => void)</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="299"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:299</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>samples</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Sample.html" target="_self" >Sample[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>start</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>count</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/number" target="_blank" >number</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>predicate</td>
+                                            <td>
+                                                            <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/function" target="_blank" >function</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/boolean" target="_blank" >boolean</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="loadRecord"></a>
+                    <span class="name">
+                        <span ><b>loadRecord</b></span>
+                        <a href="#loadRecord"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>loadRecord()</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="25"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:25</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../injectables/CornerMap.html" target="_self" >Promise&lt;CornerMapRecord&gt;</a></code>
+
+                        </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="resample"></a>
+                    <span class="name">
+                        <span ><b>resample</b></span>
+                        <a href="#resample"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>resample(telemetry: CleanedTelemetry[])</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="98"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:98</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>telemetry</td>
+                                            <td>
+                                                        <code>CleanedTelemetry[]</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>        <code><a href="../interfaces/Sample.html" target="_self" >Sample[]</a></code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr>
+                <td class="col-md-4">
+                    <a name="toSegments"></a>
+                    <span class="name">
+                        <span ><b>toSegments</b></span>
+                        <a href="#toSegments"><span class="icon ion-ios-link"></span></a>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="col-md-4">
+<code>toSegments(samples: <a href="../interfaces/Sample.html" target="_self">Sample[]</a>, key: "speed" | "brake" | "throttle")</code>
+                </td>
+            </tr>
+
+
+                    <tr>
+                        <td class="col-md-4">
+                            <div class="io-line">Defined in <a href="" data-line="229"
+                                    class="link-to-prism">src/app/shared/services/corner-map.ts:229</a></div>
+                        </td>
+                    </tr>
+
+
+            <tr>
+                <td class="col-md-4">
+
+                            <div class="io-description">
+                                <b>Parameters :</b>
+                                
+                                <table class="params">
+                                    <thead>
+                                        <tr>
+                                            <td>Name</td>
+                                                <td>Type</td>
+                                            <td>Optional</td>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                                <td>samples</td>
+                                            <td>
+                                                            <code><a href="../interfaces/Sample.html" target="_self" >Sample[]</a></code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                        <tr>
+                                                <td>key</td>
+                                            <td>
+                                                        <code>&quot;speed&quot; | &quot;brake&quot; | &quot;throttle&quot;</code>
+                                            </td>
+
+                                            <td>
+                                                    No
+                                            </td>
+
+
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <div class="io-description">
+                            <b>Returns : </b>    <code>TrackMapValueSegment[]</code>
+
+                        </div>
+                            <div class="io-description">
+                                
+                            </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+
+    </div>
+
+
+    <div class="tab-pane fade  tab-source-code" id="source">
+        <pre class="line-numbers compodoc-sourcecode"><code class="language-typescript">import { Injectable } from &#x27;@angular/core&#x27;;
+import { invoke } from &#x27;@tauri-apps/api/core&#x27;;
+import {
+    AggregatedCornerMapTelemetry,
+    CornerMapRecord,
+    EditableCornerDefinition,
+    TrackMapMarker,
+    TrackMapValueSegment,
+} from &#x27;../interfaces/CornerMap&#x27;;
+import {
+    CleanedTelemetry,
+    LapTelemetryInput,
+    Sample,
+} from &#x27;../interfaces/Telemetry&#x27;;
+
+const SAMPLE_COUNT &#x3D; 500;
+const SEGMENT_COUNT &#x3D; 100;
+const BRAKE_THRESHOLD &#x3D; 0.08;
+const BRAKE_SUSTAIN_SAMPLES &#x3D; 3; // number of samples that must be sustained to consider it a braking zone
+const FULL_THROTTLE_THRESHOLD &#x3D; 0.9;
+const THROTTLE_SUSTAIN_SAMPLES &#x3D; 5; // number of samples that must be sustained to consider it a full throttle zone
+
+@Injectable({ providedIn: &#x27;root&#x27; })
+export class CornerMap {
+    loadRecord(): Promise&lt;CornerMapRecord&gt; {
+        return invoke(&#x27;load_corner_map_record&#x27;);
+    }
+
+    importRecord(): Promise&lt;CornerMapRecord | null&gt; {
+        return invoke(&#x27;import_corner_map_record&#x27;);
+    }
+
+    exportRecord(record: CornerMapRecord): Promise&lt;string | null&gt; {
+        return invoke(&#x27;export_corner_map_record&#x27;, { record });
+    }
+
+    // aggregate telemetry from multiple laps into a single corner map representation
+    aggregate(inputs: LapTelemetryInput[]): AggregatedCornerMapTelemetry {
+        // filter out any invalid laps or telemetry, and resample the remaining telemetry
+        const filteredData &#x3D; inputs
+            .filter(
+                ({ lap, telemetry }) &#x3D;&gt;
+                    lap.is_valid &amp;&amp;
+                    lap.lap_time &gt; 0 &amp;&amp;
+                    telemetry.length &gt;&#x3D; 2 &amp;&amp;
+                    telemetry.every((item) &#x3D;&gt; item.lap_type &#x3D;&#x3D;&#x3D; &#x27;timed&#x27;),
+            )
+            .map((input) &#x3D;&gt; ({
+                ...input,
+                samples: this.resample(input.telemetry),
+            }))
+            // filter out any inputs that didn&#x27;t have enough valid telemetry to resample
+            .filter((input) &#x3D;&gt; input.samples.length &#x3D;&#x3D;&#x3D; SAMPLE_COUNT);
+
+        if (filteredData.length &#x3D;&#x3D;&#x3D; 0) {
+            return this.emptyAggregation();
+        }
+
+        // select the fastest lap from the filtered data
+        const fastestLapData &#x3D; [...filteredData].sort(
+            (a, b) &#x3D;&gt; a.lap.lap_time - b.lap.lap_time,
+        )[0];
+
+        // calculate the average of all filtered laps, to be used for brake and throttle segments
+        const averages &#x3D; Array.from({ length: SAMPLE_COUNT }, (_, index) &#x3D;&gt; ({
+            position: index / (SAMPLE_COUNT - 1),
+            speed:
+                filteredData.reduce(
+                    (sum, input) &#x3D;&gt; sum + input.samples[index].speed,
+                    0,
+                ) / filteredData.length,
+            brake:
+                filteredData.reduce(
+                    (sum, input) &#x3D;&gt; sum + input.samples[index].brake,
+                    0,
+                ) / filteredData.length,
+            throttle:
+                filteredData.reduce(
+                    (sum, input) &#x3D;&gt; sum + input.samples[index].throttle,
+                    0,
+                ) / filteredData.length,
+        }));
+
+        const { markers, suggestions } &#x3D; this.detectSuggestions(averages);
+
+        return {
+            speedSegments: this.toSegments(fastestLapData.samples, &#x27;speed&#x27;),
+            brakeSegments: this.toSegments(averages, &#x27;brake&#x27;),
+            throttleSegments: this.toSegments(averages, &#x27;throttle&#x27;),
+            markers,
+            suggestions,
+            fastestLapId: fastestLapData.lap.id,
+            loadedLapCount: filteredData.length,
+        };
+    }
+
+    // resample telemetry to a fixed number of samples, evenly spaced by normalized track position
+    resample(telemetry: CleanedTelemetry[]): Sample[] {
+        const checkpoints &#x3D; telemetry
+            .map((item) &#x3D;&gt; ({
+                position: item.session.normalized_track_position,
+                speed: item.physics.speed,
+                brake: this.clamp(item.physics.brake, 0, 1),
+                throttle: this.clamp(item.physics.throttle, 0, 1),
+            }))
+            .filter(
+                (item) &#x3D;&gt;
+                    Number.isFinite(item.position) &amp;&amp;
+                    item.position &gt;&#x3D; 0 &amp;&amp;
+                    item.position &lt;&#x3D; 1 &amp;&amp;
+                    Number.isFinite(item.speed) &amp;&amp;
+                    Number.isFinite(item.brake) &amp;&amp;
+                    Number.isFinite(item.throttle),
+            )
+            .sort((a, b) &#x3D;&gt; a.position - b.position);
+
+        if (checkpoints.length &lt; 2) {
+            return [];
+        }
+
+        return Array.from({ length: SAMPLE_COUNT }, (_, index) &#x3D;&gt; {
+            const position &#x3D; index / (SAMPLE_COUNT - 1);
+            return {
+                position,
+                speed: this.interpolate(checkpoints, position, &#x27;speed&#x27;),
+                brake: this.interpolate(checkpoints, position, &#x27;brake&#x27;),
+                throttle: this.interpolate(checkpoints, position, &#x27;throttle&#x27;),
+            };
+        });
+    }
+
+    detectSuggestions(samples: Sample[]): {
+        markers: TrackMapMarker[];
+        suggestions: EditableCornerDefinition[];
+    } {
+        const zones: Array&lt;{ start: number; end: number }&gt; &#x3D; [];
+        let index &#x3D; 0;
+
+        while (index &lt; samples.length) {
+            // if the current sample is not a sustained braking sample, skip to the next sample,
+            // as we want to ignore any brief braking events that don&#x27;t meet the threshold
+            if (
+                !this.isSustained(
+                    samples,
+                    index,
+                    BRAKE_SUSTAIN_SAMPLES,
+                    (sample) &#x3D;&gt; sample.brake &gt;&#x3D; BRAKE_THRESHOLD,
+                )
+            ) {
+                index++;
+                continue;
+            }
+
+            const start &#x3D; index;
+            index +&#x3D; BRAKE_SUSTAIN_SAMPLES;
+            while (index &lt; samples.length) {
+                // if the brake has remained below the threshold for a sustained number of samples,
+                // we consider the braking zone to have ended
+                if (
+                    this.isSustained(
+                        samples,
+                        index,
+                        BRAKE_SUSTAIN_SAMPLES,
+                        (sample) &#x3D;&gt; sample.brake &lt; BRAKE_THRESHOLD,
+                    )
+                ) {
+                    break;
+                }
+                index++;
+            }
+
+            // store the detected zone
+            zones.push({ start, end: Math.max(start + 1, index - 1) });
+        }
+
+        const suggestions: EditableCornerDefinition[] &#x3D; [];
+        const markers: TrackMapMarker[] &#x3D; [];
+
+        zones.forEach((zone, zoneIndex) &#x3D;&gt; {
+            const nextStart &#x3D; zones[zoneIndex + 1]?.start ?? samples.length;
+            let fullThrottleIndex &#x3D; -1;
+            for (
+                let candidate &#x3D; zone.end + 1;
+                candidate &lt; nextStart;
+                candidate++
+            ) {
+                // if the throttle has remained above the threshold for a sustained number of samples,
+                // the full throttle phase has started
+                if (
+                    this.isSustained(
+                        samples,
+                        candidate,
+                        THROTTLE_SUSTAIN_SAMPLES,
+                        (sample) &#x3D;&gt; sample.throttle &gt;&#x3D; FULL_THROTTLE_THRESHOLD,
+                    )
+                ) {
+                    fullThrottleIndex &#x3D; candidate;
+                    break;
+                }
+            }
+
+            const start &#x3D; samples[zone.start].position;
+            const fallbackEnd &#x3D;
+                samples[Math.min(zone.end, samples.length - 1)].position;
+            const end &#x3D;
+                fullThrottleIndex &gt;&#x3D; 0
+                    ? samples[fullThrottleIndex].position
+                    : fallbackEnd;
+
+            markers.push({ kind: &#x27;braking&#x27;, position: start });
+
+            if (fullThrottleIndex &gt;&#x3D; 0) {
+                markers.push({ kind: &#x27;full-throttle&#x27;, position: end });
+            }
+
+            suggestions.push({
+                number: zoneIndex + 1,
+                name: &#x60;Turn ${zoneIndex + 1}&#x60;,
+                start,
+                end: Math.max(end, start + 1 / (SAMPLE_COUNT - 1)),
+                needsReview: fullThrottleIndex &lt; 0,
+            });
+        });
+
+        return { markers, suggestions };
+    }
+
+    // converts a list of samples into a list of value segments
+    toSegments(
+        samples: Sample[],
+        key: &#x27;speed&#x27; | &#x27;brake&#x27; | &#x27;throttle&#x27;,
+    ): TrackMapValueSegment[] {
+        return Array.from({ length: SEGMENT_COUNT }, (_, index) &#x3D;&gt; {
+            const sampleStart &#x3D; Math.floor(
+                (index / SEGMENT_COUNT) * samples.length,
+            );
+
+            const sampleEnd &#x3D; Math.max(
+                sampleStart + 1,
+                Math.floor(((index + 1) / SEGMENT_COUNT) * samples.length),
+            );
+
+            // the list of values for the current segment
+            const values &#x3D; samples
+                .slice(sampleStart, sampleEnd)
+                .map((sample) &#x3D;&gt; sample[key]);
+
+            // return the average value for the current segment, along with its start and end positions
+            return {
+                start: index / SEGMENT_COUNT,
+                end: (index + 1) / SEGMENT_COUNT,
+                value:
+                    values.reduce((sum, value) &#x3D;&gt; sum + value, 0) /
+                    values.length,
+            };
+        });
+    }
+
+    // interpolates a value at a given position from a list of checkpoints
+    interpolate(
+        checkpoints: Sample[],
+        position: number,
+        key: &#x27;speed&#x27; | &#x27;brake&#x27; | &#x27;throttle&#x27;,
+    ): number {
+        if (position &lt;&#x3D; checkpoints[0].position) {
+            return checkpoints[0][key];
+        }
+
+        const last &#x3D; checkpoints[checkpoints.length - 1];
+
+        if (position &gt;&#x3D; last.position) {
+            return last[key];
+        }
+
+        // find the two checkpoints that surround the given position and interpolate between them
+        for (let index &#x3D; 1; index &lt; checkpoints.length; index++) {
+            const next &#x3D; checkpoints[index];
+            if (position &lt;&#x3D; next.position) {
+                const previous &#x3D; checkpoints[index - 1];
+                const distance &#x3D; next.position - previous.position;
+
+                // return the next value if the distance is less than or equal to zero to avoid division by zero
+                if (distance &lt;&#x3D; 0) {
+                    return next[key];
+                }
+
+                const progress &#x3D; (position - previous.position) / distance;
+
+                // return the interpolated value between the previous and next checkpoints
+                return previous[key] + (next[key] - previous[key]) * progress;
+            }
+        }
+
+        // fallback to the last value if no interpolation was possible
+        return last[key];
+    }
+
+    // returns whether the predicate is satisfied for a sustained number of samples starting at the given index
+    isSustained(
+        samples: Sample[],
+        start: number,
+        count: number,
+        predicate: (sample: Sample) &#x3D;&gt; boolean,
+    ): boolean {
+        return (
+            start + count &lt;&#x3D; samples.length &amp;&amp;
+            samples.slice(start, start + count).every(predicate)
+        );
+    }
+
+    clamp(value: number, minimum: number, maximum: number): number {
+        return Math.min(Math.max(value, minimum), maximum);
+    }
+
+    emptyAggregation(): AggregatedCornerMapTelemetry {
+        return {
+            speedSegments: [],
+            brakeSegments: [],
+            throttleSegments: [],
+            markers: [],
+            suggestions: [],
+            fastestLapId: null,
+            loadedLapCount: 0,
+        };
+    }
+}
+</code></pre>
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 1;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'injectable';
+            var COMPODOC_CURRENT_PAGE_URL = 'CornerMap.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="../js/libs/custom-elements.min.js"></script>
+       <script src="../js/libs/lit-html.js"></script>
+
+       <script src="../js/menu-wc.js" defer></script>
+
+       <script src="../js/libs/bootstrap-native.js"></script>
+
+       <script src="../js/libs/es6-shim.min.js"></script>
+       <script src="../js/libs/EventDispatcher.js"></script>
+       <script src="../js/libs/promise.min.js"></script>
+
+       <script src="../js/compodoc.js"></script>
+
+       <script src="../js/tabs.js"></script>
+       <script src="../js/menu.js"></script>
+       <script src="../js/libs/clipboard.min.js"></script>
+       <script src="../js/libs/prism.js"></script>
+       <script src="../js/sourceCode.js"></script>
+          <script src="../js/search/search.js"></script>
+          <script src="../js/search/lunr.min.js"></script>
+          <script src="../js/search/search-lunr.js"></script>
+          <script src="../js/search/search_index.js"></script>
+       <script src="../js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>

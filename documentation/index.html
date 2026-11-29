@@ -1,0 +1,300 @@
+<!doctype html>
+<html class="no-js" lang="">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="x-ua-compatible" content="ie=edge">
+        <title>sim-telemetry documentation</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <link rel="icon" type="image/x-icon" href="./images/favicon.ico">
+	   <link rel="stylesheet" href="./styles/style.css">
+        <link rel="stylesheet" href="./styles/dark.css">
+    </head>
+    <body>
+          <script>
+               // Blocking script to avoid flickering dark mode
+               // Dark mode toggle button
+               var useDark = window.matchMedia('(prefers-color-scheme: dark)');
+               var darkModeState = useDark.matches;
+               var $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var $darkModeToggles = document.querySelectorAll('.dark-mode-switch');
+               var darkModeStateLocal = localStorage.getItem('compodoc_darkmode-state');
+
+               function checkToggle(check) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].checked = check;
+                    }
+               }
+
+               function toggleDarkMode(state) {
+                    if (window.localStorage) {
+                         localStorage.setItem('compodoc_darkmode-state', state);
+                    }
+
+                    checkToggle(state);
+
+                    const hasClass = document.body.classList.contains('dark');
+
+                    if (state) {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.add('dark');
+                         }
+                         if (!hasClass) {
+                              document.body.classList.add('dark');
+                         }
+                    } else {
+                         for (var i = 0; i < $darkModeToggles.length; i++) {
+                              $darkModeToggles[i].classList.remove('dark');
+                         }
+                         if (hasClass) {
+                              document.body.classList.remove('dark');
+                         }
+                    }
+               }
+
+               useDark.addEventListener('change', function (evt) {
+                    toggleDarkMode(evt.matches);
+               });
+               if (darkModeStateLocal) {
+                    darkModeState = darkModeStateLocal === 'true';
+               }
+               toggleDarkMode(darkModeState);
+          </script>
+          <script>
+              // --- Iframe navigation tracking for Template Playground ---
+              function sendCurrentUrlToParent() {
+                  if (window.parent && window.parent !== window) {
+                      window.parent.postMessage({
+                          type: 'compodoc-iframe-navigate',
+                          url: window.location.pathname + window.location.hash
+                      }, '*');
+                  }
+              }
+              window.addEventListener('hashchange', sendCurrentUrlToParent, false);
+              window.addEventListener('popstate', sendCurrentUrlToParent, false);
+              window.addEventListener('DOMContentLoaded', sendCurrentUrlToParent, false);
+          </script>
+
+        <div class="navbar navbar-default navbar-fixed-top d-md-none p-0">
+               <div class="d-flex">
+                    <a href="./" class="navbar-brand">sim-telemetry documentation</a>
+                    <button type="button" class="btn btn-default btn-menu ion-ios-menu" id="btn-menu"></button>
+               </div>
+        </div>
+
+        <div class="xs-menu menu" id="mobile-menu">
+                <div id="book-search-input" role="search">
+    <input type="text" placeholder="Type to search">
+    <button type="button"
+        class="search-input-clear"
+        aria-label="Clear search"
+        data-search-input-clear>&times;</button>
+</div>
+            <compodoc-menu></compodoc-menu>
+        </div>
+
+        <div class="container-fluid main">
+           <div class="row main">
+               <div class="d-none d-md-block menu">
+                   <compodoc-menu mode="normal"></compodoc-menu>
+               </div>
+               <!-- START CONTENT -->
+               <div class="content readme">
+                   <div class="content-data">
+
+
+<h1>Sim Telemetry App</h1>
+<h2>Description</h2>
+<p>Sim Telemetry is a local desktop application for recording and reviewing sim-racing telemetry. It tracks live sessions, stores lap and sector data and provides session history, lap comparisons, setup management and track-corner mapping tools. Its deterministic and local machine-learning analyzers calculate driving metrics and generate evidence-based feedback about braking, throttle, steering, consistency, racing line and potential time loss. The dashboard and AI Coach summarize recent performance to help drivers identify recurring weaknesses and measure improvement over time.</p>
+<h2>Stack tree</h2>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-text">Sim Telemetry
+|-- Desktop shell: Tauri 2
+|-- Frontend: Angular, TypeScript, RxJS, Angular Material and SCSS
+|   `-- Visualization: ApexCharts and Paper.js
+|-- Backend: Rust, Tokio and Serde
+|   |-- Storage: SQLite through rusqlite
+|   |-- Telemetry: ACC shared memory and JSONL/Gzip files
+|   `-- Local inference: llama.cpp through pinned llama-cpp-rs bindings
+|-- Session analyzer: Python, NumPy, SciPy, scikit-learn and joblib
+|   `-- Packaging: PyInstaller standalone executable
+`-- Testing: Jasmine/Karma, Python unittest, Cargo test and WebdriverIO</code></pre></div><h2>Development tips</h2>
+<h3>Adding a telemetry source</h3>
+<p>Telemetry ingestion is organized under <code>src-tauri/src/telemetry</code>. The recorder, storage layer and Tauri commands consume only the normalized <code>SourceFrame</code> contract, game SDK types belong in that game&#39;s source adapter.</p>
+<p>To add a game, implement <code>TelemetrySource</code>, declare its process names and connector in a <code>TelemetrySourceDescriptor</code> and add that descriptor to the source registry. Add the game dependency behind an optional Cargo feature and map its identifiers, lap timing, units, statuses and optional capabilities in the adapter. The generic runtime must not contain game-specific branches. Add adapter mapping fixtures plus recorder compatibility tests before enabling the source by default.</p>
+<h3>Starting the app locally</h3>
+<p>Start the application locally:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm tauri dev</code></pre></div><h3>Building the app</h3>
+<p>Install Python and PyInstaller, then run <code>pnpm tauri:bundle</code> to package the local telemetry analyzer and build the application. The built files are located in the <em><strong>src-tauri\target\release\bundle</strong></em> folder. For example on Windows, there will be an <em><strong>msi</strong></em> folder with a <em><strong>.msi</strong></em> file and an <em><strong>nsis</strong></em> folder with a  <em><strong>.exe</strong></em> file inside this bundle folder.</p>
+<p>During development, the app uses <code>src-tauri/analysis/session_analyzer.py</code> through the system Python installation. Packaged builds use the generated standalone analyzer executable, so end users do not need Python installed.</p>
+<p>The in-process local AI runtime compiles llama.cpp from source and requires CMake, Clang/libclang and a native C++ compiler:</p>
+<ul>
+<li>Windows x64: LLVM/Clang, the Vulkan SDK, Ninja and Visual Studio Build Tools with the Desktop development with C++ workload. Enable Windows long-path support, set <code>LIBCLANG_PATH</code> to the directory containing <code>libclang.dll</code> if it is not discovered automatically, and ensure <code>VULKAN_SDK</code> points to the installed SDK. The Tauri scripts use a short Cargo target directory to keep generated native paths manageable.</li>
+<li>Linux x64: CMake, Clang, libclang development files, a C++ compiler, Vulkan development headers and <code>glslc</code>, in addition to the normal Tauri Linux prerequisites.</li>
+<li>Apple Silicon macOS: Xcode Command Line Tools, CMake and LLVM. Set <code>LIBCLANG_PATH=&quot;$(brew --prefix llvm)/lib&quot;</code> when using Homebrew LLVM.</li>
+</ul>
+<p>The runtime packages CPU and Vulkan backend modules separately on Windows and Linux, and uses Metal on Apple Silicon. Hardware acceleration is enabled by default, can be disabled in Settings, and automatically falls back to the existing CPU configuration when a compatible GPU or driver is unavailable. CUDA/ROCm-specific builds and OpenMP remain disabled. The optional GGUF model is downloaded from Settings and is not embedded in the application installer.</p>
+<p>The <code>.gitlab-ci.yml</code> uses GitLab.com hosted runners to compile the native Rust and llama.cpp code and run the Rust library tests on Linux x64 and Windows x64 whenever <code>src-tauri</code> changes. The Windows runner is selected with GitLab&#39;s <code>saas-windows-medium-amd64</code> tag. Apple Silicon compilation is not part of this pipeline because GitLab.com&#39;s hosted macOS runners require separate runner access.</p>
+<h3>Running tests</h3>
+<p>Install the JavaScript dependencies with <code>pnpm install</code> before running the frontend tests. The Python analyzer tests use the analyzer virtual environment described below, while the Rust tests require the Rust toolchain used by Tauri.</p>
+<h4>Angular/Jasmine tests</h4>
+<p>Angular component and service specifications (<code>*.spec.ts</code>) run with Jasmine through Karma and require an installed Chrome or Chromium browser.</p>
+<p>Run all frontend tests in watch mode:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm ng test</code></pre></div><p>Run the tests once in headless Chrome, which is more suitable for CI or a full local check:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm ng test --watch=false --browsers=ChromeHeadless</code></pre></div><p>Run one specification file:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm ng test --include=&#39;src/app/shared/elements/stat-card/stat-card.spec.ts&#39;</code></pre></div><p>Generate frontend coverage in the <code>coverage</code> directory:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm ng test --watch=false --browsers=ChromeHeadless --code-coverage</code></pre></div><h4>Python analyzer tests</h4>
+<p>Create the analyzer virtual environment and install its pinned dependencies once:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">python -m venv src-tauri/target/analyzer-venv
+./src-tauri/target/analyzer-venv/Scripts/python.exe -m pip install -r src-tauri/analysis/requirements-analysis.txt</code></pre></div><p>This Python virtual environment is independent of Cargo&#39;s target directory. The command creates <code>src-tauri/target</code> when it does not exist, and the directory remains ignored by Git.</p>
+<p>Run all analyzer tests from the project root:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">./src-tauri/target/analyzer-venv/Scripts/python.exe -m unittest discover -s src-tauri/analysis -p &#39;test_analyzer.py&#39; -v</code></pre></div><p>To run all analyzer tests with line and branch coverage, install the test-only <code>coverage</code> package once and execute the suite through it:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">./src-tauri/target/analyzer-venv/Scripts/python.exe -m pip install coverage
+./src-tauri/target/analyzer-venv/Scripts/python.exe -m coverage erase
+./src-tauri/target/analyzer-venv/Scripts/python.exe -m coverage run --branch --source=src-tauri/analysis -m unittest discover -s src-tauri/analysis -p &#39;test_analyzer.py&#39;
+./src-tauri/target/analyzer-venv/Scripts/python.exe -m coverage report -m
+./src-tauri/target/analyzer-venv/Scripts/python.exe -m coverage html</code></pre></div><p>The terminal command prints the coverage summary and missing line numbers. The HTML report is generated at <code>htmlcov/index.html</code>.</p>
+<p>Run one analyzer test:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">./src-tauri/target/analyzer-venv/Scripts/python.exe -m unittest src-tauri.analysis.test_analyzer.AnalyzerTests.test_training_promotes_a_chronologically_valid_artifact</code></pre></div><p>The real model-training integration test is skipped automatically when scikit-learn is unavailable. The other test cases still run.</p>
+<h4>Rust tests</h4>
+<p>Run all Rust unit and documentation tests from the project root:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm cargo test --manifest-path src-tauri/Cargo.toml</code></pre></div><p>On Windows, the <code>pnpm cargo</code> wrapper uses the same short Cargo target directory and reliable native-build settings as the Tauri scripts. Other platforms retain Cargo&#39;s normal target behavior.</p>
+<p>To run all Rust unit tests with coverage, install <code>cargo-llvm-cov</code> once and generate an HTML report:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">cargo +stable install cargo-llvm-cov --locked
+pnpm cargo llvm-cov --manifest-path src-tauri/Cargo.toml --all-features --html</code></pre></div><p>On Windows, the coverage command uses Ninja for llama.cpp&#39;s nested Vulkan shader build. If the coverage directory was previously generated by CMake&#39;s Visual Studio generator, clear that coverage-only cache once before rerunning:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm cargo llvm-cov clean --manifest-path src-tauri/Cargo.toml --workspace</code></pre></div><p><code>cargo-llvm-cov</code> prints the generated coverage report path. On Windows it is under the short Cargo target directory; on other platforms it is under <code>src-tauri/target</code>.</p>
+<p>Run one test by name:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm cargo test --manifest-path src-tauri/Cargo.toml analysis::tests::training_headers_filter_order_and_limit_sessions</code></pre></div><p>An ignored smoke test can verify that one real GGUF artifact loads, generates a health-check response and produces valid structured analysis output. Set <code>SIM_TELEMETRY_MODEL_PATH</code> to the artifact and run:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_model_health_check -- --ignored</code></pre></div><p>The release smoke test covers every pinned catalogue artifact. Each path must point to the original, correctly named Q4_K_M file:</p>
+<ul>
+<li><code>SIM_TELEMETRY_MODEL_2B_PATH</code>: <code>Qwen3.5-2B-Q4_K_M.gguf</code></li>
+<li><code>SIM_TELEMETRY_MODEL_4B_PATH</code>: <code>Qwen3.5-4B-Q4_K_M.gguf</code></li>
+<li><code>SIM_TELEMETRY_MODEL_9B_PATH</code>: <code>Qwen3.5-9B-Q4_K_M.gguf</code></li>
+</ul>
+<p>With all three variables set, disable networking and run:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm cargo test --manifest-path src-tauri/Cargo.toml local_ai::tests::real_catalogue_models_health_check -- --ignored --nocapture</code></pre></div><p>The test creates a fresh backend for each model, so models are released between checks and no download is attempted.</p>
+<h4>Native end-to-end tests</h4>
+<p>The WebdriverIO suite drives a debug Tauri application through its embedded WebDriver server. It uses a separate <code>.e2e</code> application identifier, an isolated SQLite database and deterministic telemetry, session, setup and training fixtures. It does not read, reset or write the normal application database.</p>
+<p>Install the platform&#39;s normal Tauri build prerequisites and JavaScript dependencies, then build and run the suite:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm e2e</code></pre></div><p>The combined command first builds the isolated native application and then runs the desktop journeys serially. During development, the steps can be run separately:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm e2e:build
+pnpm e2e:test</code></pre></div><p><code>pnpm e2e:test</code> expects the E2E binary produced by <code>pnpm e2e:build</code>. Failed journeys save screenshots, page sources and WebdriverIO logs under <code>e2e-artifacts</code>.</p>
+<h4>Full test suite</h4>
+<p>Run every local test suite with one command:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm test:all</code></pre></div><p>This runs the Angular, Rust, Python analyzer and native E2E suites in that order. All four stages run even if an earlier stage fails, and the command exits unsuccessfully after printing the failed suite names. The Python analyzer virtual environment must already exist as described above. To use another compatible Python executable, set <code>SIM_TELEMETRY_ANALYZER_PYTHON</code> before running the command.</p>
+<p>For the commonly run unit and integration suites without Python or native E2E tests, use:</p>
+<b>Example :</b><div><pre class="line-numbers"><code class="language-bash">pnpm test:common</code></pre></div><p>This runs only the Angular and Rust stages, while retaining the same failure summary behavior.</p>
+<h2>Recommended IDE Setup</h2>
+<p><a href="https://code.visualstudio.com/">VS Code</a> + <a href="https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode">Tauri</a> + <a href="https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer">rust-analyzer</a> + <a href="https://marketplace.visualstudio.com/items?itemName=Angular.ng-template">Angular Language Service</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                   </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div>
+</div>
+               <!-- END CONTENT -->
+           </div>
+       </div>
+
+          <label class="dark-mode-switch">
+               <input type="checkbox">
+               <span class="slider">
+                    <svg class="slider-icon" viewBox="0 0 24 24" fill="none" height="20" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" width="20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+                    </svg>
+               </span>
+          </label>
+
+       <script>
+            var COMPODOC_CURRENT_PAGE_DEPTH = 0;
+            var COMPODOC_CURRENT_PAGE_CONTEXT = 'readme';
+            var COMPODOC_CURRENT_PAGE_URL = 'index.html';
+            var MAX_SEARCH_RESULTS = 15;
+       </script>
+
+       <script>
+               $darkModeToggleSwitchers = document.querySelectorAll('.dark-mode-switch input');
+               var updateDarkModeSwitchOffset = function () {
+                    var content = document.querySelector('.content');
+                    var scrollbarWidth = 0;
+
+                    if (content) {
+                         scrollbarWidth = Math.max(0, content.offsetWidth - content.clientWidth);
+                    }
+
+                    document.documentElement.style.setProperty(
+                         '--content-scrollbar-width',
+                         scrollbarWidth + 'px'
+                    );
+               };
+
+               updateDarkModeSwitchOffset();
+               requestAnimationFrame(updateDarkModeSwitchOffset);
+               window.addEventListener('resize', updateDarkModeSwitchOffset);
+
+               checkToggle(darkModeState);
+               if ($darkModeToggleSwitchers.length > 0) {
+                    for (var i = 0; i < $darkModeToggleSwitchers.length; i++) {
+                         $darkModeToggleSwitchers[i].addEventListener('change', function (event) {
+                              darkModeState = !darkModeState;
+                              toggleDarkMode(darkModeState);
+                         });
+                    }
+               }
+          </script>
+
+       <script src="./js/libs/custom-elements.min.js"></script>
+       <script src="./js/libs/lit-html.js"></script>
+
+       <script src="./js/menu-wc.js" defer></script>
+
+       <script src="./js/libs/bootstrap-native.js"></script>
+
+       <script src="./js/libs/es6-shim.min.js"></script>
+       <script src="./js/libs/EventDispatcher.js"></script>
+       <script src="./js/libs/promise.min.js"></script>
+
+       <script src="./js/compodoc.js"></script>
+
+       <script src="./js/tabs.js"></script>
+       <script src="./js/menu.js"></script>
+       <script src="./js/libs/clipboard.min.js"></script>
+       <script src="./js/libs/prism.js"></script>
+       <script src="./js/sourceCode.js"></script>
+          <script src="./js/search/search.js"></script>
+          <script src="./js/search/lunr.min.js"></script>
+          <script src="./js/search/search-lunr.js"></script>
+          <script src="./js/search/search_index.js"></script>
+       <script src="./js/lazy-load-graphs.js"></script>
+
+
+    </body>
+</html>
