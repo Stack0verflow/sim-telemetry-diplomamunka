@@ -1,0 +1,537 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "$id": "stored-telemetry-sample.schema.json",
+  "title": "Mentett telemetriaminta",
+  "description": "A StoredTelemetrySample Rust struktúra által kiírt JSON objektum. Egy ilyen objektum egyetlen JSONL sort alkot. Az érték hiányát a Rust Option típusú mezőinél null jelöli.",
+  "type": "object",
+  "properties": {
+    "physics": {
+      "type": "object",
+      "properties": {
+        "throttle": {
+          "type": "number",
+          "description": "A gázpedál pillanatnyi állása százalékban.",
+          "title": "throttle"
+        },
+        "brake": {
+          "type": "number",
+          "description": "A fékpedál pillanatnyi állása százalékban.",
+          "title": "brake"
+        },
+        "fuel": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az autóban lévő üzemanyag mennyisége. A mező értéke `null` is lehet.",
+          "title": "fuel"
+        },
+        "gear": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Az aktuális sebességfokozat. A mező értéke `null` is lehet.",
+          "title": "gear"
+        },
+        "rpm": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A motor pillanatnyi fordulatszáma percenkénti fordulatban. A mező értéke `null` is lehet.",
+          "title": "rpm"
+        },
+        "steering_angle": {
+          "type": "number",
+          "description": "A kormány pillanatnyi elfordulása fokban.",
+          "title": "steering_angle"
+        },
+        "speed": {
+          "type": "number",
+          "description": "Az autó pillanatnyi sebessége kilométer per órában.",
+          "title": "speed"
+        },
+        "tyre_temps": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "front_left": {
+              "type": "number",
+              "description": "A bal első gumiabroncs hőmérséklete Celsius-fokban.",
+              "title": "front_left"
+            },
+            "front_right": {
+              "type": "number",
+              "description": "A jobb első gumiabroncs hőmérséklete Celsius-fokban.",
+              "title": "front_right"
+            },
+            "rear_left": {
+              "type": "number",
+              "description": "A bal hátsó gumiabroncs hőmérséklete Celsius-fokban.",
+              "title": "rear_left"
+            },
+            "rear_right": {
+              "type": "number",
+              "description": "A jobb hátsó gumiabroncs hőmérséklete Celsius-fokban.",
+              "title": "rear_right"
+            }
+          },
+          "required": [
+            "front_left",
+            "front_right",
+            "rear_left",
+            "rear_right"
+          ],
+          "additionalProperties": false,
+          "description": "A gumiabroncsok belső hőmérséklete kerékenként. A mező értéke `null` is lehet.",
+          "title": "tyre_temps"
+        },
+        "tc_level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A kipörgésgátló beállított fokozata. A mező értéke `null` is lehet.",
+          "title": "tc_level"
+        },
+        "tc_cut_level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A kipörgésgátló teljesítménycsökkentésének beállított fokozata. A mező értéke `null` is lehet.",
+          "title": "tc_cut_level"
+        },
+        "engine_map": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A kiválasztott motormód azonosítója. A mező értéke `null` is lehet.",
+          "title": "engine_map"
+        },
+        "abs_level": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A blokkolásgátló beállított fokozata. A mező értéke `null` is lehet.",
+          "title": "abs_level"
+        },
+        "heading": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az autó tájolása a függőleges tengely körül. A mező értéke `null` is lehet.",
+          "title": "heading"
+        },
+        "pitch": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az autó hosszirányú dőlése. A mező értéke `null` is lehet.",
+          "title": "pitch"
+        },
+        "roll": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az autó oldalirányú dőlése. A mező értéke `null` is lehet.",
+          "title": "roll"
+        },
+        "is_pit_limiter_on": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy aktív-e a boxutcai sebességkorlátozó. A mező értéke `null` is lehet.",
+          "title": "is_pit_limiter_on"
+        },
+        "air_temp": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A környezeti levegő hőmérséklete. A mező értéke `null` is lehet.",
+          "title": "air_temp"
+        },
+        "road_temp": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A pályafelület hőmérséklete. A mező értéke `null` is lehet.",
+          "title": "road_temp"
+        },
+        "brake_bias": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az első tengelyre jutó fékerő aránya a szimulátor által megadott formában. A mező értéke `null` is lehet.",
+          "title": "brake_bias"
+        },
+        "is_ignition_on": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy be van-e kapcsolva a gyújtás. A mező értéke `null` is lehet.",
+          "title": "is_ignition_on"
+        },
+        "is_starter_engine_on": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy működik-e az indítómotor. A mező értéke `null` is lehet.",
+          "title": "is_starter_engine_on"
+        },
+        "is_engine_running": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy jár-e a motor. A mező értéke `null` is lehet.",
+          "title": "is_engine_running"
+        }
+      },
+      "required": [
+        "throttle",
+        "brake",
+        "fuel",
+        "gear",
+        "rpm",
+        "steering_angle",
+        "speed",
+        "tyre_temps",
+        "tc_level",
+        "tc_cut_level",
+        "engine_map",
+        "abs_level",
+        "heading",
+        "pitch",
+        "roll",
+        "is_pit_limiter_on",
+        "air_temp",
+        "road_temp",
+        "brake_bias",
+        "is_ignition_on",
+        "is_starter_engine_on",
+        "is_engine_running"
+      ],
+      "additionalProperties": false,
+      "description": "Az autó fizikai állapota és a vezető beavatkozásai a mintavételkor.",
+      "title": "physics"
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "game_status": {
+          "type": "string",
+          "enum": [
+            "Off",
+            "Replay",
+            "Live",
+            "Pause",
+            "Unknown"
+          ],
+          "description": "A szimulátor működési állapota.",
+          "title": "game_status"
+        },
+        "is_pitting": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy az autó a boxban van-e. A mező értéke `null` is lehet.",
+          "title": "is_pitting"
+        },
+        "is_in_pit_lane": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Jelzi, hogy az autó a boxutcában van-e. A mező értéke `null` is lehet.",
+          "title": "is_in_pit_lane"
+        },
+        "current_sector": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Az aktuális pályaszektor indexe (0-2). A mező értéke `null` is lehet.",
+          "title": "current_sector"
+        },
+        "tyre_compound": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A gumiabroncs-keverék szimulátorból származó megnevezése. A mező értéke `null` is lehet.",
+          "title": "tyre_compound"
+        },
+        "normalized_track_position": {
+          "type": "number",
+          "description": "Az autó helye a kör mentén, a pályahosszhoz viszonyítva (0-1).",
+          "title": "normalized_track_position"
+        },
+        "active_cars": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A menetben részt vevő aktív autók száma. A mező értéke `null` is lehet.",
+          "title": "active_cars"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A versenyző aktuális helyezése. A mező értéke `null` is lehet.",
+          "title": "position"
+        },
+        "car_coordinates": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "Az x tengely menti koordináta.",
+              "title": "x"
+            },
+            "y": {
+              "type": "number",
+              "description": "Az y tengely menti koordináta.",
+              "title": "y"
+            },
+            "z": {
+              "type": "number",
+              "description": "A z tengely menti koordináta.",
+              "title": "z"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "additionalProperties": false,
+          "description": "Az autó háromdimenziós helye a szimulátor koordináta-rendszerében. A mező értéke `null` is lehet.",
+          "title": "car_coordinates"
+        },
+        "flag_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "No Flag",
+            "Blue Flag",
+            "Yellow Flag",
+            "Black Flag",
+            "White Flag",
+            "Checkered Flag",
+            "Penalty Flag",
+            "Green Flag",
+            "Orange Flag",
+            "Unknown",
+            null
+          ],
+          "description": "A mintavételkor érvényes zászlójelzés. A mező értéke `null` is lehet.",
+          "title": "flag_type"
+        },
+        "wind_speed": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A szél sebessége m/s-ban. A mező értéke `null` is lehet.",
+          "title": "wind_speed"
+        },
+        "wind_direction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A szél iránya fokban a szimulátor koordináta-rendszerében. A mező értéke `null` is lehet.",
+          "title": "wind_direction"
+        },
+        "fuel_estimated_laps": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "A rendelkezésre álló üzemanyaggal teljesíthető körök becsült száma. A mező értéke `null` is lehet.",
+          "title": "fuel_estimated_laps"
+        },
+        "track_grip": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A pálya tapadási állapotának megnevezése. A mező értéke `null` is lehet.",
+          "title": "track_grip"
+        },
+        "rain_intensity": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Az eső intenzitásának szimulátorból származó kategóriája. A mező értéke `null` is lehet.",
+          "title": "rain_intensity"
+        }
+      },
+      "required": [
+        "game_status",
+        "is_pitting",
+        "is_in_pit_lane",
+        "current_sector",
+        "tyre_compound",
+        "normalized_track_position",
+        "active_cars",
+        "position",
+        "car_coordinates",
+        "flag_type",
+        "wind_speed",
+        "wind_direction",
+        "fuel_estimated_laps",
+        "track_grip",
+        "rain_intensity"
+      ],
+      "additionalProperties": false,
+      "description": "A szimulátor, az autó pályán elfoglalt helye és a környezet pillanatnyi állapota.",
+      "title": "session"
+    },
+    "static_info": {
+      "type": "object",
+      "properties": {
+        "max_rpm": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "A motor maximális fordulatszáma percenkénti fordulatban. A mező értéke `null` is lehet.",
+          "title": "max_rpm"
+        },
+        "max_fuel": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Az üzemanyagtartály maximális kapacitása. A mező értéke `null` is lehet.",
+          "title": "max_fuel"
+        }
+      },
+      "required": [
+        "max_rpm",
+        "max_fuel"
+      ],
+      "additionalProperties": false,
+      "description": "Az autó minták között állandó jellemzői.",
+      "title": "static_info"
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A mintavétel UNIX-időbélyege ezredmásodpercben.",
+      "title": "timestamp"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Annak a menetnek az azonosítója, amelyhez a minta tartozik.",
+      "title": "session_id"
+    },
+    "lap_id": {
+      "type": "string",
+      "description": "Annak a körnek az azonosítója, amelyhez a minta tartozik.",
+      "title": "lap_id"
+    },
+    "lap_type": {
+      "type": "string",
+      "description": "A kör típusa. Az out a kivezető kört, a timed az időmérés által követett kört jelöli.",
+      "title": "lap_type"
+    }
+  },
+  "required": [
+    "physics",
+    "session",
+    "static_info",
+    "timestamp",
+    "session_id",
+    "lap_id",
+    "lap_type"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "physics": {
+        "throttle": 0.5,
+        "brake": 0.25,
+        "fuel": 42,
+        "gear": 3,
+        "rpm": 6500,
+        "steering_angle": -0.1,
+        "speed": 123,
+        "tyre_temps": {
+          "front_left": 80,
+          "front_right": 81,
+          "rear_left": 82,
+          "rear_right": 83
+        },
+        "tc_level": 2,
+        "tc_cut_level": 1,
+        "engine_map": 4,
+        "abs_level": 3,
+        "heading": 0.2,
+        "pitch": 0.3,
+        "roll": 0.4,
+        "is_pit_limiter_on": false,
+        "air_temp": 24,
+        "road_temp": 31,
+        "brake_bias": 56.5,
+        "is_ignition_on": true,
+        "is_starter_engine_on": false,
+        "is_engine_running": true
+      },
+      "session": {
+        "game_status": "Live",
+        "is_pitting": false,
+        "is_in_pit_lane": false,
+        "current_sector": 1,
+        "tyre_compound": "dry_compound",
+        "normalized_track_position": 0.4,
+        "active_cars": 20,
+        "position": 5,
+        "car_coordinates": {
+          "x": 1,
+          "y": 2,
+          "z": 3
+        },
+        "flag_type": "No Flag",
+        "wind_speed": 2.5,
+        "wind_direction": 1,
+        "fuel_estimated_laps": 15.5,
+        "track_grip": "Optimum",
+        "rain_intensity": "No Rain"
+      },
+      "static_info": {
+        "max_rpm": 8000,
+        "max_fuel": 120
+      },
+      "timestamp": 123456789,
+      "session_id": "session",
+      "lap_id": "lap",
+      "lap_type": "timed"
+    }
+  ]
+}
