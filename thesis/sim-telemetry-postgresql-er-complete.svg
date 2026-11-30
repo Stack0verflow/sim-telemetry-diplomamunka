@@ -1,0 +1,673 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="340mm" height="230.83mm" viewBox="0 0 2180 1480" role="img" aria-labelledby="title description">
+  <title id="title">A szerveroldali PostgreSQL-adatmodell összes táblája és mezője</title>
+  <desc id="description">A PostgreSQL-séma összes táblája és mezője. A mezők mellett a deklarált típus és a NULL érték megengedettsége szerepel.</desc>
+  <path data-foreign-key="track_layouts.track_id" data-references="tracks.id" data-parent-count="1" data-child-count="0..*" d="M758 60V24 M758 24 H1245 M1245 24V60" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.game_id" data-references="games.id" data-parent-count="1" data-child-count="0..*" d="M131 192V288 M131 288 H710M720 288 H773 M773 288V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setups.game_id" data-references="games.id" data-parent-count="1" data-child-count="0..*" d="M322 192V261 M322 261 H710M720 261 H1175M1185 261 H1698 M1698 261V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setups.track_id" data-references="tracks.id" data-parent-count="1" data-child-count="0..*" d="M715 236V308 M715 308 H768M778 308 H1175M1185 308 H1693M1703 308 H1725M1735 308 H1820 M1820 308V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.layout_id" data-references="track_layouts.id" data-parent-count="1" data-child-count="0..*" d="M1180 236V329 M1180 329 H1030 M1030 329V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.car_id" data-references="cars.id" data-parent-count="1" data-child-count="0..*" d="M1730 192V350 M1730 350 H1703M1693 350 H1283 M1283 350V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setups.car_id" data-references="cars.id" data-parent-count="0..1" data-child-count="0..*" d="M2035 192V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setups.user_id" data-references="users.id" data-parent-count="1" data-child-count="0..*" d="M420 409V374 M420 374 H768M778 374 H1025M1035 374 H1278M1288 374 H1569 M1569 374V409" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.user_id" data-references="users.id" data-parent-count="1" data-child-count="0..*" d="M465 474 H680" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="auth_sessions.user_id" data-references="users.id" data-parent-count="1" data-child-count="0..*" d="M175 607V703" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setup_favorites.user_id" data-references="users.id" data-parent-count="1" data-child-count="0..*" d="M465 562 H536 M536 562V948 M536 948 H896M906 948 H1130M1140 948 H1295M1305 948 H1450 M1450 948V1121 M1450 1121 H1550" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="laps.session_id" data-references="sessions.id" data-parent-count="1" data-child-count="0..*" d="M901 915V968" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.id,reference_lap_id" data-references="laps.session_id,id" data-parent-count="0..1" data-child-count="0..1" d="M1135 968V915" fill="none" stroke="#597698" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="7 5"/>
+  <path data-foreign-key="laps.setup_id" data-references="setups.id" data-parent-count="0..1" data-child-count="0..*" d="M1577 739V773 M1577 773 H1508 M1508 773V934 M1508 934 H1300 M1300 934V968" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setup_favorites.setup_id" data-references="setups.id" data-parent-count="1" data-child-count="0..*" d="M2050 739V781 M2050 781 H2168 M2168 781V1043 M2168 1043 H2032 M2032 1043V1072" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <path data-foreign-key="setup_values.setup_id" data-references="setups.id" data-parent-count="1" data-child-count="0..*" d="M1810 739V820" fill="none" stroke="#536b80" stroke-width="2.2" stroke-linecap="round"/>
+  <g data-table="games">
+    <rect x="25" y="60" width="440" height="132" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="26.5" y="61.5" width="437" height="35" rx="5" fill="#e9eef3"/>
+    <text x="36" y="86" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">games</text>
+    <text x="86" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="327" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="429" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M27 121H463" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="27" y="120" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="32" y="122" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="55.5" y="133" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="86" y="135" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="327" y="135" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="429" y="135" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="name" data-type="TEXT" data-nullable="false">
+      <text x="86" y="157" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">name</text>
+      <text x="327" y="157" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="429" y="157" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="abbreviation" data-type="TEXT" data-nullable="false">
+      <rect x="27" y="164" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="86" y="179" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">abbreviation</text>
+      <text x="327" y="179" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="429" y="179" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="tracks">
+    <rect x="540" y="60" width="440" height="176" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="541.5" y="61.5" width="437" height="35" rx="5" fill="#e9eef3"/>
+    <text x="551" y="86" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">tracks</text>
+    <text x="601" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="810.5" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="944" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M542 121H978" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="542" y="120" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="547" y="122" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="570.5" y="133" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="601" y="135" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="810.5" y="135" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="944" y="135" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="name" data-type="TEXT" data-nullable="false">
+      <text x="601" y="157" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">name</text>
+      <text x="810.5" y="157" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="944" y="157" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="abbreviation" data-type="TEXT" data-nullable="false">
+      <rect x="542" y="164" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="601" y="179" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">abbreviation</text>
+      <text x="810.5" y="179" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="944" y="179" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="country" data-type="TEXT" data-nullable="false">
+      <text x="601" y="201" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">country</text>
+      <text x="810.5" y="201" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="944" y="201" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="is_clockwise" data-type="BOOLEAN" data-nullable="false">
+      <rect x="542" y="208" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="601" y="223" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">is_clockwise</text>
+      <text x="810.5" y="223" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BOOLEAN</text>
+      <text x="944" y="223" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="track_layouts">
+    <rect x="1055" y="60" width="440" height="176" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="1056.5" y="61.5" width="437" height="35" rx="5" fill="#e9eef3"/>
+    <text x="1066" y="86" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">track_layouts</text>
+    <text x="1116" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="1325.5" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="1459" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M1057 121H1493" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="1057" y="120" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1062" y="122" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="1085.5" y="133" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="1116" y="135" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="1325.5" y="135" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1459" y="135" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="track_id" data-type="UUID" data-nullable="false">
+      <rect x="1062" y="144" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="1085.5" y="155" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="1116" y="157" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">track_id</text>
+      <text x="1325.5" y="157" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1459" y="157" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="name" data-type="TEXT" data-nullable="false">
+      <rect x="1057" y="164" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1116" y="179" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">name</text>
+      <text x="1325.5" y="179" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1459" y="179" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="length" data-type="INTEGER" data-nullable="false">
+      <text x="1116" y="201" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">length</text>
+      <text x="1325.5" y="201" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">INTEGER</text>
+      <text x="1459" y="201" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="turns" data-type="INTEGER" data-nullable="false">
+      <rect x="1057" y="208" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1116" y="223" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">turns</text>
+      <text x="1325.5" y="223" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">INTEGER</text>
+      <text x="1459" y="223" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="cars">
+    <rect x="1690" y="60" width="465" height="132" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="1691.5" y="61.5" width="462" height="35" rx="5" fill="#e9eef3"/>
+    <text x="1701" y="86" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">cars</text>
+    <text x="1751" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="2017" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="2119" y="115" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M1692 121H2153" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="id" data-type="TEXT" data-nullable="false">
+      <rect x="1692" y="120" width="461" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1697" y="122" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="1720.5" y="133" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="1751" y="135" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="2017" y="135" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="135" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="name" data-type="TEXT" data-nullable="false">
+      <text x="1751" y="157" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">name</text>
+      <text x="2017" y="157" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="157" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="class" data-type="TEXT" data-nullable="false">
+      <rect x="1692" y="164" width="461" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1751" y="179" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">class</text>
+      <text x="2017" y="179" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="179" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="users">
+    <rect x="25" y="409" width="440" height="198" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="26.5" y="410.5" width="437" height="35" rx="5" fill="#e9eef3"/>
+    <text x="36" y="435" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">users</text>
+    <text x="86" y="464" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="253.5" y="464" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="429" y="464" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M27 470H463" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="27" y="469" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="32" y="471" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="55.5" y="482" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="86" y="484" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="253.5" y="484" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="429" y="484" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="username" data-type="TEXT" data-nullable="false">
+      <text x="86" y="506" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">username</text>
+      <text x="253.5" y="506" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="429" y="506" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="email" data-type="TEXT" data-nullable="false">
+      <rect x="27" y="513" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="86" y="528" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">email</text>
+      <text x="253.5" y="528" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="429" y="528" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="password_hash" data-type="TEXT" data-nullable="false">
+      <text x="86" y="550" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">password_hash</text>
+      <text x="253.5" y="550" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="429" y="550" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="created_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <rect x="27" y="557" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="86" y="572" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">created_at</text>
+      <text x="253.5" y="572" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="429" y="572" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="updated_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <text x="86" y="594" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">updated_at</text>
+      <text x="253.5" y="594" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="429" y="594" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="sessions">
+    <rect x="680" y="409" width="690" height="506" rx="7" fill="#ffffff" stroke="#3f638a" stroke-width="1.7"/>
+    <rect x="681.5" y="410.5" width="687" height="35" rx="5" fill="#e5eef9"/>
+    <text x="691" y="435" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">sessions</text>
+    <text x="741" y="464" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold">Mező</text>
+    <text x="1106" y="464" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold">Típus</text>
+    <text x="1334" y="464" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M682 470H1368" stroke="#e5eef9" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="682" y="469" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="687" y="471" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="482" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">PK/FK*</text>
+      <text x="741" y="484" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="1106" y="484" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="484" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="user_id" data-type="UUID" data-nullable="false">
+      <rect x="687" y="493" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="504" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="506" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">user_id</text>
+      <text x="1106" y="506" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="506" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="game_id" data-type="UUID" data-nullable="false">
+      <rect x="682" y="513" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="687" y="515" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="526" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="528" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">game_id</text>
+      <text x="1106" y="528" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="528" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="layout_id" data-type="UUID" data-nullable="false">
+      <rect x="687" y="537" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="548" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="550" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">layout_id</text>
+      <text x="1106" y="550" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="550" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="car_id" data-type="TEXT" data-nullable="false">
+      <rect x="682" y="557" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="687" y="559" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="570" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="572" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">car_id</text>
+      <text x="1106" y="572" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="572" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="status" data-type="TEXT" data-nullable="false">
+      <text x="741" y="594" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">status</text>
+      <text x="1106" y="594" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="594" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="length" data-type="BIGINT" data-nullable="false">
+      <rect x="682" y="601" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="616" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">length</text>
+      <text x="1106" y="616" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BIGINT</text>
+      <text x="1334" y="616" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="session_type" data-type="TEXT" data-nullable="false">
+      <text x="741" y="638" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">session_type</text>
+      <text x="1106" y="638" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="638" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="is_online" data-type="BOOLEAN" data-nullable="false">
+      <rect x="682" y="645" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="660" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">is_online</text>
+      <text x="1106" y="660" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BOOLEAN</text>
+      <text x="1334" y="660" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="started_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <text x="741" y="682" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">started_at</text>
+      <text x="1106" y="682" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="1334" y="682" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="ended_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <rect x="682" y="689" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="704" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">ended_at</text>
+      <text x="1106" y="704" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="1334" y="704" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="conditions" data-type="TEXT" data-nullable="false">
+      <text x="741" y="726" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">conditions</text>
+      <text x="1106" y="726" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="726" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="average_temperature" data-type="DOUBLE PRECISION" data-nullable="false">
+      <rect x="682" y="733" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="748" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">average_temperature</text>
+      <text x="1106" y="748" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="1334" y="748" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="analysis_status" data-type="TEXT" data-nullable="false">
+      <text x="741" y="770" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">analysis_status</text>
+      <text x="1106" y="770" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="770" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="analysis_generated_at" data-type="TIMESTAMPTZ" data-nullable="true">
+      <rect x="682" y="777" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="792" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">analysis_generated_at</text>
+      <text x="1106" y="792" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="1334" y="792" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="reference_lap_id" data-type="UUID" data-nullable="true">
+      <rect x="687" y="801" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="812" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK*</text>
+      <text x="741" y="814" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">reference_lap_id</text>
+      <text x="1106" y="814" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="814" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="analysis_metrics" data-type="JSONB" data-nullable="false">
+      <rect x="682" y="821" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="836" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">analysis_metrics</text>
+      <text x="1106" y="836" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">JSONB</text>
+      <text x="1334" y="836" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="analysis_feedback" data-type="JSONB" data-nullable="false">
+      <text x="741" y="858" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">analysis_feedback</text>
+      <text x="1106" y="858" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">JSONB</text>
+      <text x="1334" y="858" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="metadata_hash" data-type="TEXT" data-nullable="false">
+      <rect x="682" y="865" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="880" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">metadata_hash</text>
+      <text x="1106" y="880" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="880" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="is_public" data-type="BOOLEAN" data-nullable="false">
+      <text x="741" y="902" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">is_public</text>
+      <text x="1106" y="902" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BOOLEAN</text>
+      <text x="1334" y="902" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="setups">
+    <rect x="1550" y="409" width="605" height="330" rx="7" fill="#ffffff" stroke="#42786b" stroke-width="1.7"/>
+    <rect x="1551.5" y="410.5" width="602" height="35" rx="5" fill="#e3f0ed"/>
+    <text x="1561" y="435" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">setups</text>
+    <text x="1611" y="464" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Mező</text>
+    <text x="1943.5" y="464" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Típus</text>
+    <text x="2119" y="464" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M1552 470H2153" stroke="#e3f0ed" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="1552" y="469" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="471" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="482" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="1611" y="484" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="1943.5" y="484" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="484" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="name" data-type="TEXT" data-nullable="false">
+      <text x="1611" y="506" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">name</text>
+      <text x="1943.5" y="506" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="506" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="user_id" data-type="UUID" data-nullable="false">
+      <rect x="1552" y="513" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="515" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="526" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="1611" y="528" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">user_id</text>
+      <text x="1943.5" y="528" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="528" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="game_id" data-type="UUID" data-nullable="false">
+      <rect x="1557" y="537" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="548" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="1611" y="550" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">game_id</text>
+      <text x="1943.5" y="550" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="550" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="track_id" data-type="UUID" data-nullable="false">
+      <rect x="1552" y="557" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="559" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="570" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="1611" y="572" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">track_id</text>
+      <text x="1943.5" y="572" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="572" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="car_id" data-type="TEXT" data-nullable="true">
+      <rect x="1557" y="581" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="592" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="1611" y="594" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">car_id</text>
+      <text x="1943.5" y="594" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="594" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="conditions" data-type="TEXT" data-nullable="false">
+      <rect x="1552" y="601" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1611" y="616" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">conditions</text>
+      <text x="1943.5" y="616" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="616" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="source_path" data-type="TEXT" data-nullable="true">
+      <text x="1611" y="638" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">source_path</text>
+      <text x="1943.5" y="638" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="638" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="values_hash" data-type="TEXT" data-nullable="false">
+      <rect x="1552" y="645" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1611" y="660" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">values_hash</text>
+      <text x="1943.5" y="660" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="660" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="created_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <text x="1611" y="682" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">created_at</text>
+      <text x="1943.5" y="682" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="2119" y="682" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="last_updated_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <rect x="1552" y="689" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1611" y="704" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">last_updated_at</text>
+      <text x="1943.5" y="704" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="2119" y="704" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="is_public" data-type="BOOLEAN" data-nullable="false">
+      <text x="1611" y="726" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">is_public</text>
+      <text x="1943.5" y="726" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BOOLEAN</text>
+      <text x="2119" y="726" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="auth_sessions">
+    <rect x="25" y="703" width="440" height="154" rx="7" fill="#ffffff" stroke="#62788a" stroke-width="1.7"/>
+    <rect x="26.5" y="704.5" width="437" height="35" rx="5" fill="#e9eef3"/>
+    <text x="36" y="729" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">auth_sessions</text>
+    <text x="86" y="758" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Mező</text>
+    <text x="253.5" y="758" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold">Típus</text>
+    <text x="429" y="758" font-family="Arial, sans-serif" font-size="17" fill="#62788a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M27 764H463" stroke="#e9eef3" stroke-width="1.6"/>
+    <g data-column="token_hash" data-type="BYTEA" data-nullable="false">
+      <rect x="27" y="763" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="32" y="765" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="55.5" y="776" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="86" y="778" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">token_hash</text>
+      <text x="253.5" y="778" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BYTEA</text>
+      <text x="429" y="778" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="user_id" data-type="UUID" data-nullable="false">
+      <rect x="32" y="787" width="47" height="16" rx="3" fill="#e9eef3"/>
+      <text x="55.5" y="798" font-family="Arial, sans-serif" font-size="12.5" fill="#62788a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="86" y="800" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">user_id</text>
+      <text x="253.5" y="800" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="429" y="800" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="created_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <rect x="27" y="807" width="436" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="86" y="822" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">created_at</text>
+      <text x="253.5" y="822" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="429" y="822" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="expires_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <text x="86" y="844" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">expires_at</text>
+      <text x="253.5" y="844" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="429" y="844" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="laps">
+    <rect x="680" y="968" width="690" height="440" rx="7" fill="#ffffff" stroke="#3f638a" stroke-width="1.7"/>
+    <rect x="681.5" y="969.5" width="687" height="35" rx="5" fill="#e5eef9"/>
+    <text x="691" y="994" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">laps</text>
+    <text x="741" y="1023" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold">Mező</text>
+    <text x="1106" y="1023" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold">Típus</text>
+    <text x="1334" y="1023" font-family="Arial, sans-serif" font-size="17" fill="#3f638a" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M682 1029H1368" stroke="#e5eef9" stroke-width="1.6"/>
+    <g data-column="id" data-type="UUID" data-nullable="false">
+      <rect x="682" y="1028" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="687" y="1030" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="1041" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="741" y="1043" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">id</text>
+      <text x="1106" y="1043" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="1043" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="session_id" data-type="UUID" data-nullable="false">
+      <rect x="687" y="1052" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="1063" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="1065" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">session_id</text>
+      <text x="1106" y="1065" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="1065" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="lap_number" data-type="INTEGER" data-nullable="false">
+      <rect x="682" y="1072" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1087" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">lap_number</text>
+      <text x="1106" y="1087" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">INTEGER</text>
+      <text x="1334" y="1087" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="lap_time" data-type="BIGINT" data-nullable="false">
+      <text x="741" y="1109" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">lap_time</text>
+      <text x="1106" y="1109" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BIGINT</text>
+      <text x="1334" y="1109" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="sector1_time" data-type="BIGINT" data-nullable="false">
+      <rect x="682" y="1116" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1131" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">sector1_time</text>
+      <text x="1106" y="1131" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BIGINT</text>
+      <text x="1334" y="1131" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="sector2_time" data-type="BIGINT" data-nullable="false">
+      <text x="741" y="1153" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">sector2_time</text>
+      <text x="1106" y="1153" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BIGINT</text>
+      <text x="1334" y="1153" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="sector3_time" data-type="BIGINT" data-nullable="false">
+      <rect x="682" y="1160" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1175" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">sector3_time</text>
+      <text x="1106" y="1175" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BIGINT</text>
+      <text x="1334" y="1175" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="is_valid" data-type="BOOLEAN" data-nullable="false">
+      <text x="741" y="1197" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">is_valid</text>
+      <text x="1106" y="1197" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">BOOLEAN</text>
+      <text x="1334" y="1197" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="setup_id" data-type="UUID" data-nullable="true">
+      <rect x="682" y="1204" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="687" y="1206" width="47" height="16" rx="3" fill="#e5eef9"/>
+      <text x="710.5" y="1217" font-family="Arial, sans-serif" font-size="12.5" fill="#3f638a" font-weight="bold" text-anchor="middle">FK</text>
+      <text x="741" y="1219" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">setup_id</text>
+      <text x="1106" y="1219" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="1334" y="1219" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="track_conditions" data-type="TEXT" data-nullable="false">
+      <text x="741" y="1241" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">track_conditions</text>
+      <text x="1106" y="1241" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="1241" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="weather" data-type="TEXT" data-nullable="false">
+      <rect x="682" y="1248" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1263" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">weather</text>
+      <text x="1106" y="1263" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="1263" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="air_temperature" data-type="DOUBLE PRECISION" data-nullable="false">
+      <text x="741" y="1285" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">air_temperature</text>
+      <text x="1106" y="1285" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="1334" y="1285" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="track_temperature" data-type="DOUBLE PRECISION" data-nullable="false">
+      <rect x="682" y="1292" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1307" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">track_temperature</text>
+      <text x="1106" y="1307" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="1334" y="1307" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="grip_level" data-type="TEXT" data-nullable="false">
+      <text x="741" y="1329" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">grip_level</text>
+      <text x="1106" y="1329" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="1329" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="rubber_level" data-type="DOUBLE PRECISION" data-nullable="false">
+      <rect x="682" y="1336" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1351" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">rubber_level</text>
+      <text x="1106" y="1351" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="1334" y="1351" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="wind_speed" data-type="DOUBLE PRECISION" data-nullable="false">
+      <text x="741" y="1373" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">wind_speed</text>
+      <text x="1106" y="1373" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="1334" y="1373" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="wind_direction" data-type="TEXT" data-nullable="false">
+      <rect x="682" y="1380" width="686" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="741" y="1395" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">wind_direction</text>
+      <text x="1106" y="1395" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="1334" y="1395" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <g data-table="setup_values">
+    <rect x="1550" y="820" width="605" height="198" rx="7" fill="#ffffff" stroke="#42786b" stroke-width="1.7"/>
+    <rect x="1551.5" y="821.5" width="602" height="35" rx="5" fill="#e3f0ed"/>
+    <text x="1561" y="846" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">setup_values</text>
+    <text x="1611" y="875" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Mező</text>
+    <text x="1891" y="875" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Típus</text>
+    <text x="2119" y="875" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M1552 881H2153" stroke="#e3f0ed" stroke-width="1.6"/>
+    <g data-column="setup_id" data-type="UUID" data-nullable="false">
+      <rect x="1552" y="880" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="882" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="893" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK/FK</text>
+      <text x="1611" y="895" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">setup_id</text>
+      <text x="1891" y="895" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="895" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="category" data-type="TEXT" data-nullable="false">
+      <rect x="1557" y="904" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="915" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="1611" y="917" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">category</text>
+      <text x="1891" y="917" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="917" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="key" data-type="TEXT" data-nullable="false">
+      <rect x="1552" y="924" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="926" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="937" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK</text>
+      <text x="1611" y="939" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">key</text>
+      <text x="1891" y="939" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="939" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="value" data-type="DOUBLE PRECISION" data-nullable="false">
+      <text x="1611" y="961" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">value</text>
+      <text x="1891" y="961" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">DOUBLE PRECISION</text>
+      <text x="2119" y="961" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="additional_value" data-type="TEXT" data-nullable="true">
+      <rect x="1552" y="968" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1611" y="983" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">additional_value</text>
+      <text x="1891" y="983" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="983" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+    <g data-column="unit" data-type="TEXT" data-nullable="true">
+      <text x="1611" y="1005" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">unit</text>
+      <text x="1891" y="1005" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TEXT</text>
+      <text x="2119" y="1005" font-family="Arial, sans-serif" font-size="17.5" fill="#225248" font-weight="bold" text-anchor="middle">Igen</text>
+    </g>
+  </g>
+  <g data-table="setup_favorites">
+    <rect x="1550" y="1072" width="605" height="132" rx="7" fill="#ffffff" stroke="#42786b" stroke-width="1.7"/>
+    <rect x="1551.5" y="1073.5" width="602" height="35" rx="5" fill="#e3f0ed"/>
+    <text x="1561" y="1098" font-family="Arial, sans-serif" font-size="23" fill="#16273a" font-weight="bold">setup_favorites</text>
+    <text x="1611" y="1127" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Mező</text>
+    <text x="1943.5" y="1127" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold">Típus</text>
+    <text x="2119" y="1127" font-family="Arial, sans-serif" font-size="17" fill="#42786b" font-weight="bold" text-anchor="middle">NULL?</text>
+    <path d="M1552 1133H2153" stroke="#e3f0ed" stroke-width="1.6"/>
+    <g data-column="user_id" data-type="UUID" data-nullable="false">
+      <rect x="1552" y="1132" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <rect x="1557" y="1134" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="1145" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK/FK</text>
+      <text x="1611" y="1147" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">user_id</text>
+      <text x="1943.5" y="1147" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="1147" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="setup_id" data-type="UUID" data-nullable="false">
+      <rect x="1557" y="1156" width="47" height="16" rx="3" fill="#e3f0ed"/>
+      <text x="1580.5" y="1167" font-family="Arial, sans-serif" font-size="12.5" fill="#42786b" font-weight="bold" text-anchor="middle">PK/FK</text>
+      <text x="1611" y="1169" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">setup_id</text>
+      <text x="1943.5" y="1169" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">UUID</text>
+      <text x="2119" y="1169" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+    <g data-column="created_at" data-type="TIMESTAMPTZ" data-nullable="false">
+      <rect x="1552" y="1176" width="601" height="22" rx="0" fill="#f3f6f9"/>
+      <text x="1611" y="1191" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a">created_at</text>
+      <text x="1943.5" y="1191" font-family="Consolas, 'Courier New', monospace" font-size="18" fill="#304660">TIMESTAMPTZ</text>
+      <text x="2119" y="1191" font-family="Arial, sans-serif" font-size="17.5" fill="#36475b" text-anchor="middle">Nem</text>
+    </g>
+  </g>
+  <text x="765" y="53" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1252" y="53" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="138" y="210" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="780" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="329" y="210" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1705" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="722" y="254" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1827" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="1187" y="254" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1037" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="1737" y="210" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1290" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="2042" y="210" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..1</text>
+  <text x="2042" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="427" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1576" y="402" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="470" y="467" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="675" y="467" font-family="Arial, sans-serif" font-size="18" fill="#314b65" text-anchor="end">0..*</text>
+  <text x="182" y="625" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="182" y="696" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="470" y="555" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1545" y="1114" font-family="Arial, sans-serif" font-size="18" fill="#314b65" text-anchor="end">0..*</text>
+  <text x="908" y="933" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="908" y="961" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="1142" y="961" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..1</text>
+  <text x="1142" y="933" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..1</text>
+  <text x="1584" y="757" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..1</text>
+  <text x="1307" y="961" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="2057" y="757" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="2039" y="1065" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="1817" y="757" font-family="Arial, sans-serif" font-size="18" fill="#314b65">1</text>
+  <text x="1817" y="813" font-family="Arial, sans-serif" font-size="18" fill="#314b65">0..*</text>
+  <text x="1090" y="1441" font-family="Arial, sans-serif" font-size="20" fill="#314b65" text-anchor="middle">PK – elsődleges kulcs | FK – idegen kulcs | 1 – pontosan egy | 0..1 – nulla vagy egy | 0..* – nulla vagy több | NULL? – a mező nullázható</text>
+  <text x="1090" y="1468" font-family="Arial, sans-serif" font-size="20" fill="#314b65" text-anchor="middle">FK* – referenciakör, szaggatott kapcsolat  (sessions.id, sessions.reference_lap_id) → (laps.session_id, laps.id)</text>
+</svg>

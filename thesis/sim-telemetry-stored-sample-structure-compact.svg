@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160mm" height="76.09mm" viewBox="0 0 900 428" role="img" aria-labelledby="title description">
+  <title id="title">Egy tárolt telemetriaminta JSON-szerkezete</title>
+  <desc id="description">Egy tárolt JSONL-sor főbb mezői és típusaik. Az azonosítókat és az időbélyeget a StoredTelemetrySample gyökérobjektum tárolja. A physics, a session és a static_info beágyazott objektumok. A tyre_temps a négy gumiabroncs hőmérsékletét adja meg, a car_coordinates pedig az autó x, y és z koordinátáját.</desc>
+  <path d="M450 123V147 M138.5 147H762.5 M138.5 147V170 M451 147V170 M762.5 147V170" fill="none" stroke="#536b80" stroke-width="1.8" stroke-linecap="round"/>
+  <g id="stored-telemetry-sample">
+    <rect x="170" y="16" width="560" height="107" rx="8" fill="#f8fafd" stroke="#466685" stroke-width="1.7"/>
+    <rect x="171.5" y="17.5" width="557" height="33" rx="6" fill="#e5eef9"/>
+    <text x="186" y="40" font-family="Consolas, 'Courier New', monospace" font-size="21" fill="#16273a" font-weight="bold">StoredTelemetrySample</text>
+    <path d="M450 59V110" fill="none" stroke="#c6d5e4" stroke-width="1.5"/>
+    <g data-field="root.session_id">
+      <text x="188" y="76" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">session_id</text>
+      <text x="428" y="76" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">string</text>
+    </g>
+    <g data-field="root.lap_id">
+      <text x="470" y="76" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">lap_id</text>
+      <text x="708" y="76" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">string</text>
+    </g>
+    <g data-field="root.timestamp">
+      <text x="188" y="102" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">timestamp</text>
+      <text x="428" y="102" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">integer</text>
+    </g>
+    <g data-field="root.lap_type">
+      <text x="470" y="102" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">lap_type</text>
+      <text x="708" y="102" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">string</text>
+    </g>
+  </g>
+  <g data-group="physics">
+    <rect x="16" y="170" width="245" height="249" rx="8" fill="#f8fafd" stroke="#466685" stroke-width="1.7"/>
+    <rect x="17.5" y="171.5" width="242" height="33" rx="6" fill="#e5eef9"/>
+    <text x="30" y="194" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a" font-weight="bold">physics</text>
+    <text x="247" y="194" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">object</text>
+    <g data-field="physics.speed">
+      <text x="30" y="225" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">speed</text>
+      <text x="247" y="225" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="physics.throttle">
+      <text x="30" y="248" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">throttle</text>
+      <text x="247" y="248" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="physics.brake">
+      <text x="30" y="271" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">brake</text>
+      <text x="247" y="271" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="physics.steering_angle">
+      <text x="30" y="294" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">steering_angle</text>
+      <text x="247" y="294" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="physics.gear">
+      <text x="30" y="317" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">gear</text>
+      <text x="247" y="317" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">integer | null</text>
+    </g>
+    <g data-field="physics.tyre_temps">
+      <text x="30" y="340" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">tyre_temps</text>
+      <text x="247" y="340" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">object | null</text>
+    </g>
+    <rect x="29" y="350" width="219" height="43" rx="5" fill="#e5eef9"/>
+    <g data-wheel-fields="front_left front_right" font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <text x="35" y="367" fill="#16273a">front_left</text>
+      <text x="113" y="367" fill="#16273a">front_right</text>
+      <text x="243" y="367" font-size="12.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-wheel-fields="rear_left rear_right" font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <text x="35" y="384" fill="#16273a">rear_left</text>
+      <text x="113" y="384" fill="#16273a">rear_right</text>
+      <text x="243" y="384" font-size="12.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <text x="30" y="410" font-family="Arial, sans-serif" font-size="14" fill="#43617a">További mezők</text>
+  </g>
+  <g data-group="session">
+    <rect x="279" y="170" width="344" height="230" rx="8" fill="#f8fafd" stroke="#466685" stroke-width="1.7"/>
+    <rect x="280.5" y="171.5" width="341" height="33" rx="6" fill="#e5eef9"/>
+    <text x="293" y="194" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a" font-weight="bold">session</text>
+    <text x="609" y="194" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">object</text>
+    <g data-field="session.game_status">
+      <text x="293" y="225" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">game_status</text>
+      <text x="609" y="225" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">string</text>
+    </g>
+    <g data-field="session.normalized_track_position">
+      <text x="293" y="248" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">normalized_track_position</text>
+      <text x="609" y="248" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="session.current_sector">
+      <text x="293" y="271" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">current_sector</text>
+      <text x="609" y="271" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">integer | null</text>
+    </g>
+    <g data-field="session.car_coordinates">
+      <text x="293" y="294" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">car_coordinates</text>
+      <text x="609" y="294" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">object | null</text>
+    </g>
+    <rect x="292" y="304" width="318" height="24" rx="5" fill="#e5eef9"/>
+    <g data-coordinate-fields="x y z" font-family="Consolas, 'Courier New', monospace" font-size="13">
+      <text x="304" y="320" fill="#16273a">x</text>
+      <text x="341" y="320" fill="#16273a">y</text>
+      <text x="378" y="320" fill="#16273a">z</text>
+      <text x="605" y="320" font-size="12.5" fill="#3b566d" text-anchor="end">number</text>
+    </g>
+    <g data-field="session.flag_type">
+      <text x="293" y="350" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">flag_type</text>
+      <text x="609" y="350" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">string | null</text>
+    </g>
+    <g data-field="session.fuel_estimated_laps">
+      <text x="293" y="373" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">fuel_estimated_laps</text>
+      <text x="609" y="373" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number | null</text>
+    </g>
+    <text x="293" y="391" font-family="Arial, sans-serif" font-size="14" fill="#43617a">További mezők</text>
+  </g>
+  <g data-group="static_info">
+    <rect x="641" y="170" width="243" height="92" rx="8" fill="#f7fbf9" stroke="#4c786e" stroke-width="1.7"/>
+    <rect x="642.5" y="171.5" width="240" height="33" rx="6" fill="#e6f1ed"/>
+    <text x="655" y="194" font-family="Consolas, 'Courier New', monospace" font-size="20" fill="#16273a" font-weight="bold">static_info</text>
+    <text x="870" y="194" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">object</text>
+    <g data-field="static_info.max_rpm">
+      <text x="655" y="225" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">max_rpm</text>
+      <text x="870" y="225" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">integer | null</text>
+    </g>
+    <g data-field="static_info.max_fuel">
+      <text x="655" y="248" font-family="Consolas, 'Courier New', monospace" font-size="16.5" fill="#16273a">max_fuel</text>
+      <text x="870" y="248" font-family="Consolas, 'Courier New', monospace" font-size="15.5" fill="#3b566d" text-anchor="end">number | null</text>
+    </g>
+  </g>
+</svg>

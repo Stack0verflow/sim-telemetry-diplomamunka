@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="160mm" height="173.04mm" viewBox="0 0 1080 1168" role="img" aria-labelledby="title description">
+  <title id="title">A helyi SQLite-adatmodell teljes egyed–kapcsolat diagramja</title>
+  <desc id="description">A helyi SQLite-adatbázis 15 alkalmazástáblája, 20 idegenkulcs-kapcsolata, valamint a táblák kulcsai és főbb mezői.</desc>
+  <path data-foreign-key="track_layouts.track_id" data-references="tracks.id" d="M108,70V30 M108,30 H321 M321,30V70" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="setups.track_id" data-references="tracks.id" d="M103,178V286 M103,286 H165M173,286 H327M335,286 H373M381,286 H536M544,286 H750M758,286 H811M819,286 H821M829,286 H896M904,286 H968 M968,286V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="daily_challenges.layout_id" data-references="track_layouts.id" d="M331,220V375 M331,375 H410 M410,375V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.layout_id" data-references="track_layouts.id" d="M377,220V352 M377,352 H559M567,352 H626M634,352 H712 M712,352V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="workouts.layout_id" data-references="track_layouts.id" d="M263,220V241 M263,241 H107M99,241 H10 M10,241V1120 M10,1120 H58 M58,1120V1095" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="training_plans.user_id" data-references="users.id" d="M485,199V255 M485,255 H381M373,255 H335M327,255 H107M99,255 H78 M78,255V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.user_id" data-references="users.id" d="M540,199V314 M540,314 H563 M563,314V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="setups.user_id" data-references="users.id" d="M598,199V257 M598,257 H682M690,257 H750M758,257 H811M819,257 H825 M825,257V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="training_plans.game_id" data-references="games.id" d="M686,199V272 M686,272 H544M536,272 H381M373,272 H335M327,272 H169 M169,272V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.game_id" data-references="games.id" d="M754,199V333 M754,333 H630 M630,333V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="setups.game_id" data-references="games.id" d="M815,199V309 M815,309 H821M829,309 H892 M892,309V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="sessions.car_id" data-references="cars.id" d="M900,178V373 M900,373 H896M888,373 H829M821,373 H753 M753,373V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="setups.car_id" data-references="cars.id" d="M1021,178V414" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="training_weeks.training_id" data-references="training_plans.id" d="M100,585V709" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="training_plan_ai_enhancements.training_plan_id" data-references="training_plans.id" d="M216,585V648 M216,648 H402 M402,648V709" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="workouts.training_week_id" data-references="training_weeks.id" d="M140,859V945" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="laps.session_id" data-references="sessions.id" d="M663,627V709" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="session_ai_analyses.session_id" data-references="sessions.id" d="M558,627V654 M558,654 H530 M530,654V916 M530,916 H599 M599,916V945" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="setup_values.setup_id" data-references="setups.id" d="M940,606V709" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <path data-foreign-key="laps.setup_id" data-references="setups.id" d="M826,606V668 M826,668 H744 M744,668V709" fill="none" stroke="#52677e" stroke-width="1.8" stroke-linecap="round"/>
+  <g data-table="tracks">
+    <rect x="22" y="70" width="183" height="108" rx="7" fill="#f9fafb" stroke="#66788a" stroke-width="1.6"/>
+    <rect x="23.5" y="71.5" width="180" height="35" rx="5" fill="#edf1f5"/>
+    <text x="33" y="94" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">tracks</text>
+    <rect x="30" y="113" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="49" y="125" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="76" y="126" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <text x="76" y="147" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="76" y="168" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">abbreviation</text>
+  </g>
+  <g data-table="track_layouts">
+    <rect x="235" y="70" width="195" height="150" rx="7" fill="#f9fafb" stroke="#66788a" stroke-width="1.6"/>
+    <rect x="236.5" y="71.5" width="192" height="35" rx="5" fill="#edf1f5"/>
+    <text x="246" y="94" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">track_layouts</text>
+    <rect x="243" y="113" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="262" y="125" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="289" y="126" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="243" y="134" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="262" y="146" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="289" y="147" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">track_id</text>
+    <text x="289" y="168" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="289" y="189" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">length</text>
+    <text x="289" y="210" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">turns</text>
+  </g>
+  <g data-table="users">
+    <rect x="454" y="70" width="183" height="129" rx="7" fill="#f9fafb" stroke="#66788a" stroke-width="1.6"/>
+    <rect x="455.5" y="71.5" width="180" height="35" rx="5" fill="#edf1f5"/>
+    <text x="465" y="94" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">users</text>
+    <rect x="462" y="113" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="481" y="125" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="508" y="126" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <text x="508" y="147" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="508" y="168" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">unit</text>
+    <text x="508" y="189" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">theme</text>
+  </g>
+  <g data-table="games">
+    <rect x="661" y="70" width="183" height="129" rx="7" fill="#f9fafb" stroke="#66788a" stroke-width="1.6"/>
+    <rect x="662.5" y="71.5" width="180" height="35" rx="5" fill="#edf1f5"/>
+    <text x="672" y="94" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">games</text>
+    <rect x="669" y="113" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="688" y="125" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="715" y="126" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <text x="715" y="147" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="715" y="168" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">abbreviation</text>
+    <text x="715" y="189" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">location</text>
+  </g>
+  <g data-table="cars">
+    <rect x="868" y="70" width="190" height="108" rx="7" fill="#f9fafb" stroke="#66788a" stroke-width="1.6"/>
+    <rect x="869.5" y="71.5" width="187" height="35" rx="5" fill="#edf1f5"/>
+    <text x="879" y="94" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">cars</text>
+    <rect x="876" y="113" width="38" height="16" rx="3" fill="#edf1f5"/>
+    <text x="895" y="125" font-family="Arial, sans-serif" font-size="11.5" fill="#66788a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="922" y="126" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <text x="922" y="147" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="922" y="168" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">class</text>
+  </g>
+  <g data-table="training_plans">
+    <rect x="22" y="414" width="238" height="171" rx="7" fill="#fbf9fd" stroke="#6d5c89" stroke-width="1.6"/>
+    <rect x="23.5" y="415.5" width="235" height="35" rx="5" fill="#eee8f7"/>
+    <text x="33" y="438" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">training_plans</text>
+    <rect x="30" y="457" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="469" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="76" y="470" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="30" y="478" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="490" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="76" y="491" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">user_id</text>
+    <rect x="30" y="499" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="511" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="76" y="512" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">game_id</text>
+    <text x="76" y="533" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="76" y="554" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">focus_metric_id</text>
+    <text x="76" y="575" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">status</text>
+  </g>
+  <g data-table="daily_challenges">
+    <rect x="282" y="414" width="240" height="150" rx="7" fill="#fbf9fd" stroke="#6d5c89" stroke-width="1.6"/>
+    <rect x="283.5" y="415.5" width="237" height="35" rx="5" fill="#eee8f7"/>
+    <text x="293" y="438" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">daily_challenges</text>
+    <rect x="290" y="457" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="309" y="469" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="336" y="470" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="290" y="478" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="309" y="490" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="336" y="491" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">layout_id</text>
+    <text x="336" y="512" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">type</text>
+    <text x="336" y="533" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">target_value</text>
+    <text x="336" y="554" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">current_value</text>
+  </g>
+  <g data-table="sessions">
+    <rect x="542" y="414" width="240" height="213" rx="7" fill="#f8fafd" stroke="#3e648a" stroke-width="1.6"/>
+    <rect x="543.5" y="415.5" width="237" height="35" rx="5" fill="#e5eef9"/>
+    <text x="553" y="438" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">sessions</text>
+    <rect x="550" y="457" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="469" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="596" y="470" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="550" y="478" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="490" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="491" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">user_id</text>
+    <rect x="550" y="499" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="511" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="512" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">game_id</text>
+    <rect x="550" y="520" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="532" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="533" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">layout_id</text>
+    <rect x="550" y="541" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="553" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="554" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">car_id</text>
+    <text x="596" y="575" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">started_at</text>
+    <text x="596" y="596" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">analysis_metrics</text>
+    <text x="596" y="617" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">analysis_feedback</text>
+  </g>
+  <g data-table="setups">
+    <rect x="802" y="414" width="254" height="192" rx="7" fill="#f7fbfa" stroke="#427c70" stroke-width="1.6"/>
+    <rect x="803.5" y="415.5" width="251" height="35" rx="5" fill="#e3f0ed"/>
+    <text x="813" y="438" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">setups</text>
+    <rect x="810" y="457" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="469" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="856" y="470" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="810" y="478" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="490" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="856" y="491" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">user_id</text>
+    <rect x="810" y="499" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="511" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="856" y="512" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">game_id</text>
+    <rect x="810" y="520" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="532" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="856" y="533" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">track_id</text>
+    <rect x="810" y="541" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="553" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="856" y="554" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">car_id</text>
+    <text x="856" y="575" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="856" y="596" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">values_hash</text>
+  </g>
+  <g data-table="training_weeks">
+    <rect x="22" y="709" width="238" height="150" rx="7" fill="#fbf9fd" stroke="#6d5c89" stroke-width="1.6"/>
+    <rect x="23.5" y="710.5" width="235" height="35" rx="5" fill="#eee8f7"/>
+    <text x="33" y="733" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">training_weeks</text>
+    <rect x="30" y="752" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="764" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="76" y="765" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="30" y="773" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="785" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="76" y="786" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">training_id</text>
+    <text x="76" y="807" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">week_number</text>
+    <text x="76" y="828" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">name</text>
+    <text x="76" y="849" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">status</text>
+  </g>
+  <g data-table="training_plan_ai_enhancements">
+    <rect x="282" y="709" width="240" height="150" rx="7" fill="#fbf9fd" stroke="#6d5c89" stroke-width="1.6"/>
+    <rect x="283.5" y="710.5" width="237" height="35" rx="5" fill="#eee8f7"/>
+    <text font-family="Arial, sans-serif" font-size="16.5" fill="#16273a" font-weight="bold"><tspan x="293" y="725">training_plan_ai_</tspan><tspan x="293" y="741">enhancements</tspan></text>
+    <rect x="290" y="752" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="309" y="764" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">PK/FK</text>
+    <text x="336" y="765" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">training_plan_id</text>
+    <text x="336" y="786" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">status</text>
+    <text x="336" y="807" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">output_json</text>
+    <text x="336" y="828" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">model_id</text>
+    <text x="336" y="849" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">prompt_version</text>
+  </g>
+  <g data-table="laps">
+    <rect x="542" y="709" width="240" height="171" rx="7" fill="#f8fafd" stroke="#3e648a" stroke-width="1.6"/>
+    <rect x="543.5" y="710.5" width="237" height="35" rx="5" fill="#e5eef9"/>
+    <text x="553" y="733" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">laps</text>
+    <rect x="550" y="752" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="764" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="596" y="765" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="550" y="773" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="785" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="786" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">session_id</text>
+    <rect x="550" y="794" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="806" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="596" y="807" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">setup_id</text>
+    <text x="596" y="828" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">lap_number</text>
+    <text x="596" y="849" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">lap_time</text>
+    <text x="596" y="870" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">is_valid</text>
+  </g>
+  <g data-table="setup_values">
+    <rect x="802" y="709" width="254" height="171" rx="7" fill="#f7fbfa" stroke="#427c70" stroke-width="1.6"/>
+    <rect x="803.5" y="710.5" width="251" height="35" rx="5" fill="#e3f0ed"/>
+    <text x="813" y="733" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">setup_values</text>
+    <rect x="810" y="752" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="764" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">PK/FK</text>
+    <text x="856" y="765" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">setup_id</text>
+    <rect x="810" y="773" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="785" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="856" y="786" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">category</text>
+    <rect x="810" y="794" width="38" height="16" rx="3" fill="#e3f0ed"/>
+    <text x="829" y="806" font-family="Arial, sans-serif" font-size="11.5" fill="#427c70" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="856" y="807" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">key</text>
+    <text x="856" y="828" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">value</text>
+    <text x="856" y="849" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">additional_value</text>
+    <text x="856" y="870" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">unit</text>
+  </g>
+  <g data-table="workouts">
+    <rect x="22" y="945" width="238" height="150" rx="7" fill="#fbf9fd" stroke="#6d5c89" stroke-width="1.6"/>
+    <rect x="23.5" y="946.5" width="235" height="35" rx="5" fill="#eee8f7"/>
+    <text x="33" y="969" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">workouts</text>
+    <rect x="30" y="988" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="1000" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">PK</text>
+    <text x="76" y="1001" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">id</text>
+    <rect x="30" y="1009" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="1021" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="76" y="1022" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">training_week_id</text>
+    <rect x="30" y="1030" width="38" height="16" rx="3" fill="#eee8f7"/>
+    <text x="49" y="1042" font-family="Arial, sans-serif" font-size="11.5" fill="#6d5c89" font-weight="bold" text-anchor="middle">FK</text>
+    <text x="76" y="1043" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">layout_id</text>
+    <text x="76" y="1064" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">duration</text>
+    <text x="76" y="1085" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">status</text>
+  </g>
+  <g data-table="session_ai_analyses">
+    <rect x="542" y="945" width="240" height="150" rx="7" fill="#f8fafd" stroke="#3e648a" stroke-width="1.6"/>
+    <rect x="543.5" y="946.5" width="237" height="35" rx="5" fill="#e5eef9"/>
+    <text x="553" y="969" font-family="Arial, sans-serif" font-size="20" fill="#16273a" font-weight="bold">session_ai_analyses</text>
+    <rect x="550" y="988" width="38" height="16" rx="3" fill="#e5eef9"/>
+    <text x="569" y="1000" font-family="Arial, sans-serif" font-size="11.5" fill="#3e648a" font-weight="bold" text-anchor="middle">PK/FK</text>
+    <text x="596" y="1001" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">session_id</text>
+    <text x="596" y="1022" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">status</text>
+    <text x="596" y="1043" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">output_json</text>
+    <text x="596" y="1064" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">model_id</text>
+    <text x="596" y="1085" font-family="Consolas, 'Courier New', monospace" font-size="17" fill="#16273a">prompt_version</text>
+  </g>
+  <text x="114" y="63" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="327" y="63" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="109" y="194" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="974" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="337" y="236" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="416" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="383" y="236" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="718" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="269" y="236" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="64" y="1111" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="491" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="84" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="546" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="569" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="604" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="831" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="692" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="175" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="760" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="636" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="821" y="215" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="898" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="906" y="194" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="759" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="1027" y="194" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="1027" y="407" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="106" y="601" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="106" y="702" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="222" y="601" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="408" y="702" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="146" y="875" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="146" y="938" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="669" y="643" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="669" y="702" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="564" y="643" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="605" y="938" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="946" y="622" font-family="Arial, sans-serif" font-size="15" fill="#31475d">1</text>
+  <text x="946" y="702" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="832" y="622" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..1</text>
+  <text x="750" y="702" font-family="Arial, sans-serif" font-size="15" fill="#31475d">0..*</text>
+  <text x="540" y="1149" font-family="Arial, sans-serif" font-size="17" fill="#31475d" text-anchor="middle">PK – elsődleges kulcs | FK – idegen kulcs | 1 – pontosan egy | 0..1 – nulla vagy egy | 0..* – nulla vagy több</text>
+</svg>
