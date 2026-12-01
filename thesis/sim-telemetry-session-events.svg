@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160mm" height="49.39mm" viewBox="0 0 920 284" role="img" aria-labelledby="figure-title figure-desc" font-family="Arial, Helvetica, sans-serif">
+  <title id="figure-title">A menetrögzítés és az elemzés fő eseményei</title>
+  <desc id="figure-desc">A lap_completed az élő nézet körlistáját frissíti. A session_finalized automatikus szinkronizációt indíthat. Az analysis_status_changed frissíti az elemzési nézetet, és kész vagy sikertelen elemzés esetén új szinkronizációt indíthat.</desc>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L8 4 L0 8 Z" fill="#49667d"/></marker></defs>
+  <text x="18" y="21" text-anchor="start" font-size="15" fill="#245474" font-weight="700">Kibocsátó modul</text>
+  <path d="M18 30 h229" stroke="#c6d6e2" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="313" y="21" text-anchor="start" font-size="15" fill="#245474" font-weight="700">Esemény</text>
+  <path d="M313 30 h275" stroke="#c6d6e2" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="654" y="21" text-anchor="start" font-size="15" fill="#245474" font-weight="700">Reagáló modul</text>
+  <path d="M654 30 h248" stroke="#c6d6e2" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M247 71.5 L313 71.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M588 71.5 L654 71.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="18" y="43" width="229" height="57" rx="7" fill="#f4f6f9" stroke="#8c9dad" stroke-width="1.5"/>
+  <text x="30" y="66" text-anchor="start" font-size="16" fill="#183049" font-weight="700">Telemetria-rögzítő</text>
+  <text x="30" y="86" text-anchor="start" font-size="13.6" fill="#466078">A kör befejeződött</text>
+  <rect x="313" y="43" width="275" height="57" rx="7" fill="#eff6fc" stroke="#8baac1" stroke-width="1.5"/>
+  <text x="450.5" y="77" text-anchor="middle" font-size="17" fill="#245474" font-weight="700" font-family="Consolas, Courier New, monospace">lap_completed</text>
+  <rect x="654" y="43" width="248" height="57" rx="7" fill="#eaf5f1" stroke="#5f8c7c" stroke-width="1.5"/>
+  <text x="666" y="66" text-anchor="start" font-size="16" fill="#235344" font-weight="700">Élő nézet</text>
+  <text x="666" y="86" text-anchor="start" font-size="13.6" fill="#235344">A körlista frissítése</text>
+  <path d="M247 143.5 L313 143.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M588 143.5 L654 143.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="18" y="115" width="229" height="57" rx="7" fill="#f4f6f9" stroke="#8c9dad" stroke-width="1.5"/>
+  <text x="30" y="138" text-anchor="start" font-size="16" fill="#183049" font-weight="700">Menetlezárás</text>
+  <text x="30" y="158" text-anchor="start" font-size="13.6" fill="#466078">A helyi mentés befejeződött</text>
+  <rect x="313" y="115" width="275" height="57" rx="7" fill="#eff6fc" stroke="#8baac1" stroke-width="1.5"/>
+  <text x="450.5" y="149" text-anchor="middle" font-size="17" fill="#245474" font-weight="700" font-family="Consolas, Courier New, monospace">session_finalized</text>
+  <rect x="654" y="115" width="248" height="57" rx="7" fill="#eaf5f1" stroke="#5f8c7c" stroke-width="1.5"/>
+  <text x="666" y="138" text-anchor="start" font-size="16" fill="#235344" font-weight="700">Szinkronizáció*</text>
+  <text x="666" y="158" text-anchor="start" font-size="13.6" fill="#235344">A menet feltöltésének indítása</text>
+  <path d="M247 215.5 L313 215.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M588 215.5 L654 215.5" stroke="#49667d" stroke-width="1.65" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="18" y="187" width="229" height="57" rx="7" fill="#f4f6f9" stroke="#8c9dad" stroke-width="1.5"/>
+  <text x="30" y="210" text-anchor="start" font-size="16" fill="#183049" font-weight="700">Teljesítményelemző</text>
+  <text x="30" y="230" text-anchor="start" font-size="13.6" fill="#466078">Az elemzés állapota megváltozott</text>
+  <rect x="313" y="187" width="275" height="57" rx="7" fill="#eff6fc" stroke="#8baac1" stroke-width="1.5"/>
+  <text x="450.5" y="221" text-anchor="middle" font-size="17" fill="#245474" font-weight="700" font-family="Consolas, Courier New, monospace">analysis_status_changed</text>
+  <rect x="654" y="187" width="248" height="57" rx="7" fill="#eaf5f1" stroke="#5f8c7c" stroke-width="1.5"/>
+  <text x="666" y="209" text-anchor="start" font-size="14.8" fill="#235344" font-weight="700">Elemzési nézet - állapotfrissítés</text>
+  <text x="666" y="230" text-anchor="start" font-size="13.6" fill="#235344">Szinkronizáció* lezárt elemzéskor</text>
+  <text x="18" y="272" text-anchor="start" font-size="14" fill="#466078">* Automatikus feltöltés bejelentkezve, bekapcsolt menet utáni szinkronizációnál.</text>
+</svg>

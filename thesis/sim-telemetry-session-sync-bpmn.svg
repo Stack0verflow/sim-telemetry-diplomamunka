@@ -1,0 +1,576 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="160mm"
+   height="75.48mm"
+   viewBox="0 0 920 434"
+   role="img"
+   aria-labelledby="figure-title figure-desc"
+   font-family="Arial, Helvetica, sans-serif"
+   version="1.1"
+   id="svg40"
+   sodipodi:docname="sim-telemetry-session-sync-bpmn.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview40"
+     pagecolor="#ffffff"
+     bordercolor="#111111"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="1"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="2.8250389"
+     inkscape:cx="281.23506"
+     inkscape:cy="154.51115"
+     inkscape:window-width="2560"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="880"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg40" />
+  <title
+     id="figure-title">A menetek kötegelt szinkronizációja</title>
+  <desc
+     id="figure-desc">Az asztali alkalmazás lekéri a szerveroldali összesítőt, összeveti a meneteket, majd szükség esetén menetcsomagot küld. Érvényes visszaigazolás után frissíti a helyi státuszokat. Az összesítő lekérésének és a feltöltésnek a sikertelen kimenete külön szerepel.</desc>
+  <defs
+     id="defs2">
+    <marker
+       id="arrow"
+       markerWidth="8"
+       markerHeight="8"
+       refX="7"
+       refY="4"
+       orient="auto"
+       markerUnits="userSpaceOnUse">
+      <path
+         d="M0 0 L8 4 L0 8 Z"
+         fill="#49667d"
+         id="path1" />
+    </marker>
+    <marker
+       id="message-target"
+       markerWidth="11"
+       markerHeight="10"
+       refX="10"
+       refY="5"
+       orient="auto"
+       markerUnits="userSpaceOnUse">
+      <path
+         d="M0 0 L10 5 L0 10 Z"
+         fill="white"
+         stroke="#245474"
+         stroke-width="1"
+         id="path2" />
+    </marker>
+    <marker
+       id="message-source"
+       markerWidth="9"
+       markerHeight="9"
+       refX="4.5"
+       refY="4.5"
+       orient="auto"
+       markerUnits="userSpaceOnUse">
+      <circle
+         cx="4.5"
+         cy="4.5"
+         r="3.15"
+         fill="white"
+         stroke="#245474"
+         stroke-width="1.2"
+         id="circle2" />
+    </marker>
+  </defs>
+  <rect
+     x="18"
+     y="16"
+     width="884"
+     height="324"
+     rx="0"
+     fill="none"
+     stroke="#8c9dad"
+     stroke-width="1.6"
+     id="rect2" />
+  <rect
+     x="18"
+     y="362"
+     width="884"
+     height="39"
+     rx="0"
+     fill="#f4f6f9"
+     stroke="#8c9dad"
+     stroke-width="1.6"
+     id="rect3" />
+  <text
+     x="31"
+     y="40"
+     text-anchor="start"
+     font-size="16"
+     fill="#245474"
+     font-weight="700"
+     id="text3">Asztali alkalmazás</text>
+  <text
+     x="31"
+     y="388"
+     text-anchor="start"
+     font-size="16"
+     fill="#245474"
+     font-weight="700"
+     id="text4">Szerver - Axum API</text>
+  <path
+     d="M64 114 L96 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path4" />
+  <path
+     d="M264 114 L306 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path5" />
+  <path
+     d="M451 114 L470 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path6" />
+  <path
+     d="M510 114 L535 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path7" />
+  <path
+     d="M688 114 L715 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path8" />
+  <path
+     d="M755 114 L786 114"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path9" />
+  <path
+     d="M491 134 L491 204"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path10" />
+  <path
+     d="M735 134 L735 204"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path11" />
+  <path
+     d="M835 144 L835 249"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path12" />
+  <path
+     d="M246 156 L246 204"
+     stroke="#49667d"
+     stroke-width="1.75"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#arrow)"
+     id="path13" />
+  <rect
+     x="96"
+     y="84"
+     width="168"
+     height="60"
+     rx="9"
+     fill="#eff6fc"
+     stroke="#245474"
+     stroke-width="1.6"
+     id="rect13" />
+  <text
+     x="180"
+     y="109"
+     text-anchor="middle"
+     font-size="14.5"
+     fill="#183049"
+     font-weight="700"
+     id="text13">Szerveroldali</text>
+  <text
+     x="180"
+     y="129"
+     text-anchor="middle"
+     font-size="14.5px"
+     fill="#183049"
+     id="text14"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:Arial, Helvetica, sans-serif;-inkscape-font-specification:'Arial, Helvetica, sans-serif Bold'"
+       id="tspan40">összesítő lekérése</tspan></text>
+  <rect
+     x="306"
+     y="84"
+     width="145"
+     height="60"
+     rx="9"
+     fill="#eff6fc"
+     stroke="#245474"
+     stroke-width="1.6"
+     id="rect14" />
+  <text
+     x="378.5"
+     y="109"
+     text-anchor="middle"
+     font-size="14.5"
+     fill="#183049"
+     font-weight="700"
+     id="text15">Menetek</text>
+  <text
+     x="378.5"
+     y="129"
+     text-anchor="middle"
+     font-size="14.5px"
+     fill="#183049"
+     id="text16"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:Arial, Helvetica, sans-serif;-inkscape-font-specification:'Arial, Helvetica, sans-serif Bold'"
+       id="tspan41">összevetése</tspan></text>
+  <rect
+     x="535"
+     y="84"
+     width="153"
+     height="60"
+     rx="9"
+     fill="#eff6fc"
+     stroke="#245474"
+     stroke-width="1.6"
+     id="rect16" />
+  <text
+     x="611.5"
+     y="109"
+     text-anchor="middle"
+     font-size="14.5"
+     fill="#183049"
+     font-weight="700"
+     id="text17">Csomag küldése</text>
+  <text
+     x="611.5"
+     y="129"
+     text-anchor="middle"
+     font-size="14.5px"
+     fill="#183049"
+     id="text18"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:Arial, Helvetica, sans-serif;-inkscape-font-specification:'Arial, Helvetica, sans-serif Bold'"
+       id="tspan42">és válasz ellenőrzése</tspan></text>
+  <rect
+     x="786"
+     y="84"
+     width="100"
+     height="60"
+     rx="9"
+     fill="#eff6fc"
+     stroke="#245474"
+     stroke-width="1.6"
+     id="rect18" />
+  <text
+     x="836"
+     y="109"
+     text-anchor="middle"
+     font-size="14"
+     fill="#183049"
+     font-weight="700"
+     id="text19">Helyi státusz</text>
+  <text
+     x="836"
+     y="129"
+     text-anchor="middle"
+     font-size="14px"
+     fill="#183049"
+     id="text20"><tspan
+       style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-family:Arial, Helvetica, sans-serif;-inkscape-font-specification:'Arial, Helvetica, sans-serif Bold'"
+       id="tspan43">frissítése</tspan></text>
+  <path
+     d="M112 144 L112 362"
+     stroke="#245474"
+     stroke-width="1.35"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#message-target)"
+     marker-start="url(#message-source)"
+     stroke-dasharray="6 4"
+     id="path20" />
+  <path
+     d="M178 362 L178 144"
+     stroke="#245474"
+     stroke-width="1.35"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#message-target)"
+     marker-start="url(#message-source)"
+     stroke-dasharray="6 4"
+     id="path21" />
+  <path
+     d="M548 144 L548 362"
+     stroke="#245474"
+     stroke-width="1.35"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#message-target)"
+     marker-start="url(#message-source)"
+     stroke-dasharray="6 4"
+     id="path22" />
+  <path
+     d="M667 362 L667 144"
+     stroke="#245474"
+     stroke-width="1.35"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     marker-end="url(#message-target)"
+     marker-start="url(#message-source)"
+     stroke-dasharray="6 4"
+     id="path23" />
+  <circle
+     cx="52"
+     cy="114"
+     r="12"
+     fill="white"
+     stroke="#183049"
+     stroke-width="1.8"
+     id="circle23" />
+  <polygon
+     points="491,94 511,114 491,134 471,114"
+     fill="#fcf5e6"
+     stroke="#886b32"
+     stroke-width="1.65"
+     id="polygon23" />
+  <path
+     d="M485 108 l12 12 m0 -12 l-12 12"
+     stroke="#745a29"
+     stroke-width="2.1"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="path24" />
+  <text
+     x="491"
+     y="71"
+     text-anchor="middle"
+     font-size="15"
+     fill="#183049"
+     font-weight="700"
+     id="text24">Van feltöltendő menet?</text>
+  <polygon
+     points="735,94 755,114 735,134 715,114"
+     fill="#fcf5e6"
+     stroke="#886b32"
+     stroke-width="1.65"
+     id="polygon24" />
+  <path
+     d="M729 108 l12 12 m0 -12 l-12 12"
+     stroke="#745a29"
+     stroke-width="2.1"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="path25" />
+  <text
+     x="735"
+     y="71"
+     text-anchor="middle"
+     font-size="15"
+     fill="#183049"
+     font-weight="700"
+     id="text25">Érvényes visszaigazolás?</text>
+  <circle
+     cx="246"
+     cy="144"
+     r="12"
+     fill="white"
+     stroke="#183049"
+     stroke-width="1.6"
+     id="circle25" />
+  <circle
+     cx="246"
+     cy="144"
+     r="8.7"
+     fill="white"
+     stroke="#183049"
+     stroke-width="1.2"
+     id="circle26" />
+  <path
+     d="M241 147 L244 139 L246 144 L251 141 L248 149 L246 145 Z"
+     stroke="#183049"
+     stroke-width="1.25"
+     fill="none"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="path26" />
+  <circle
+     cx="246"
+     cy="215"
+     r="11"
+     fill="white"
+     stroke="#183049"
+     stroke-width="3"
+     id="circle27" />
+  <text
+     x="246"
+     y="245"
+     text-anchor="middle"
+     font-size="14"
+     fill="#183049"
+     font-weight="700"
+     id="text27">Lekérés sikertelen</text>
+  <circle
+     cx="491"
+     cy="215"
+     r="11"
+     fill="white"
+     stroke="#183049"
+     stroke-width="3"
+     id="circle28" />
+  <text
+     x="491"
+     y="245"
+     text-anchor="middle"
+     font-size="14"
+     fill="#183049"
+     font-weight="700"
+     id="text28">Nincs feltöltés</text>
+  <circle
+     cx="735"
+     cy="215"
+     r="11"
+     fill="white"
+     stroke="#183049"
+     stroke-width="3"
+     id="circle29" />
+  <text
+     x="735"
+     y="245"
+     text-anchor="middle"
+     font-size="14"
+     fill="#183049"
+     font-weight="700"
+     id="text29">Sikertelen feltöltés</text>
+  <circle
+     cx="835"
+     cy="260"
+     r="11"
+     fill="white"
+     stroke="#183049"
+     stroke-width="3"
+     id="circle30" />
+  <text
+     x="835"
+     y="290"
+     text-anchor="middle"
+     font-size="14"
+     fill="#183049"
+     font-weight="700"
+     id="text30">Sikeres feltöltés</text>
+  <text
+     x="523"
+     y="104"
+     text-anchor="middle"
+     font-size="13.4"
+     fill="#466078"
+     id="text31">Igen</text>
+  <text
+     x="770"
+     y="104"
+     text-anchor="middle"
+     font-size="13.4"
+     fill="#466078"
+     id="text32">Igen</text>
+  <text
+     x="500"
+     y="159"
+     text-anchor="start"
+     font-size="13.4"
+     fill="#466078"
+     id="text33">Nem</text>
+  <text
+     x="744"
+     y="159"
+     text-anchor="start"
+     font-size="13.4"
+     fill="#466078"
+     id="text34">Nem</text>
+  <text
+     x="121"
+     y="285"
+     text-anchor="start"
+     font-size="12.5"
+     fill="#466078"
+     id="text35">Összesítő</text>
+  <text
+     x="121"
+     y="300"
+     text-anchor="start"
+     font-size="12.5"
+     fill="#466078"
+     id="text36">kérése</text>
+  <text
+     x="187"
+     y="316"
+     text-anchor="start"
+     font-size="13.4"
+     fill="#466078"
+     id="text37">Összesítő</text>
+  <text
+     x="557"
+     y="288"
+     text-anchor="start"
+     font-size="13.4"
+     fill="#466078"
+     id="text38">Menetcsomag</text>
+  <text
+     x="676"
+     y="316"
+     text-anchor="start"
+     font-size="13.4"
+     fill="#466078"
+     id="text39">Visszaigazolás</text>
+  <text
+     x="18"
+     y="424"
+     text-anchor="start"
+     font-size="14"
+     fill="#466078"
+     id="text40">Átmeneti hálózati vagy szerverhibánál a kliens legfeljebb kétszer megismétli a kérést.</text>
+</svg>
